@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.96.2";
+  const VERSION = "3.96.3";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3240,6 +3240,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.96.3", items: [
+      ["", "Old logo files now show the new logo", "Emails (sign-up, password, invites, monthly summary, release) load icons/icon-192.png, which still had the first logo, and older cached copies of the app load the -b and -w files. All old icon names (icon-192, icon-512, apple-touch-icon, icon-maskable and their -b and -w versions) now hold the coin logo, and the email code points to icon-192-c.png for its next deploy."]
+    ] },
     { v: "3.96.2", items: [
       ["", "Tour remembers each tip", "A tour tip now counts as seen the moment it shows, saved in the synced settings (tourSeen, view and step title, up to 200), so closing the app, a reload or another device or profile never repeats it. Only unseen tips show; a page's tour is done when all its tips were seen. Show the tour again clears it. The old per-device flag still counts."]
     ] },

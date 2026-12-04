@@ -1,5 +1,5 @@
 import html
-LOGO = "https://georgioaboudiwan.github.io/my-wallet/icons/icon-192.png"
+LOGO = "https://georgioaboudiwan.github.io/my-wallet/icons/icon-192-c.png"
 APP = "https://georgioaboudiwan.github.io/my-wallet/"
 
 def page(preheader, eyebrow, title, intro, button_text, button_url, after="", note="", footer_reason="", before=""):

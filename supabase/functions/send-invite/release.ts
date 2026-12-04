@@ -39,7 +39,7 @@ body,table,td,a{-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="rl-card" style="max-width:560px;background:#ffffff;border-radius:24px;overflow:hidden;box-shadow:0 12px 40px rgba(11,59,58,.10);">
 <tr><td class="rl-pad" style="background:#0b3b3a;background-image:linear-gradient(135deg,#0b3b3a 0%,#0f8a6c 100%);padding:28px 32px 30px;font-family:${FONT};">
   <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-    <td><img src="${appUrl}icons/icon-192.png" width="40" height="40" alt="BudgetSplit" style="display:block;width:40px;height:40px;border-radius:11px;"></td>
+    <td><img src="${appUrl}icons/icon-192-c.png" width="40" height="40" alt="BudgetSplit" style="display:block;width:40px;height:40px;border-radius:11px;"></td>
     <td style="padding-left:11px;font-size:19px;font-weight:800;color:#ffffff;">BudgetSplit</td>
   </tr></table>
   <p style="margin:24px 0 6px;font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#f6c453;">Admin · new version</p>
