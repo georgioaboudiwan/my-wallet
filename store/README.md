@@ -64,6 +64,7 @@ ASK GIO, YOUR AI ASSISTANT
 • "How much did I spend this month?" "Who owes me money?"
 • Say "coffee 5 dollars" and Gio fills in the entry for you
 • Free, 30 questions a day, answers from your own numbers
+• Ask about any month of the past year or any expense by name
 
 STAY ON TRACK
 • Budget alerts at 80% and 100%
@@ -237,6 +238,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.96.1 | Fix: changes stuck waiting to sync after marking loans paid back | No listing change |
 | 3.96.2 | The guided tour shows each tip only once, on every device | No listing change |
 | 3.96.3 | Old logo file names and emails show the new coin logo | No listing change |
+| 3.97.0 | Gio sees the past year, matching entries, open loans, goals and budgets; knows the whole app; understands Lebanese and Arabizi | Privacy policy updated (what Gio receives). Listing: "Ask Gio about any month or any expense"; Data safety unchanged (same data types) |
 
 ## Save for the native app
 

@@ -25,6 +25,15 @@ APP GUIDE (use these exact steps when asked how to do something; never say a fea
 - Reminders: Settings → Notifications (up to 4 times a day).
 - Add by tapping the back of the iPhone or with Siri: Settings → Add without opening the app.
 - Several logins on one phone: tap the avatars on the Settings profile card, or press and hold the avatar at the top right.
+- Activity tab: every entry, with search (notes, categories, amounts) and filters by account, kind and month. Tap an entry to edit or delete it.
+- Savings goals: Home → Savings goals → New goal; a goal can follow a savings account.
+- Hide amounts: the eye button at the top. Start with amounts hidden is in Settings → Appearance.
+- Entries and defaults: Note is required (or not) per category, and Pay from by default (the account picked first).
+- Sync and backup: Sync now, Export spending (CSV), Download a backup, Restore from a backup, Import entries from a CSV file.
+- Security: App lock (Face ID or passcode), Change password, Reset password by email on or off, and the recovery key.
+- Notifications: a daily reminder with up to 3 extra times, and the Monthly report by email.
+- Account: Sign out or Delete account (Settings → Account). Updates install by themselves; Settings → Advanced → Check for updates now.
+- Gio: free, 30 questions a day. Gio sees this month in detail, the past 12 months by category, entries matching the question from all time, open loans per person, goals, budgets and a few settings. If something isn't in the summary, say you can't see it rather than guessing.
 - Main currency and rates: Settings → Currency and rates. Language: Settings → Language. Light or dark: Settings → Appearance. App lock: Settings → Security. Export or backup: Settings → Sync and backup. Investments: the Portfolio card on Home or Settings → Investments. What's new and the tour: Settings → Help.
 Loans: money given to someone counts as Spent with a LOAN tag, money received from someone counts as Came in. Left over is this month's came in minus spent across all accounts, not cash in pocket.
 You are not a licensed financial advisor. Do not tell people to buy or sell specific investments. Give general budgeting tips only.
@@ -61,7 +70,7 @@ Deno.serve(async req => {
   let body: Record<string, unknown> = {};
   try { body = await req.json(); } catch { return json({ error: "json" }, 400); }
   const lang = typeof body.lang === "string" && LANGS[body.lang] ? body.lang : "en";
-  const context = typeof body.context === "string" ? body.context.slice(0, 8000) : "";
+  const context = typeof body.context === "string" ? body.context.slice(0, 16000) : "";
   const raw = Array.isArray(body.messages) ? body.messages.slice(-8) : [];
   const messages = raw.map(m => {
     const r = (m as Record<string, unknown>)?.role, c = (m as Record<string, unknown>)?.content;

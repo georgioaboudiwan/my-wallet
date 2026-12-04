@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.96.3";
+  const VERSION = "3.97.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -993,7 +993,7 @@
     for (const x of rows("transactions")) if (String(x.id).startsWith("ln-")) linked.add(String(x.id).slice(3));
     const out = [];
     for (const e of rows("loan_entries")) {
-      if (monthOf(e.occurred_on) !== m || linked.has(String(e.id)) || e.note === "Starting balance") continue;
+      if ((m && monthOf(e.occurred_on) !== m) || linked.has(String(e.id)) || e.note === "Starting balance") continue;
       const p = S.data.people.get(e.person_id); if (!p) continue;
       const a = Number(e.amount) || 0; if (!a) continue;
       const lent = owesMe(p) ? a > 0 : a < 0;
@@ -3240,6 +3240,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.97.0", items: [
+      ["", "Gio sees more and knows the whole app", "The summary sent with each question now adds the past 12 months (spent, came in, top 6 categories), this year so far, open loans per person (note, date, amount left, part paid), savings goals, monthly budgets, a few settings, and every entry from all time whose note, category, account or person matches words in the question (up to 40, with the count and net total). Limit raised to about 16,000 characters on both sides. The assistant function (v7) has a full app guide with exact steps for every page and setting, understands Lebanese and Arabizi and answers in the user's language and script, and says when something isn't in its summary. Privacy policy updated."]
+    ] },
     { v: "3.96.3", items: [
       ["", "Old logo files now show the new logo", "Emails (sign-up, password, invites, monthly summary, release) load icons/icon-192.png, which still had the first logo, and older cached copies of the app load the -b and -w files. All old icon names (icon-192, icon-512, apple-touch-icon, icon-maskable and their -b and -w versions) now hold the coin logo, and the email code points to icon-192-c.png for its next deploy."]
     ] },
@@ -3532,6 +3535,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.97.0", items: [
+      ["bubble", "Gio knows more", "Ask Gio about any month of the past year, any expense by name (like \"fuel\" or \"coffee\"), who still owes you what, or how to do anything in the app. Write in English, French, Arabic, or Lebanese in English letters."]
+    ] },
     { v: "3.96.0", items: [
       ["coin", "A refreshed logo", "BudgetSplit's logo is now a coin with a slice set aside, like your budget. On iPhone, remove the app from your Home Screen and add it again to see it."]
     ] },
@@ -3839,7 +3845,7 @@
   }
 
   const AI = { msgs: [], busy: false };
-  function aiContext() {
+  function aiContext(q) {
     const m = thisMonth(), s = monthStats(m), ps = monthStats(shiftMonth(m, -1));
     const M = v => fmt(v, mainCur(), { show: true });
     const L = [];
@@ -3861,11 +3867,47 @@
     if (holdings().length) { const ht = holdTotals(); L.push(`Investments: worth ${M(ht.value)}${ht.cost ? `, paid ${M(ht.cost)}` : ""}.`); }
     const recent = [...rows("transactions"), ...loanOnlyTx(m)].filter(x => monthOf(x.occurred_on) === m && x.kind !== "transfer").sort(byRecent).slice(0, 25);
     if (recent.length) L.push("Latest entries this month: " + recent.map(x => { const c = cat(x.category_id); const what = x.kind === "loan_out" || x.kind === "loan_in" ? loanTitle(x) : c ? tr(c.name) : x.kind; return `${x.occurred_on} ${what} ${x.kind === "income" || x.kind === "loan_in" ? "+" : "-"}${fmt(Number(x.amount), x.currency, { show: true })}${x.note ? ` "${String(x.note).slice(0, 40)}"` : ""}`; }).join("; ") + ".");
+    const hist = [];
+    for (let k = 1; k <= 12; k++) {
+      const mm = shiftMonth(m, -k), st = monthStats(mm);
+      if (!st.spent && !st.income) continue;
+      const top = [...st.byCat].filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id, v]) => `${cat(id) ? tr(cat(id).name) : "Uncategorized"} ${M(v)}`).join(", ");
+      hist.push(`${mm}: spent ${M(st.spent)}, came in ${M(st.income)}${top ? ` (${top})` : ""}`);
+    }
+    if (hist.length) L.push("Past months, newest first: " + hist.join(" | ") + ".");
+    const words = String(q || "").toLowerCase().normalize("NFKD").split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 3 && !/^(the|and|how|much|did|spend|spent|what|when|for|with|this|that|last|month|year|money|from|have|many|times|kam|2adde|sarafet|sraft|chou|shou|fine|bade|baddi|was|were|are|you|your|mon|les|des|pour|une|combien)$/.test(w));
+    if (words.length) {
+      const all = [...rows("transactions"), ...loanOnlyTx()].filter(x => x.kind !== "transfer");
+      const hit = all.filter(x => {
+        const c = cat(x.category_id), a = acc(x.account_id);
+        const hay = `${x.note || ""} ${c ? tr(c.name) + " " + c.name : ""} ${a ? a.name : ""} ${x.kind === "loan_out" || x.kind === "loan_in" ? loanTitle(x) : ""}`.toLowerCase();
+        return words.some(w => hay.includes(w));
+      }).sort(byRecent);
+      if (hit.length) {
+        const sum = hit.reduce((t, x) => t + (x.kind === "income" || x.kind === "loan_in" ? 1 : -1) * toMain(Number(x.amount), x.currency), 0);
+        L.push(`Entries matching the question (all time, ${hit.length} found, net ${M(sum)}; newest first): ` + hit.slice(0, 40).map(x => { const c = cat(x.category_id); return `${x.occurred_on} ${c ? tr(c.name) : x.kind}${x.note ? ` "${String(x.note).slice(0, 40)}"` : ""} ${x.kind === "income" || x.kind === "loan_in" ? "+" : "-"}${fmt(Number(x.amount), x.currency, { show: true })}`; }).join("; ") + ".");
+      }
+    }
+    const yr = m.slice(0, 4);
+    let ySpent = 0, yIn = 0;
+    for (let k = 0; k < 12; k++) { const mm = `${yr}-${String(k + 1).padStart(2, "0")}`; if (mm > m) break; const st = monthStats(mm); ySpent += st.spent; yIn += st.income; }
+    L.push(`This year (${yr}) so far: spent ${M(ySpent)}, came in ${M(yIn)}.`);
+    const openLoans = rows("people").map(p => {
+      const Lg = loanLedger(loanRows().filter(e => e.person_id === p.id));
+      const open = [...Lg.values()].filter(x => !x.of && x.open > 0.004).slice(0, 5);
+      return open.length ? `${p.name}: ` + open.map(x => `${x.e.note || "loan"} ${x.e.occurred_on} ${netMine(p, x.sign) > 0 ? "to collect" : "to repay"} ${fmt(x.open, p.currency, { show: true })}${x.paid > 0.004 ? ` (${fmt(x.paid, p.currency, { show: true })} paid back)` : ""}`).join(", ") : null;
+    }).filter(Boolean).slice(0, 12);
+    if (openLoans.length) L.push("Open loans by person: " + openLoans.join(" | ") + ".");
+    const goals = (settings().goals || []).slice(0, 8);
+    if (goals.length) L.push("Savings goals: " + goals.map(g => `${g.name} ${M(goalSaved(g))} of ${M(g.target)}${g.by ? ` by ${g.by}` : ""}`).join("; ") + ".");
+    const budgets = rows("categories").filter(c => Number(c.budget) > 0);
+    if (budgets.length) L.push("Monthly budgets: " + budgets.map(c => `${tr(c.name)} ${M(Number(c.budget))}`).join("; ") + ".");
+    L.push(`Settings: language ${LANG}, appearance ${themePref()}, app lock ${lockCfg() ? "on" : "off"}, daily reminder ${PUSH && PUSH.time ? PUSH.time : "off"}, add without opening the app ${store.get("quickToken", null) ? "on" : "off"}, profiles on this phone ${profiles().length || 1}.`);
     const names = k => rows("categories").filter(c => c.kind === k).sort(bySort).map(c => tr(c.name)).join(", ");
     L.push(`Expense categories: ${names("expense")}. Income categories: ${names("income")}.`);
     if (accs.length) L.push("Account names: " + accs.map(a => a.name).join(", ") + ".");
     if (rows("people").length) L.push("People: " + rows("people").map(p => p.name).join(", ") + ".");
-    return L.join("\n").slice(0, 7800);
+    return L.join("\n").slice(0, 15800);
   }
   const byName = (list, name, label) => { const n = String(name || "").trim().toLowerCase(); if (!n) return null; return list.find(o => label(o).toLowerCase() === n) || list.find(o => label(o).toLowerCase().includes(n) || n.includes(label(o).toLowerCase())) || null; };
   function gioSphere() {
@@ -3943,7 +3985,7 @@
       if (!navigator.onLine || !sb) err = "offline";
       else {
         try {
-          const { data, error } = await sb.functions.invoke("assistant", { body: { lang: LANG, context: aiContext(), messages: AI.msgs.filter(x => !x.err).slice(-8).map(x => ({ role: x.role, content: x.content })) } });
+          const { data, error } = await sb.functions.invoke("assistant", { body: { lang: LANG, context: aiContext([...AI.msgs].reverse().find(x => x.role === "user")?.content), messages: AI.msgs.filter(x => !x.err).slice(-8).map(x => ({ role: x.role, content: x.content })) } });
           if (error) {
             let code = "busy";
             try { const b = await error.context.json(); if (b && b.error) code = b.error; } catch { }
