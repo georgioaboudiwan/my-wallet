@@ -151,6 +151,25 @@ Deno.serve(async req => {
   if (secret && secret === keys.cron_secret) {
     let cronBody: Record<string, unknown> = {};
     try { cronBody = await req.clone().json(); } catch { cronBody = {}; }
+    if (cronBody.action === "announce") {
+      const title = String(cronBody.title ?? "").trim().slice(0, 60), text = String(cronBody.body ?? "").trim().slice(0, 180);
+      const sender = String(cronBody.sender || ""), days = Math.min(365, Math.max(1, Number(cronBody.days) || 30));
+      if (!title || !text || !/^[0-9a-f-]{36}$/i.test(sender)) return json({ error: "bad request" }, 400);
+      const { data: admin } = await sb.from("admins").select("user_id").eq("user_id", sender).maybeSingle();
+      if (!admin) return json({ error: "Not allowed." }, 403);
+      const { count: dup } = await sb.from("notifications").select("id", { count: "exact", head: true }).eq("sender", sender).eq("title", title).gte("created_at", new Date(Date.now() - 864e5).toISOString());
+      if (dup) return json({ skipped: "already sent" });
+      const { data: ev } = await sb.from("app_events").select("user_id").gte("created_at", new Date(Date.now() - days * 864e5).toISOString()).limit(100000);
+      const ids = [...new Set((ev ?? []).map(e => e.user_id).filter(Boolean))] as string[];
+      if (!ids.length) return json({ sent: 0, people: 0 });
+      const { data: subs } = await sb.from("push_subs").select("id, user_id, endpoint, p256dh, auth, remind_at, tz, last_sent").eq("enabled", true).in("user_id", ids);
+      const list = (subs ?? []) as Sub[];
+      const statuses = await Promise.all(list.map(sub => push(keys, sub, { title, body: text, open: "home" }).catch(() => 0)));
+      const okFor = (uid: string) => list.filter((sub, i) => sub.user_id === uid && statuses[i] >= 200 && statuses[i] < 300).length;
+      const { error: logErr } = await sb.from("notifications").insert(ids.map(uid => ({ sender, target_user: uid, title, body: text, devices: list.filter(sub => sub.user_id === uid).length, sent: okFor(uid) })));
+      if (logErr) console.error("announce log", logErr.message);
+      return json({ people: ids.length, devices: list.length, sent: statuses.filter(x => x >= 200 && x < 300).length });
+    }
     if (cronBody.action === "open_alert") {
       const uid = String(cronBody.user_id || "");
       if (!/^[0-9a-f-]{36}$/i.test(uid)) return json({ error: "bad user" }, 400);
