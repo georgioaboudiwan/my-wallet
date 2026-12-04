@@ -52,6 +52,8 @@ SEE WHERE IT GOES
 • Spent, came in and left over for every month
 • Your month as a receipt, every category ranked
 • A monthly plan with budgets for needs, wants and savings
+• A forecast of where your balance lands at the end of the month
+• A spending calendar: every day of the month at a glance
 
 SPLIT BILLS AND TRACK LOANS
 • Split a dinner, the rent or a trip
@@ -103,6 +105,8 @@ VOYEZ OÙ VA VOTRE ARGENT
 • Dépensé, reçu et restant chaque mois
 • Votre mois sous forme de reçu, catégorie par catégorie
 • Un plan mensuel avec des budgets
+• Une prévision de votre solde en fin de mois
+• Un calendrier des dépenses : chaque jour du mois d'un coup d'œil
 
 PARTAGEZ FACTURES ET PRÊTS
 • Partagez un dîner, le loyer ou un voyage
@@ -142,6 +146,8 @@ PRIVÉ PAR CONCEPTION
 • المصروف والوارد والمتبقي لكل شهر
 • شهرك على شكل إيصال، فئة بفئة
 • خطة شهرية مع ميزانيات
+• توقّع لرصيدك في نهاية الشهر
+• تقويم المصاريف: كل أيام الشهر بنظرة واحدة
 
 قسّم الفواتير وتابع القروض
 • قسّم عشاء أو إيجار أو رحلة
@@ -240,6 +246,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.96.3 | Old logo file names and emails show the new coin logo | No listing change |
 | 3.97.0 | Gio sees the past year, matching entries, open loans, goals and budgets; knows the whole app; understands Lebanese and Arabizi | Privacy policy updated (what Gio receives). Listing: "Ask Gio about any month or any expense"; Data safety unchanged (same data types) |
 | 3.97.1 | "No ads" removed from the app, privacy policy and store texts; Gio speaks Lebanese | Listing updated; if ads are added later, update the Ads answer, privacy policy and Data safety first |
+| 3.98.0 | Month-end forecast on Home; spending calendar in Insights; save panel with budget impact and Undo; balance docks into the top bar; account cards morph into their screen | Add "see where your balance will land at month end" and "spending calendar" to the description; Home and Insights screenshots regenerated (forecast, calendar). Privacy policy and Data safety unchanged: everything is computed on the phone. Native app: use the haptics API for the save panel and use the platform's shared-element transition if the web view lacks View Transitions |
 
 ## Save for the native app
 

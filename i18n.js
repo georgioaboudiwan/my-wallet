@@ -2005,3 +2005,31 @@ window.WALLET_I18N.patterns.push(
 );
 window.WALLET_I18N.patterns.push(["^Version (.+)$", "Version $1", "الإصدار $1"]);
 window.WALLET_I18N.patterns.push(["^(.+) → (.+)\\. On payday we ask you first\\.$", "$1 → $2. On vous demande d'abord le jour de paie.", "$1 → $2. نسألك أولاً في يوم الراتب."]);
+Object.assign(window.WALLET_I18N.words, {
+  "a day": ["par jour", "يوميًا"],
+  "Month-end forecast": ["Prévision de fin de mois", "توقّع نهاية الشهر"],
+  "Forecast": ["Prévision", "التوقّع"],
+  "Lowest point": ["Point le plus bas", "أدنى نقطة"],
+  "from today": ["par rapport à aujourd'hui", "مقارنةً باليوم"],
+  "Spending calendar": ["Calendrier des dépenses", "تقويم المصاريف"],
+  "no-spend day": ["jour sans dépense", "يوم بلا مصروف"],
+  "no-spend days": ["jours sans dépense", "أيام بلا مصروف"],
+  "No spending": ["Aucune dépense", "بلا مصروف"],
+  "Nothing logged on this day.": ["Rien d'enregistré ce jour-là.", "لا شيء مسجّل في هذا اليوم."],
+  "Safe today": ["Dispo aujourd'hui", "المتاح اليوم"],
+  "Entry removed.": ["Entrée supprimée.", "تم حذف الإدخال."],
+  "Forecast to month end": ["Prévision jusqu'à la fin du mois", "توقّع حتى نهاية الشهر"],
+  "A line on Home shows where your balance is heading until the end of the month, from your usual spending, bills, repeating entries and loans due. It marks your lowest point and warns you before you go below zero.": ["Une courbe sur l'Accueil montre où va votre solde jusqu'à la fin du mois, d'après vos dépenses habituelles, factures, entrées répétées et prêts à échéance. Elle marque le point le plus bas et vous prévient avant de passer sous zéro.", "خط في الرئيسية يُظهر إلى أين يتجه رصيدك حتى نهاية الشهر، بحسب مصروفك المعتاد والفواتير والإدخالات المتكررة والديون المستحقة. يحدّد أدنى نقطة وينبّهك قبل أن تنزل تحت الصفر."],
+  "Spending calendar in Insights": ["Calendrier des dépenses dans Analyses", "تقويم المصاريف في التحليلات"],
+  "Each day glows from gold to coral by how much you spent, and days with no spending get a green ring. Tap a day to see its entries.": ["Chaque jour s'illumine de l'or au corail selon vos dépenses, et les jours sans dépense ont un anneau vert. Touchez un jour pour voir ses entrées.", "يتوهّج كل يوم من الذهبي إلى المرجاني بحسب ما صرفت، والأيام بلا مصروف لها حلقة خضراء. اضغط على يوم لترى إدخالاته."],
+  "See what each entry does": ["Voyez l'effet de chaque entrée", "شاهد أثر كل إدخال"],
+  "After you save, a small panel at the top shows how much of the budget is now used and your new safe-to-spend for today, with Undo. Scroll down on Home and your balance stays in the top bar.": ["Après l'enregistrement, un petit panneau en haut montre la part du budget utilisée et votre nouveau montant à dépenser aujourd'hui, avec Annuler. Faites défiler l'Accueil : votre solde reste dans la barre du haut.", "بعد الحفظ تظهر لوحة صغيرة في الأعلى توضح كم استُخدم من الميزانية والمبلغ المتاح للصرف اليوم، مع زر تراجع. وعند التمرير في الرئيسية يبقى رصيدك في الشريط العلوي."]
+});
+window.WALLET_I18N.patterns.push(
+  ["^(.+) budget (\\d+)% used$", "Budget $1 : $2 % utilisé", "ميزانية $1: استُخدم $2%"],
+  ["^(.+) plan (\\d+)% used$", "Plan de $1 : $2 % utilisé", "خطة $1: استُخدم $2%"],
+  ["^You could go below zero around (.+)\\. Move money in or spend less before then\\.$", "Vous pourriez passer sous zéro vers le $1. Ajoutez de l'argent ou dépensez moins d'ici là.", "قد تنزل تحت الصفر حوالي $1. أضف مالًا أو اصرف أقل قبل ذلك."],
+  ["^Your usual (.+) a day, plus bills, repeating entries and loans due\\.$", "Vos $1 habituels par jour, plus factures, entrées répétées et prêts à échéance.", "مصروفك المعتاد $1 يوميًا، مع الفواتير والإدخالات المتكررة والديون المستحقة."],
+  ["^On (\\d{1,2} \\D.{0,20})$", "Le $1", "في $1"],
+  ["^Your accounts are below zero today\\. The lowest point is around (.+)\\.$", "Vos comptes sont sous zéro aujourd'hui. Le point le plus bas est vers le $1.", "حساباتك تحت الصفر اليوم. أدنى نقطة حوالي $1."]
+);

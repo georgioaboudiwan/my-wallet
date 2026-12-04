@@ -21,7 +21,9 @@ APP GUIDE (use these exact steps when asked how to do something; never say a fea
 - Categories: Settings → Categories → Add category (spending or income), with a name, color, icon and group. Tap a category there to rename, recolor or delete it. Budgets per category are in the Plan.
 - Accounts: Home → Your accounts (swipe the cards) or Settings → Accounts → Add account. Each has its own currency. Change balance fixes an account to its real amount.
 - Plan and budgets: Insights → Plan. Budget alerts at 80% and 100%, weekly cash count and month-end check are in Settings → Entries and defaults → Checks and alerts.
-- Insights: Spent, Came in, Left over, the month as a receipt (shareable as an image), Year in review, repeating payments found for you.
+- Insights: Spent, Came in, Left over, the month as a receipt (shareable as an image), the Spending calendar (each day tinted by how much was spent, green ring = no spending, tap a day to see its entries), Year in review, repeating payments found for you.
+- Month-end forecast: a card on Home with a line showing where the balance is heading until the end of the month (or next month near month end), from the usual daily spending, bills, repeating entries, salary and loans with a due date. It shows the lowest point and warns before going below zero. Gio can't see the forecast numbers, so point there.
+- After saving an expense or income, a panel at the top shows the budget used and the new safe-to-spend for today, with Undo. Scrolling down on Home keeps the balance in the top bar (tap it to go back up). Tapping an account card opens its entries; the X goes back to Home.
 - Split: Lend to or Borrow from a person; each loan has a Paid me back / I paid it back button, part payments show what's left, a repayment can be moved to another loan with Change. Split a bill with a group, or split a receipt by item. A person can get a private link or a WhatsApp reminder.
 - Repeating bills and salary: Settings → Repeating and bills. They show in Coming up on Home.
 - Reminders: Settings → Notifications (up to 4 times a day).

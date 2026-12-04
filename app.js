@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.97.1";
+  const VERSION = "3.98.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -200,7 +200,7 @@
     if (old.nodeType !== 1) return;
     if (old.namespaceURI !== "http://www.w3.org/1999/xhtml" || old.id !== neu.id) { if (!old.isEqualNode(neu)) old.replaceWith(neu); return; }
     for (const a of [...old.attributes]) if (!neu.hasAttribute(a.name)) old.removeAttribute(a.name);
-    for (const a of neu.attributes) if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value);
+    for (const a of neu.attributes) if (old.getAttribute(a.name) !== a.value) { if (a.name === "style") old.style.cssText = neu.style.cssText; else old.setAttribute(a.name, a.value); }
     const on = neu.__on || null;
     if (on) for (const ev of Object.keys(on)) if (!old.__on || !old.__on[ev]) old.addEventListener(ev, dispatch);
     old.__on = on;
@@ -1115,6 +1115,7 @@
 
   function go(view) {
     S.view = view;
+    S.accFrom = null;
     track("view", view);
     S.armed = null;
     if (view === "settings") { S.setPage = null; loadPushState(); }
@@ -1235,10 +1236,11 @@
     tabsEl.addEventListener("pointercancel", dragDone);
     tabsEl.addEventListener("click", e => { if (Date.now() - dragEnd < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
     const nav = h("nav", { class: "dock", "aria-label": "Sections" }, brand, sideAdd, tabsEl);
-    const top = h("header", { class: "top" }, title, h("div", { class: "tool keys" }, help, status, eye, bell, gear));
+    const dockBal = h("button", { type: "button", class: "top-bal", tabindex: "-1", "aria-hidden": "true", on: { click: () => window.scrollTo({ top: 0, behavior: RM.matches ? "auto" : "smooth" }) } }, h("span", { class: "top-bal-amt num" }), h("span", { class: "top-bal-safe num" }));
+    const top = h("header", { class: "top" }, h("div", { class: "top-title" }, title, dockBal), h("div", { class: "tool keys" }, help, status, eye, bell, gear));
     const ptr = h("div", { class: "ptr", "aria-hidden": "true" }, icon("sync"));
     root.replaceChildren(h("div", { class: "shell" }, top, ptr, main, nav));
-    shell = { title, status, eye, bell, gear, main, tabs: [...tabs, sideSettings], top, ptr, lens, lastView: null };
+    shell = { title, status, eye, bell, gear, main, tabs: [...tabs, sideSettings], top, ptr, lens, dockBal, lastView: null };
   }
 
   function renderStatus() {
@@ -1283,7 +1285,7 @@
     }
     const boot = budgetBoot;
     budgetBoot = false;
-    if (!hits.length || storedSettings().budgetAlertsOff) return;
+    if (!hits.length || storedSettings().budgetAlertsOff || ISLAND.until > Date.now()) return;
     const top = hits.sort((p, q) => q.lvl - p.lvl)[0];
     const title = top.lvl >= 100 ? `${tr(top.c.name)}: over budget` : `${tr(top.c.name)}: 80% of budget used`;
     const body = `${money(top.spent, { show: true })} ${tr("of")} ${money(top.b, { show: true })} ${tr("this month")}`;
@@ -1315,11 +1317,12 @@
     if (!sameView) {
       shell.main.classList.remove("enter");
       void shell.main.offsetWidth;
-      shell.main.classList.add("enter");
+      if (!S.vt) shell.main.classList.add("enter");
       shell.lastView = S.view;
       clearTimeout(shell.enterTimer);
       shell.enterTimer = setTimeout(() => shell && shell.main.classList.remove("enter"), 700);
     }
+    paintDockBal();
     for (const t of shell.tabs) t.setAttribute("aria-current", t.dataset.view === S.view ? "page" : "false");
     const tabIndex = ["home", "activity", null, "insights", "people"].indexOf(S.view === "plan" ? "insights" : S.view);
     shell.lens.style.opacity = tabIndex < 0 ? "0" : "1";
@@ -1334,6 +1337,41 @@
     queueQuickSummary();
     queueQuickLists();
     queueFx(!sameView);
+  }
+
+  function paintDockBal() {
+    const on = S.view === "home" && S.homeTotal != null;
+    shell.top.classList.toggle("has-bal", on);
+    dockCheck();
+    if (!on) return;
+    const [amt, safe] = shell.dockBal.children;
+    shell.dockTexts = [money(S.homeTotal), money(S.homeTotal, { whole: true }), money(S.homeTotal, { whole: true, compact: true })];
+    if (!shell.dockTexts.includes(amt.textContent)) amt.textContent = shell.dockTexts[0];
+    const sf = S.homeSafe ? `${money(S.homeSafe.perDay, { whole: true })} ${tr("a day")}` : "";
+    if (safe.textContent !== sf) safe.textContent = sf;
+    safe.hidden = !sf;
+    if (shell.top.classList.contains("docked")) fitDockBal();
+  }
+  function dockCheck() {
+    if (!shell) return;
+    const hero = shell.top.classList.contains("has-bal") && document.querySelector(".wallet");
+    const docked = !!hero && hero.getBoundingClientRect().bottom < shell.top.getBoundingClientRect().bottom + 8;
+    if (shell.top.classList.contains("docked") === docked) return;
+    if (docked) fitDockBal();
+    shell.top.classList.toggle("docked", docked);
+  }
+  function fitDockBal() {
+    const pill = shell.dockBal, safe = pill.children[1];
+    const x0 = pill.parentElement.getBoundingClientRect().left;
+    let edge = Infinity;
+    for (const k of shell.top.querySelector(".tool.keys").children) { const r = k.getBoundingClientRect(); if (r.width > 0) edge = Math.min(edge, r.left); }
+    const max = Math.max(90, (edge === Infinity ? innerWidth - 16 : edge) - x0 - 8);
+    pill.style.setProperty("--bal-max", max + "px");
+    const amt = pill.children[0], fits = () => pill.scrollWidth <= max + 1;
+    amt.textContent = shell.dockTexts[0];
+    safe.hidden = !safe.textContent;
+    if (!safe.hidden && !fits()) safe.hidden = true;
+    for (let i = 1; i < 3 && !fits(); i++) amt.textContent = shell.dockTexts[i];
   }
 
   function renderSetup() {
@@ -3240,6 +3278,14 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.98.0", items: [
+      ["", "Balance docks into the top bar", "Home: once the balance card scrolls under the header, a small dark pill with the gold balance and safe-to-spend per day fades in where the title was (tap to scroll back up). It shortens itself (no decimals, then compact, then drops the per-day chip) so it never covers the keys. Toggled by one rAF-throttled check on scroll. Where the browser has scroll-driven animations (Safari 26+, Chrome), the balance card also shrinks and fades as it leaves, in pure CSS; older browsers keep the card as before."],
+      ["", "Month-end forecast", "New Home card under the plan tank. Solid emerald line: total account balance at the end of each day this month. Dashed gold line: from tomorrow to month end (or to the end of next month when fewer than 6 days are left), today's balance minus the usual daily spend plus scheduled items: active repeating entries, bills (paid or not, late ones counted tomorrow), salary waiting to be confirmed, loans with a due date (what the person owes you or you owe them) and entries dated in the future. Usual daily spend: expenses of the last 90 days without a rule and not matching a bill or repeating entry of the same category within 25%, divided by the days covered (min 7). Shows lowest point and date (gold, coral when below zero with a warning), the end balance and the change from today; labels the two biggest scheduled items. Plain SVG, memoized per data version and day."],
+      ["", "Spending calendar", "Insights, under the month receipt: a Monday-first month grid. Each day is tinted gold to coral by spending (square-root scale, top capped at 1.25 x the 85th percentile so one rent day doesn't flatten the rest), no-spend days get an emerald ring, future days are faint, today has a gold outline. Tap a day to list its entries below (up to 8). Header counts no-spend days."],
+      ["", "Account cards open into their screen", "Tapping an account card on Home morphs it into the account header on Activity with the View Transitions API (Safari 18+, Chrome); the rest of the page fades. The X on that header morphs it back into its card and restores the Home scroll position. Header and dock keep their place during the morph. Without the API or with reduced motion it just switches like before."],
+      ["", "Save island", "Saving a new expense or income (not edits or transfers) shows a black panel that grows out of the top: category, amount, account and day, Undo, a bar with the category budget (or the month plan) before and after, and safe-to-spend per day before and after. Budget or plan warnings show in coral and stay 6 s, otherwise 4.2 s; touch keeps it open, swipe up or tap closes it. Undo deletes the entry, the repeating rule it created and restores a paid bill's next date. Budget alert toasts are skipped while it shows."],
+      ["", "Fix: inline styles after redraw", "Redrawing a screen copied inline styles with setAttribute, which the page's CSP blocks, so changed bar heights or colors (for example after switching months in Insights) kept old values. They are now copied through the style object."]
+    ] },
     { v: "3.97.1", items: [
       ["", "No more \"no ads\" promise; Gio speaks Lebanese", "Removed \"no ads\" from the in-app privacy sheet, the privacy policy and the store texts (EN, FR, AR), keeping \"your data is never sold\", so ads can be added later. The Play Ads answer note says to change it, the privacy policy and Data safety before an ads release. Gio (assistant v8) answers Lebanese and Arabizi with Lebanese words (shu, meen, kif, baddak, fik, hayda, kamen, taba3, eza), avoids Egyptian and Syrian ones, and introduces itself in two short lines with an example question."]
     ] },
@@ -3538,6 +3584,11 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.98.0", items: [
+      ["chart", "Forecast to month end", "A line on Home shows where your balance is heading until the end of the month, from your usual spending, bills, repeating entries and loans due. It marks your lowest point and warns you before you go below zero."],
+      ["cal", "Spending calendar in Insights", "Each day glows from gold to coral by how much you spent, and days with no spending get a green ring. Tap a day to see its entries."],
+      ["check", "See what each entry does", "After you save, a small panel at the top shows how much of the budget is now used and your new safe-to-spend for today, with Undo. Scroll down on Home and your balance stays in the top bar."]
+    ] },
     { v: "3.97.0", items: [
       ["bubble", "Gio knows more", "Ask Gio about any month of the past year, any expense by name (like \"fuel\" or \"coffee\"), who still owes you what, or how to do anything in the app. Write in English, French, Arabic, or Lebanese in English letters."]
     ] },
@@ -4488,6 +4539,133 @@
       h("button", { type: "button", class: "link-btn rcpt-share", on: { click: () => shareReceipt({ brand: brandPair(), title: `${tr("Receipt")} · ${monthName(m)}`, sub: `#${no}`, lines: cats.map(([id, v]) => { const c = cat(id); return { name: c ? tr(c.name) : tr("Uncategorized"), val: money(v, { show: true }), pct: s.spent ? v / s.spent * 100 : 0, color: c ? c.color : "#5b7083" }; }), subs: [[tr("Came in"), money(s.income, { show: true })], [tr(left >= 0 ? "Left over" : "Overspent"), money(Math.abs(left), { show: true })]], total: [tr("Total spent"), money(s.spent, { show: true })], thanks: tr("Thank you for tracking your money") }, `budgetsplit-${m}.png`, `${tr("Receipt")} · ${monthName(m)}`) } }, icon("share", "ico sm"), "Share receipt"));
   }
 
+  function txEffect(x) {
+    const amt = Number(x.amount) || 0;
+    if (x.kind === "income" || x.kind === "loan_in") return toMain(amt, x.currency);
+    if (x.kind === "expense" || x.kind === "loan_out") return -toMain(amt, x.currency);
+    const to = acc(x.to_account_id);
+    return -toMain(amt, x.currency) + (to ? toMain(Number(x.to_amount) || 0, to.currency) : 0);
+  }
+  const addDays = (d, k) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() + k); return ymd(x); };
+  function forecastData() {
+    const k = "fc:" + ver + ":" + today();
+    if (memo.has(k)) return memo.get(k);
+    const t = today(), m = thisMonth();
+    const endM = daysInMonth(m) - Number(t.slice(8)) < 6 ? shiftMonth(m, 1) : m;
+    const start = `${m}-01`, end = `${endM}-${pad(daysInMonth(endM))}`;
+    const txns = rows("transactions").filter(x => x.account_id && DATE_RE.test(x.occurred_on));
+    let res = null;
+    if (txns.length >= 5 && rows("accounts").length) {
+      const bal = balances();
+      let now = 0;
+      for (const a of rows("accounts")) now += toMain(bal.get(a.id) || 0, a.currency);
+      const delta = new Map(), events = [];
+      for (const x of txns) {
+        if (x.occurred_on > t) { now -= txEffect(x); if (x.occurred_on <= end) events.push({ d: x.occurred_on, v: txEffect(x), name: x.note || (cat(x.category_id) || {}).name || "" }); }
+        else if (x.occurred_on >= start) delta.set(x.occurred_on, (delta.get(x.occurred_on) || 0) + txEffect(x));
+      }
+      const sched = rows("rules").filter(r => acc(r.account_id) && DATE_RE.test(r.next_on) && (r.active || isBill(r)) && r.kind !== "transfer");
+      const tomorrow = addDays(t, 1);
+      for (const r of sched) {
+        let next = r.next_on, n = 0;
+        const v = toMain(Number(r.amount) || 0, r.currency) * (r.kind === "income" ? 1 : -1);
+        while (next <= end && n++ < 8) {
+          const late = next <= t;
+          if (!late || isBill(r) || isSalaryRule(r)) { const d = late ? tomorrow : next; if (d <= end) events.push({ d, v, name: r.note || (cat(r.category_id) || {}).name || "", rule: r }); }
+          next = nextMonthDay(next, r.day);
+        }
+      }
+      const lb = loanBalances(), due = settings().loanDue;
+      for (const p of rows("people")) {
+        const d = due[p.id];
+        if (!d || d <= t || d > end) continue;
+        const v = toMain(netMine(p, lb.get(p.id) || 0), p.currency);
+        if (Math.abs(v) > 0.5) events.push({ d, v, name: p.name, loan: true });
+      }
+      const from = addDays(t, -90);
+      let sum = 0, first = t;
+      for (const x of txns) {
+        if (x.kind !== "expense" || x.rule_id || x.occurred_on <= from || x.occurred_on > t) continue;
+        const a = Number(x.amount) || 0;
+        if (sched.some(r => r.kind === "expense" && r.category_id === x.category_id && Math.abs(a - Number(r.amount)) <= Number(r.amount) * 0.25)) continue;
+        sum += toMain(a, x.currency);
+        if (x.occurred_on < first) first = x.occurred_on;
+      }
+      const span = Math.max(7, Math.min(90, -daysTo(first) + 1));
+      const daily = sum / span;
+      const pts = [];
+      let v = now;
+      const past = [];
+      for (let d = t; d >= start; d = addDays(d, -1)) { past.push({ d, v }); v -= delta.get(d) || 0; }
+      past.push({ d: addDays(start, -1), v });
+      pts.push(...past.reverse());
+      const byDay = new Map();
+      for (const e of events) byDay.set(e.d, (byDay.get(e.d) || 0) + e.v);
+      v = now;
+      for (let d = tomorrow; d <= end; d = addDays(d, 1)) { v += (byDay.get(d) || 0) - daily; pts.push({ d, v, future: true }); }
+      const ahead = pts.filter(p => p.d >= t);
+      const low = ahead.reduce((a, b) => b.v < a.v ? b : a, ahead[0]);
+      const firstNeg = ahead.find(p => p.v < 0) || null;
+      res = { firstNeg, pts, events: events.filter(e => e.d > t || e.d === tomorrow).sort((a, b) => a.d.localeCompare(b.d)), now, daily, low, last: pts[pts.length - 1], t, end };
+    }
+    memo.set(k, res);
+    return res;
+  }
+  function forecastCard() {
+    const f = forecastData();
+    if (!f || f.pts.length < 3) return null;
+    const W = 340, H = 150, pX = 6, pT = 22, pB = 12;
+    const vals = f.pts.map(p => p.v);
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (lo < 0 && hi < 0) hi = 0;
+    const span = hi - lo || Math.max(1, Math.abs(hi));
+    lo -= span * 0.06; hi += span * 0.06;
+    const n = f.pts.length;
+    const X = i => pX + i * (W - 2 * pX) / (n - 1), Y = v => pT + (hi - v) / (hi - lo) * (H - pT - pB);
+    const ti = f.pts.findIndex(p => p.d === f.t);
+    const el = (tag, attrs) => { const e = document.createElementNS(SVGNS, tag); for (const [a, b] of Object.entries(attrs)) e.setAttribute(a, b); return e; };
+    const line = list => list.map((p, i) => `${i ? "L" : "M"}${X(p.i).toFixed(1)},${Y(p.v).toFixed(1)}`).join(" ");
+    const idx = f.pts.map((p, i) => ({ ...p, i }));
+    const past = idx.slice(0, ti + 1), fut = idx.slice(ti);
+    const gid = "fc-fill";
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "fc-chart", "aria-hidden": "true" });
+    const defs = el("defs", {});
+    const lg = el("linearGradient", { id: gid, x1: "0", y1: "0", x2: "0", y2: "1" });
+    lg.append(el("stop", { offset: "0", class: "fc-stop-a" }), el("stop", { offset: "1", class: "fc-stop-b" }));
+    defs.append(lg);
+    svg.append(defs);
+    for (const g of [0.25, 0.5, 0.75]) svg.append(el("line", { x1: "0", x2: String(W), y1: (pT + g * (H - pT - pB)).toFixed(1), y2: (pT + g * (H - pT - pB)).toFixed(1), class: "fc-grid" }));
+    if (lo < 0 && hi > 0) svg.append(el("line", { x1: "0", x2: String(W), y1: Y(0).toFixed(1), y2: Y(0).toFixed(1), class: "fc-zero" }));
+    if (past.length > 1) svg.append(el("path", { d: `${line(past)} L${X(ti).toFixed(1)},${H} L${X(0).toFixed(1)},${H} Z`, fill: `url(#${gid})` }), el("path", { d: line(past), class: "fc-past" }));
+    if (fut.length > 1) svg.append(el("path", { d: line(fut), class: "fc-glow" }), el("path", { d: line(fut), class: "fc-future" }));
+    svg.append(el("line", { x1: X(ti).toFixed(1), x2: X(ti).toFixed(1), y1: "12", y2: String(H), class: "fc-today" }));
+    const byDay = new Map();
+    for (const e of f.events) byDay.set(e.d, (byDay.get(e.d) || 0) + e.v);
+    for (const [d, v] of byDay) { const p = idx.find(q => q.d === d); if (p) svg.append(el("circle", { cx: X(p.i).toFixed(1), cy: Y(p.v).toFixed(1), r: "3.6", class: v >= 0 ? "fc-in" : "fc-out" })); }
+    const lowP = idx.find(q => q.d === f.low.d);
+    if (lowP && lowP.i > ti) svg.append(el("circle", { cx: X(lowP.i).toFixed(1), cy: Y(lowP.v).toFixed(1), r: "7", class: "fc-low-ring" }), el("circle", { cx: X(lowP.i).toFixed(1), cy: Y(lowP.v).toFixed(1), r: "3", class: "fc-low" }));
+    svg.append(el("circle", { cx: X(ti).toFixed(1), cy: Y(f.now).toFixed(1), r: "5.5", class: "fc-now" }));
+    const pctX = i => X(i) / W * 100, pctY = v => Y(v) / H * 100;
+    const tag = (i, v, text, cls) => { const x = pctX(i); return h("span", { class: "fc-tag " + cls + (x > 78 ? " end" : x < 22 ? " start" : ""), style: { left: x.toFixed(1) + "%", top: pctY(v).toFixed(1) + "%" } }, text); };
+    const tags = [h("span", { class: "fc-tag today" + (pctX(ti) > 78 ? " end" : pctX(ti) < 22 ? " start" : ""), style: { left: pctX(ti).toFixed(1) + "%", top: "0%" } }, "Today")];
+    const big = [...f.events].filter(e => !e.loan || Math.abs(e.v) > 0).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 2);
+    const amt = (text, cls = "num") => h("span", { class: cls, dir: "ltr" }, text);
+    for (const e of big) { const p = idx.find(q => q.d === e.d); if (p && e.name) tags.push(tag(p.i, p.v, [e.name, " ", amt(`${e.v >= 0 ? "+" : "−"}${money(Math.abs(e.v), { whole: true, compact: true })}`)], e.v >= 0 ? "in" : "out")); }
+    const dd = d => dfmt({ day: "numeric", month: "short" }).format(new Date(d + "T12:00:00"));
+    const lowFuture = f.low.d > f.t;
+    const below = f.low.v < 0;
+    const head = f.end.slice(0, 7) === thisMonth() ? "Month-end forecast" : "Forecast";
+    return h("section", { class: "card fc-card" + (below ? " warn" : "") },
+      h("div", { class: "card-head" }, h("h2", null, head)),
+      h("div", { class: "fc-plot", role: "img", "aria-label": `${tr("Lowest point")} ${money(f.low.v, { whole: true, show: true })}, ${dd(f.low.d)}. ${tr(`On ${dd(f.end)}`)}: ${money(f.last.v, { whole: true, show: true })}.` }, svg, tags),
+      h("div", { class: "fc-legend" },
+        h("div", null, h("small", null, "Lowest point"), h("b", { class: "num" + (below ? " neg" : " gold") }, money(f.low.v, { whole: true })), h("span", null, lowFuture ? dd(f.low.d) : tr("Today"))),
+        h("div", { class: "fc-end" }, h("small", null, `On ${dd(f.end)}`), h("b", { class: "num" + (f.last.v < 0 ? " neg" : "") }, money(f.last.v, { whole: true })), h("span", null, amt(`${f.last.v >= f.now ? "+" : "−"}${money(Math.abs(f.last.v - f.now), { whole: true })}`), " ", tr("from today")))),
+      h("p", { class: "fc-note" + (below ? " warn" : "") }, below
+        ? (f.now < 0 ? `Your accounts are below zero today. The lowest point is around ${dd(f.low.d)}.` : `You could go below zero around ${dd(f.firstNeg ? f.firstNeg.d : f.low.d)}. Move money in or spend less before then.`)
+        : `Your usual ${money(f.daily, { whole: true })} a day, plus bills, repeating entries and loans due.`));
+  }
+
   function viewHome() {
     const st = settings();
     const bal = balances();
@@ -4504,6 +4682,7 @@
     const txns = rows("transactions").sort(byRecent);
     const accounts = rows("accounts").filter(a => !a.archived).sort(bySort);
     const out = h("div", { class: "stack home-grid" });
+    S.homeTotal = total; S.homeSafe = safe;
 
     const trend = balanceTrend(total);
     const tDelta = total - trend.vals[0];
@@ -4653,7 +4832,7 @@
       h("div", { class: (S.accGrid ? "acc-rail grid" : "acc-fan"), tabindex: S.accGrid ? null : "0", "aria-label": S.accGrid ? null : tr("Your accounts"), "data-share": S.accGrid ? null : JSON.stringify(accPos.map(v => accPosTot > 0 ? Math.round(v / accPosTot * 100) : 0)) },
         accounts.map(a => {
           const v = bal.get(a.id) || 0, k = KIND_ICON[a.kind] ? a.kind : "cash";
-          return h("button", { type: "button", class: "acard k-" + k, "data-name": a.name, "aria-label": `${a.name}, ${KIND_LABEL[a.kind] || ""}, ${fmt(v, a.currency)}`, on: { click: () => { S.filter = { q: "", kind: "all", account: a.id }; go("activity"); } } },
+          return h("button", { type: "button", class: "acard k-" + k, "data-name": a.name, "data-acc": a.id, "aria-label": `${a.name}, ${KIND_LABEL[a.kind] || ""}, ${fmt(v, a.currency)}`, on: { click: e => openAccount(a.id, e.currentTarget) } },
             h("span", { class: "acard-top" }, h("span", { class: "acard-ico" }, icon(KIND_ICON[a.kind] || "cash", "ico sm")), h("span", { class: "acard-kind" }, KIND_LABEL[a.kind] || ""), k === "bank" || k === "card" ? h("i", { class: "acard-chip" }) : null),
             h("span", { class: "acard-bal num" + (v < 0 ? " neg" : "") }, fmt(v, a.currency)),
             a.currency !== mainCur() ? h("span", { class: "acard-alt num" }, "≈ " + money(toMain(v, a.currency), { whole: true })) : h("span", { class: "acard-alt" }, "\u00a0"),
@@ -4672,11 +4851,44 @@
     out.append(...[
       wallet, start, tiles,
       budgets, pay, mEnd, needsCat, news, recap,
-      accCard, tank, bills, quick, recent,
+      accCard, tank, forecastCard(), bills, quick, recent,
       loans, goals, inv,
       remind, sug, billTeaser, splitTeaser, tapTeaser
     ].filter(Boolean));
     return out;
+  }
+
+  const canMorph = () => typeof document.startViewTransition === "function" && !RM.matches;
+  function morphView(fromEl, update, findTo) {
+    if (!canMorph() || !fromEl || !fromEl.isConnected) { update(); return; }
+    const NAME = "bs-morph";
+    let to = null;
+    fromEl.style.viewTransitionName = NAME;
+    S.vt = true;
+    let t;
+    try {
+      t = document.startViewTransition(() => {
+        fromEl.style.viewTransitionName = "";
+        update();
+        to = findTo();
+        if (to) to.style.viewTransitionName = NAME;
+      });
+    } catch { fromEl.style.viewTransitionName = ""; S.vt = false; update(); return; }
+    t.finished.catch(() => { }).finally(() => { S.vt = false; if (to) to.style.viewTransitionName = ""; fromEl.style.viewTransitionName = ""; });
+  }
+  function openAccount(id, el) {
+    const y = window.scrollY;
+    morphView(el, () => { S.filter = { q: "", kind: "all", account: id }; go("activity"); S.accFrom = { id, y }; }, () => document.querySelector(".acc-head"));
+  }
+  function closeAccount(e) {
+    const from = S.accFrom;
+    if (!from || from.id !== S.filter.account || S.view !== "activity") { S.filter.account = null; render(); return; }
+    const head = e && e.currentTarget && e.currentTarget.closest(".acc-head");
+    morphView(head, () => {
+      S.filter.account = null; S.accFrom = null; S.view = "home"; track("view", "home");
+      render();
+      window.scrollTo(0, from.y);
+    }, () => document.querySelector(`.acard[data-acc="${CSS.escape(from.id)}"]`));
   }
 
   function accountFilterSheet() {
@@ -4719,7 +4931,7 @@
         const v = balances().get(sel.id) || 0;
         return h("section", { class: "acc acc-head k-" + (KIND_ICON[sel.kind] ? sel.kind : "cash") },
           h("span", { class: "acc-top" }, h("span", { class: "acc-ico" }, icon(KIND_ICON[sel.kind] || "cash", "ico sm")), h("span", { class: "acc-kind" }, `${KIND_LABEL[sel.kind] || ""} · ${curTag(sel.currency)}`),
-            h("button", { type: "button", class: "acc-x", "aria-label": "Show all accounts", on: { click: () => { S.filter.account = null; render(); } } }, icon("close", "ico sm"))),
+            h("button", { type: "button", class: "acc-x", "aria-label": "Show all accounts", on: { click: closeAccount } }, icon("close", "ico sm"))),
           h("span", { class: "acc-name" }, sel.name),
           h("span", { class: "acc-bal num" + (v < 0 ? " neg" : "") }, fmt(v, sel.currency)),
           sel.currency !== mainCur() ? h("small", { class: "acc-alt num" }, "≈ " + money(toMain(v, sel.currency), { whole: true })) : null,
@@ -4955,6 +5167,41 @@
     openSheet(`${tr("Year in review")} ${y}`, body, btn, { fill: true });
   }
 
+  function spendCalendar(m, s) {
+    const t = today(), n = daysInMonth(m), isCur = m === thisMonth();
+    if (m > thisMonth()) return null;
+    const last = isCur ? Number(t.slice(8)) : n;
+    let max = 0, zero = 0;
+    for (let d = 1; d <= last; d++) { const v = s.days.get(`${m}-${pad(d)}`) || 0; if (v > max) max = v; if (!v) zero++; }
+    if (!max) return null;
+    { const vs = [...s.days.values()].filter(v => v > 0).sort((a, b) => a - b); if (vs.length >= 6) max = Math.min(max, vs[Math.floor(vs.length * 0.85)] * 1.25); }
+    if (!S.calDay || monthOf(S.calDay) !== m || S.calDay > t) S.calDay = isCur ? t : [...s.days].sort((a, b) => b[1] - a[1])[0][0];
+    const lead = (new Date(m + "-01T12:00:00").getDay() + 6) % 7;
+    const wd = dfmt({ weekday: "narrow" });
+    const heat = v => { const r = Math.min(1, Math.sqrt(v / max)), hot = r > .6 ? Math.round((r - .6) / .4 * 100) : 0; return `color-mix(in srgb, color-mix(in srgb, var(--neg) ${hot}%, var(--gold)) ${Math.round(16 + r * 64)}%, transparent)`; };
+    const dd = d => dfmt({ day: "numeric", month: "short" }).format(new Date(d + "T12:00:00"));
+    const cells = [];
+    for (let i = 0; i < 7; i++) cells.push(h("span", { class: "cal-h", "aria-hidden": "true" }, wd.format(new Date(2024, 0, 1 + i, 12))));
+    for (let i = 0; i < lead; i++) cells.push(h("span", { class: "cal-pad", "aria-hidden": "true" }));
+    for (let d = 1; d <= n; d++) {
+      const key = `${m}-${pad(d)}`, v = s.days.get(key) || 0, future = d > last;
+      const cls = "cal-d num" + (future ? " later" : v ? "" : " zero") + (key === t ? " today" : "") + (key === S.calDay ? " sel" : "");
+      cells.push(future ? h("span", { class: cls, "aria-hidden": "true" }, String(d))
+        : h("button", { type: "button", class: cls, style: v ? { background: heat(v) } : null, "aria-pressed": String(key === S.calDay), "aria-label": `${dd(key)}, ${v ? money(v, { whole: true, show: true }) : tr("No spending")}`, on: { click: () => { S.calDay = key; render(); } } }, String(d)));
+    }
+    const sel = S.calDay;
+    const list = rows("transactions").filter(x => x.occurred_on === sel).sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+    const spent = s.days.get(sel) || 0;
+    return h("section", { class: "card cal-card" },
+      h("div", { class: "card-head" }, h("h2", null, "Spending calendar"), h("span", { class: "hint num" }, `${zero} ${tr(zero === 1 ? "no-spend day" : "no-spend days")}`)),
+      h("div", { class: "cal" }, cells),
+      h("div", { class: "cal-key", "aria-hidden": "true" }, h("span", null, "Less"), [.05, .3, .6, 1].map(r => h("i", { style: { background: heat(r * max) } })), h("span", null, "More"), h("i", { class: "cal-ring" }), h("span", null, "No spending")),
+      h("div", { class: "cal-day" },
+        h("div", { class: "cal-day-head" }, h("strong", null, dayLabel(sel)), h("span", { class: "num" + (spent ? " neg-text" : "") }, spent ? "−" + money(spent) : tr("No spending"))),
+        list.length ? list.slice(0, 8).map(txnRow) : h("p", { class: "cal-empty" }, "Nothing logged on this day."),
+        list.length > 8 ? h("button", { type: "button", class: "row-btn", on: { click: () => { S.filter = { q: "", kind: "all", account: null }; go("activity"); } } }, `${tr("See all")} ${list.length}`) : null));
+  }
+
   function viewInsights() {
     const m = S.month || thisMonth();
     const s = monthStats(m);
@@ -4982,6 +5229,8 @@
     out.append(h("button", { type: "button", class: "yir-cta", on: { click: () => yearSheet(Number(today().slice(0, 4)) - (today().slice(5, 7) === "01" ? 1 : 0)) } }, h("span", { class: "yir-badge" }, icon("star", "ico sm")), h("span", null, h("strong", null, "Year in review"), h("small", null, "Your year as one receipt: totals, top categories, best month")), icon("fwd", "ico sm")));
     const rc = spendReceipt(m, s);
     out.append(rc || h("section", { class: "card" }, h("p", { class: "empty" }, `No spending in ${monthName(m)}.`)));
+    const cal = spendCalendar(m, s);
+    if (cal) out.append(cal);
 
 
     const months = [5, 4, 3, 2, 1, 0].map(k => shiftMonth(m, -k));
@@ -8095,6 +8344,73 @@
     openSheet(title, body, save, { fill: true });
   }
 
+  const ISLAND = { el: null, timer: 0, until: 0 };
+  function islandHide() {
+    clearTimeout(ISLAND.timer);
+    ISLAND.until = 0;
+    const el = ISLAND.el;
+    if (!el || !el.classList.contains("show")) return;
+    el.classList.remove("show");
+    el.classList.add("hide");
+    setTimeout(() => { if (!el.classList.contains("show")) { el.classList.remove("hide"); el.replaceChildren(); } }, 420);
+  }
+  function islandArm(ms) {
+    clearTimeout(ISLAND.timer);
+    ISLAND.until = Date.now() + ms;
+    ISLAND.timer = setTimeout(islandHide, ms);
+  }
+  function saveIsland(d) {
+    const { row } = d;
+    if (!ISLAND.el) {
+      ISLAND.el = h("div", { id: "island", role: "status", "aria-live": "polite" });
+      let y0 = null;
+      ISLAND.el.addEventListener("pointerdown", e => { y0 = e.clientY; clearTimeout(ISLAND.timer); });
+      ISLAND.el.addEventListener("pointerup", e => { const dy = y0 == null ? 0 : e.clientY - y0; y0 = null; if (dy < -18 || !e.target.closest("button")) islandHide(); else islandArm(2500); });
+      ISLAND.el.addEventListener("pointercancel", () => { y0 = null; islandArm(2500); });
+      document.body.append(ISLAND.el);
+    }
+    clearTimeout(toast.t);
+    toastEl.classList.remove("show");
+    const c = cat(row.category_id), a = acc(row.account_id);
+    const income = row.kind === "income";
+    const kids = [];
+    const undo = h("button", { type: "button", class: "isl-undo", on: { click: () => {
+      const now = new Date().toISOString();
+      putMany(d.undoItems.map(it => ({ t: it.t, r: it.del ? { ...(S.data[it.t].get(it.r.id) || it.r), deleted_at: now } : it.r })));
+      if (row.receipt) dropReceipt(row.receipt);
+      islandHide();
+      toast("Entry removed.");
+    } } }, "Undo");
+    kids.push(h("div", { class: "isl-top" },
+      h("span", { class: "isl-ico" + (income ? " in" : ""), style: c && c.color ? { "--c": c.color } : null }, c ? catGlyph(c, "ico sm") : icon(income ? "up" : "down", "ico sm")),
+      h("span", { class: "isl-main" },
+        h("span", { class: "isl-title" }, h("span", { class: "isl-name" }, c ? c.name : income ? "Income" : "Expense"), " ", h("b", { class: "num " + (income ? "pos" : "neg") }, (income ? "+" : "−") + fmt(row.amount, row.currency, { show: true }))),
+        h("span", { class: "isl-sub" }, [a ? a.name : null, dayLabel(row.occurred_on)].filter(Boolean).join(" · "))),
+      undo));
+    const warn = d.crossed || d.overPlan;
+    let bar = null;
+    if (!income && d.after && d.after.c) bar = { from: d.before.ratio, to: d.after.ratio, label: `${d.after.c.name} budget ${Math.round(d.after.ratio * 100)}% used` };
+    else if (!income && d.planAfter && d.planAfter.base > 0) bar = { from: d.planBefore.s.spent / d.planBefore.base, to: d.planAfter.s.spent / d.planAfter.base, label: `${monthName(thisMonth())} plan ${Math.round(d.planAfter.s.spent / d.planAfter.base * 100)}% used` };
+    if (bar) {
+      const f0 = Math.min(1, bar.from), f1 = Math.min(1, bar.to);
+      kids.push(h("div", { class: "isl-bar" + (bar.to > 1 ? " over" : bar.to >= .8 ? " near" : ""), "aria-hidden": "true" },
+        h("i", { class: "isl-was", style: { width: (f0 * 100).toFixed(1) + "%" } }),
+        h("i", { class: "isl-now", style: { left: (f0 * 100).toFixed(1) + "%", width: (Math.max(0, f1 - f0) * 100).toFixed(1) + "%" } })));
+    }
+    const safe = d.safeBefore && d.safeAfter && Math.abs(d.safeBefore.perDay - d.safeAfter.perDay) >= 0.005;
+    if (bar || safe || warn) kids.push(h("div", { class: "isl-foot" },
+      warn ? h("span", { class: "isl-warn" }, warn) : bar ? h("span", null, bar.label) : h("span"),
+      safe ? h("span", { class: "isl-safe" }, h("small", null, "Safe today"), " ", h("b", { class: "num" }, `${money(d.safeBefore.perDay, { whole: true })} → ${money(d.safeAfter.perDay, { whole: true })}`)) : null));
+    const el = ISLAND.el;
+    el.classList.remove("show", "hide", "warn");
+    el.replaceChildren(...kids);
+    if (warn) el.classList.add("warn");
+    void el.offsetWidth;
+    el.classList.add("show");
+    if (navigator.vibrate) navigator.vibrate(warn ? [12, 60, 12] : 8);
+    islandArm(warn ? 6000 : 4200);
+  }
+
   function txnSheet(x, preset) {
     const st = settings();
     const accounts = rows("accounts").filter(a => !a.archived || (x && (a.id === x.account_id || a.id === x.to_account_id))).sort(bySort);
@@ -8435,6 +8751,9 @@
       if (paidBill && DATE_RE.test(paidBill.next_on)) items.push({ t: "rules", r: { ...paidBill, next_on: nextMonthDay(paidBill.next_on, paidBill.day) } });
       store.set("lastAcc:" + f.kind, a.id);
       const before = f.kind === "expense" ? budgetState(row.category_id) : null;
+      const inMonth = monthOf(row.occurred_on) === thisMonth();
+      const safeBefore = inMonth ? safeToSpend() : null;
+      const planBefore = inMonth ? planFor(thisMonth()) : null;
       putMany(items);
       closeSheet();
       const after = before ? budgetState(row.category_id) : null;
@@ -8444,8 +8763,14 @@
         : null;
       const overPlan = after && after.left < 0 && before.left >= 0 ? "You're now over this month's plan." : null;
       if (receiptNote) return toast(receiptNote, "error");
-      if (crossed || overPlan) return toast(crossed || overPlan, "error");
-      toast(x ? "Entry updated." : `${{ expense: "Expense", income: "Income", transfer: "Transfer" }[f.kind]} saved · ${fmt(row.amount, row.currency, { show: true })}`);
+      if (x || f.kind === "transfer") {
+        if (crossed || overPlan) return toast(crossed || overPlan, "error");
+        return toast(x ? "Entry updated." : `${{ expense: "Expense", income: "Income", transfer: "Transfer" }[f.kind]} saved · ${fmt(row.amount, row.currency, { show: true })}`);
+      }
+      const undoItems = [{ t: "transactions", r: row, del: true }];
+      for (const it of items) if (it.t === "rules" && it.r.id === row.rule_id) undoItems.push({ t: "rules", r: it.r, del: true });
+      if (paidBill) undoItems.push({ t: "rules", r: paidBill });
+      saveIsland({ row, before, after, crossed, overPlan, safeBefore, safeAfter: inMonth ? safeToSpend() : null, planBefore, planAfter: inMonth ? planFor(thisMonth()) : null, undoItems });
     });
 
     draw();
@@ -9468,7 +9793,8 @@
     if (e.data.type === "open-split") { closeSheet(); go("people"); }
     if (e.data.type === "open-home") { closeSheet(); loadInbox(true); go("home"); }
   });
-  window.addEventListener("scroll", () => { if (shell) shell.top.classList.toggle("scrolled", window.scrollY > 4); }, { passive: true });
+  let dockRaf = 0;
+  window.addEventListener("scroll", () => { if (!shell) return; shell.top.classList.toggle("scrolled", window.scrollY > 4); if (!dockRaf) dockRaf = requestAnimationFrame(() => { dockRaf = 0; dockCheck(); }); }, { passive: true });
   (() => {
     let y0 = null, dy = 0;
     window.addEventListener("touchstart", e => {
