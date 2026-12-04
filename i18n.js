@@ -2033,3 +2033,12 @@ window.WALLET_I18N.patterns.push(
   ["^On (\\d{1,2} \\D.{0,20})$", "Le $1", "في $1"],
   ["^Your accounts are below zero today\\. The lowest point is around (.+)\\.$", "Vos comptes sont sous zéro aujourd'hui. Le point le plus bas est vers le $1.", "حساباتك تحت الصفر اليوم. أدنى نقطة حوالي $1."]
 );
+Object.assign(window.WALLET_I18N.words, {
+  "Receives": ["Reçoit", "يستلم"],
+  "Swap accounts": ["Inverser les comptes", "بدّل الحسابين"],
+  "Transfer between my accounts": ["Transfert entre mes comptes", "تحويل بين حساباتي"]
+});
+Object.assign(window.WALLET_I18N.words, {
+  "Clearer transfers": ["Des transferts plus clairs", "تحويلات أوضح"],
+  "Moving money between your accounts now looks like a bank transfer: From and To cards with both balances before and after, a button to swap them, and what the other account receives when the currency is different.": ["Déplacer de l'argent entre vos comptes ressemble maintenant à un virement : des cartes De et Vers avec les deux soldes avant et après, un bouton pour les inverser, et ce que l'autre compte reçoit quand la devise est différente.", "نقل المال بين حساباتك صار يشبه التحويل البنكي: بطاقتا من وإلى مع الرصيدين قبل وبعد، وزر لتبديلهما، وما يستلمه الحساب الآخر عندما تختلف العملة."]
+});

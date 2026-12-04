@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.98.1";
+  const VERSION = "3.98.2";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -1149,7 +1149,7 @@
       h("div", { class: "fan-row" },
         item("expense", "down", "Spent", () => txnSheet(null, { kind: "expense" })),
         item("income", "up", "Received", () => txnSheet(null, { kind: "income" })),
-        item("transfer", "swap", "Moved", () => txnSheet(null, { kind: "transfer" }), !many),
+        item("transfer", "swap", "Transfer", () => txnSheet(null, { kind: "transfer" }), !many),
         item("loan", "coin", "Loan", () => txnSheet(null, { kind: "loan" })),
         item("split", "people", "Split", () => { go("people"); setTimeout(newGroupSheet, 300); }),
         item("bill", "bell", "Bill", () => billSheet(null))));
@@ -3278,6 +3278,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.98.2", items: [
+      ["", "Transfer screen redesigned", "The Moved tab is now Transfer (tab, + menu, hold menu, button reads Transfer $X). Step one shows a From card and a To card (account, balance now and after) with a gold swap button between them; tapping a card opens the account list. Different currencies: a Receives field with the rate sits under the cards (prefilled, editable), so transfers save in one step; Date and a Note chip (opens step two for the note) sit below. Tighter keypad on short screens so everything fits on iPhone SE."]
+    ] },
     { v: "3.98.1", items: [
       ["", "Calendar before the receipt", "Insights: the spending calendar now comes before the month receipt."]
     ] },
@@ -3587,6 +3590,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.98.2", items: [
+      ["swap", "Clearer transfers", "Moving money between your accounts now looks like a bank transfer: From and To cards with both balances before and after, a button to swap them, and what the other account receives when the currency is different."]
+    ] },
     { v: "3.98.0", items: [
       ["chart", "Forecast to month end", "A line on Home shows where your balance is heading until the end of the month, from your usual spending, bills, repeating entries and loans due. It marks your lowest point and warns you before you go below zero."],
       ["cal", "Spending calendar in Insights", "Each day glows from gold to coral by how much you spent, and days with no spending get a green ring. Tap a day to see its entries."],
@@ -8474,7 +8480,7 @@
     const canSave = () => {
       const noteOk = !(needsNote() && !f.note.trim());
       if (f.kind === "expense" || f.kind === "income") return !!f.category && noteOk;
-      if (f.kind === "transfer") return !!f.to && !isCross();
+      if (f.kind === "transfer") return !!f.to;
       return !!loanPerson() && noteOk;
     };
     const goStep = k => { step = k; err.textContent = ""; panel = "none"; typeMenu = false; draw(); const sb = body.closest(".sheet-body"); if (sb) sb.scrollTop = 0; };
@@ -8512,18 +8518,27 @@
       const display = amountDisplay(cur, "");
       const preview = h("p", { class: "preview num" });
       const afterEl = h("p", { class: "tx-after num" });
-      const toInput = cross ? h("input", { id: "f-toamt", class: "input num", inputmode: "decimal", autocomplete: "off", value: f.toAmount, on: { input: e => { f.toAmount = e.target.value; f.toTouched = true; } } }) : null;
+      const toInput = cross ? h("input", { id: "f-toamt", class: "input num", inputmode: "decimal", autocomplete: "off", value: f.toAmount, "aria-label": `${to.name} receives`, on: { input: e => { f.toAmount = e.target.value; f.toTouched = true; refresh(); } } }) : null;
+      const xf = f.kind === "transfer" && step === "amt" ? { from: h("span", { class: "xf-bal num" }), to: h("span", { class: "xf-bal num" }) } : null;
       const refresh = () => {
         display.set(f.amount);
         const v = parseAmt(f.amount);
-        if (v && cross && !f.toTouched) { f.toAmount = String(convertFor(v, cur, to.currency)); toInput.value = f.toAmount; }
+        if (v && cross && !f.toTouched) { const d = curDec(to.currency), n = convertFor(v, cur, to.currency); f.toAmount = d ? n.toFixed(d) : String(n); toInput.value = f.toAmount; }
         const conv = !v || cur === mainCur() ? "" : `≈ ${money(toMain(v, cur), { show: true })}`;
         preview.textContent = conv || "\u00a0";
-        if (!x && f.kind !== "loan") {
+        if (xf) {
+          const fb = bal.get(a.id) || 0;
+          xf.from.replaceChildren(fmt(fb, cur, { show: true }), ...(v ? [h("i", null, " → "), h("b", { class: fb - v < 0 ? "neg" : "" }, fmt(fb - v, cur, { show: true }))] : []));
+          if (to) {
+            const tb = bal.get(to.id) || 0, tv = cross ? parseAmt(f.toAmount) || 0 : v;
+            xf.to.replaceChildren(fmt(tb, to.currency, { show: true }), ...(tv ? [h("i", null, " → "), h("b", { class: "up" }, fmt(tb + tv, to.currency, { show: true }))] : []));
+          }
+          afterEl.hidden = true;
+        } else if (!x && f.kind !== "loan") {
           const cb = bal.get(a.id) || 0, sign = f.kind === "income" ? 1 : -1;
           afterEl.replaceChildren(...[h("span", null, tr(v ? "Balance after" : "Balance")), v ? h("b", { class: "nx" + (cb + sign * v < 0 ? " neg" : "") }, fmt(cb + sign * v, cur, { show: true })) : h("b", null, fmt(cb, cur, { show: true }))]);
         } else afterEl.hidden = true;
-        const verb = { expense: "Save", income: "Save", transfer: "Move", loan: "Save" }[f.kind];
+        const verb = { expense: "Save", income: "Save", transfer: "Transfer", loan: "Save" }[f.kind];
         const ready = step === "det" || canSave();
         const nextLabel = f.kind === "expense" || f.kind === "income" ? "Choose category" : f.kind === "loan" ? "Choose who" : "Next";
         saveBtn.textContent = !v ? tr("Enter an amount") : ready ? `${tr(verb)} ${fmt(v, cur, { show: true })}` : `${tr(nextLabel)} →`;
@@ -8560,17 +8575,27 @@
         : h("div", { class: "tx-type", role: "tablist" },
           h("button", { type: "button", class: "tx-tab" + (f.kind === "expense" ? " on" : ""), role: "tab", "aria-selected": String(f.kind === "expense"), on: { click: () => setKind("expense") } }, "Spent"),
           h("button", { type: "button", class: "tx-tab" + (f.kind === "income" ? " on" : ""), role: "tab", "aria-selected": String(f.kind === "income"), on: { click: () => setKind("income") } }, "Received"),
-          h("button", { type: "button", class: "tx-tab" + (isMove || isLoan ? " on" : "") + (typeMenu ? " open" : ""), "aria-expanded": String(typeMenu), on: { click: () => { typeMenu = !typeMenu; draw(); } } }, isMove ? "Moved" : isLoan ? "Loan" : "More", icon("down", "ico sm")));
+          h("button", { type: "button", class: "tx-tab" + (isMove || isLoan ? " on" : "") + (typeMenu ? " open" : ""), "aria-expanded": String(typeMenu), on: { click: () => { typeMenu = !typeMenu; draw(); } } }, isMove ? "Transfer" : isLoan ? "Loan" : "More", icon("down", "ico sm")));
       const menuItem = (ic, title, sub, fn, disabled) => h("button", { type: "button", class: "tx-menu-item", disabled: !!disabled, on: { click: fn } }, h("span", { class: "tx-menu-ico" }, icon(ic, "ico sm")), h("span", null, h("strong", null, title), h("small", null, sub)));
       const menu = typeMenu ? h("div", { class: "tx-menu" },
-        menuItem("swap", "Moved between my accounts", "Like cash to the bank, or to savings", () => setKind("transfer"), accounts.length < 2),
+        menuItem("swap", "Transfer between my accounts", "Like cash to the bank, or to savings", () => setKind("transfer"), accounts.length < 2),
         menuItem("coin", "Loan with a person", "You lent money, or borrowed it", () => setKind("loan")),
         menuItem("people", "Split a bill with friends", "Dinner, rent, a trip…", () => { closeSheet(); go("people"); setTimeout(newGroupSheet, 350); }),
         menuItem("bell", "A bill to pay every month", "Rent, internet, phone… with a reminder", () => { closeSheet(); setTimeout(() => billSheet(null), 350); }),
         menuItem("coin", "Gold, crypto or stocks", "Track what they're worth with live prices", () => { closeSheet(); setTimeout(() => holdingSheet(null), 350); })) : null;
 
       const chip = (k, lead, text) => h("button", { type: "button", class: "tx-chip" + (panel === k ? " on" : ""), "aria-expanded": String(panel === k), on: { click: () => open(k) } }, lead, h("span", null, text), icon("down", "ico sm"));
-      const metas = h("div", { class: "tx-metas" },
+      const xfRow = (k, o, label, balEl) => h("button", { type: "button", class: "xf-row" + (panel === k ? " on" : ""), "aria-expanded": String(panel === k), on: { click: () => open(k) } },
+        h("span", { class: "xf-k" }, label),
+        o ? accDot(o) : h("span", { class: "tx-dot add" }, icon("plus", "ico sm")),
+        h("span", { class: "xf-main" }, h("span", { class: "xf-name" }, o ? o.name : tr("Choose")), o ? balEl : null),
+        icon("down", "ico sm"));
+      const xfBox = xf ? h("div", { class: "xf" },
+        xfRow("acc", a, "From", xf.from),
+        h("button", { type: "button", class: "xf-swap", "aria-label": "Swap accounts", disabled: !to, on: { click: () => { if (!to) return; const t = f.account; f.account = f.to; f.to = t; f.toTouched = false; f.toAmount = ""; panel = "none"; draw(); } } }, icon("swap", "ico sm")),
+        xfRow("to", to, "To", xf.to),
+        cross ? h("label", { class: "xf-recv" }, h("span", { class: "xf-recv-t" }, h("span", null, "Receives"), h("small", { class: "num" }, `1 ${cur} = ${fmt(convert(1, cur, to.currency), to.currency, { show: true })}`)), h("span", { class: "xf-recv-in" }, h("span", { class: "xf-cur" }, curSymbol(to.currency)), toInput)) : null) : null;
+      const metas = xf ? h("div", { class: "tx-metas" }, chip("date", icon("cal", "ico sm"), dateText), h("button", { type: "button", class: "tx-chip" + (f.note.trim() ? " on" : ""), on: { click: () => goStep("det") } }, icon("note", "ico sm"), h("span", null, f.note.trim() || tr("Note")), icon("fwd", "ico sm"))) : h("div", { class: "tx-metas" },
         isMove ? [chip("acc", accDot(a), a.name), h("span", { class: "tx-arrow" }, "→"), chip("to", to ? accDot(to) : icon("plus", "ico sm"), to ? to.name : "Choose")]
           : chip("acc", accDot(a), `${f.kind === "income" || (isLoan && !loanOut()) ? "Into" : "From"} ${a.name}`),
         chip("date", icon("cal", "ico sm"), dateText));
@@ -8652,10 +8677,10 @@
         h("span", { class: "tx-back-amt num" }, `${sign}${fmt(v0 || 0, cur, { show: true })}`),
         h("span", { class: "tx-back-sub" }, `${isMove ? `${a.name} → ${to ? to.name : ""}` : a.name} · ${tr(dateText)}`));
       const extras = repeatChip || scanning ? h("div", { class: "tx-extras" }, repeatChip, scanning ? h("small", { class: "hint" }, "Reading the receipt…") : null) : null;
-      const crossField = cross ? h("label", { class: "field" }, h("span", null, `${to.name} receives (${curSymbol(to.currency)})`), toInput, h("span", { class: "hint" }, `At ${fmt(1, cur, { show: true })} = ${fmt(convert(1, cur, to.currency), to.currency, { show: true })}. Change it if you got a different rate.`)) : null;
+      const crossField = cross && !xf ? h("label", { class: "field" }, h("span", null, `${to.name} receives (${curSymbol(to.currency)})`), toInput, h("span", { class: "hint" }, `At ${fmt(1, cur, { show: true })} = ${fmt(convert(1, cur, to.currency), to.currency, { show: true })}. Change it if you got a different rate.`)) : null;
       const kids = step === "amt" ? [
         top, menu,
-        h("div", { class: "tx-hero" }, h("div", { class: "tx-amount" }, display, preview), afterEl, metas, catChip),
+        h("div", { class: "tx-hero" + (xf ? " xfer" : "") }, h("div", { class: "tx-amount" }, display, preview), xf ? null : afterEl, xfBox, metas, catChip),
         panelEl ? h("div", { class: "panel list inline" }, panelEl) : null,
         err,
         h("div", { class: "panel tx-pad" }, pad)

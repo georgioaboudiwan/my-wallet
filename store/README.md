@@ -248,6 +248,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.97.1 | "No ads" removed from the app, privacy policy and store texts; Gio speaks Lebanese | Listing updated; if ads are added later, update the Ads answer, privacy policy and Data safety first |
 | 3.98.0 | Month-end forecast on Home; spending calendar in Insights; save panel with budget impact and Undo; balance docks into the top bar; account cards morph into their screen | Add "see where your balance will land at month end" and "spending calendar" to the description; Home and Insights screenshots regenerated (forecast, calendar). Privacy policy and Data safety unchanged: everything is computed on the phone. Native app: use the haptics API for the save panel and use the platform's shared-element transition if the web view lacks View Transitions |
 | 3.98.1 | Spending calendar moved above the month receipt in Insights | No listing change (Insights screenshot already shows the calendar) |
+| 3.98.2 | Transfer screen redesigned (From / To cards, swap, receive amount for other currencies) | Consider an add-screen screenshot of a transfer; "transfer between accounts" wording in the description; no privacy change |
 
 ## Save for the native app
 
