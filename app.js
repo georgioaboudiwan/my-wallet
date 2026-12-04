@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.97.0";
+  const VERSION = "3.97.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3240,6 +3240,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.97.1", items: [
+      ["", "No more \"no ads\" promise; Gio speaks Lebanese", "Removed \"no ads\" from the in-app privacy sheet, the privacy policy and the store texts (EN, FR, AR), keeping \"your data is never sold\", so ads can be added later. The Play Ads answer note says to change it, the privacy policy and Data safety before an ads release. Gio (assistant v8) answers Lebanese and Arabizi with Lebanese words (shu, meen, kif, baddak, fik, hayda, kamen, taba3, eza), avoids Egyptian and Syrian ones, and introduces itself in two short lines with an example question."]
+    ] },
     { v: "3.97.0", items: [
       ["", "Gio sees more and knows the whole app", "The summary sent with each question now adds the past 12 months (spent, came in, top 6 categories), this year so far, open loans per person (note, date, amount left, part paid), savings goals, monthly budgets, a few settings, and every entry from all time whose note, category, account or person matches words in the question (up to 40, with the count and net total). Limit raised to about 16,000 characters on both sides. The assistant function (v7) has a full app guide with exact steps for every page and setting, understands Lebanese and Arabizi and answers in the user's language and script, and says when something isn't in its summary. Privacy policy updated."]
     ] },
@@ -9034,7 +9037,7 @@
   function privacySheet() {
     const part = (t, d) => h("div", { class: "prose-part" }, h("h3", null, t), h("p", null, d));
     openSheet("Privacy and your data", h("div", { class: "prose" },
-      part("What is stored", "Your accounts, entries, categories, plan, the people you track and their balances, your settings, and your email address for signing in. There are no ads, and your data is never sold."),
+      part("What is stored", "Your accounts, entries, categories, plan, the people you track and their balances, your settings, and your email address for signing in. Your data is never sold."),
       part("Usage", "The app records which screens and features are used, the device type and the app version, to fix problems and improve the app. These records never include amounts, names or notes."),
       part("Gio, the AI assistant", "Only when you ask Gio a question, the question and a short summary of your numbers are sent to Groq, an AI service, to write the answer. The app does not store the conversation."),
       part("Where it lives", "Your data is kept in the app's database and a copy stays on this device so the app works offline. It travels encrypted between your device and the server."),

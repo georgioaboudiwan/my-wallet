@@ -74,7 +74,7 @@ STAY ON TRACK
 
 PRIVATE BY DESIGN
 • Your names, amounts and notes are encrypted on your phone before they are saved
-• No ads, and your data is never sold
+• Your data is never sold
 • Export or delete everything at any time
 
 In English, French and Arabic.
@@ -115,7 +115,7 @@ DEMANDEZ À GIO, VOTRE ASSISTANT IA
 
 PRIVÉ PAR CONCEPTION
 • Noms, montants et notes chiffrés sur votre téléphone avant d'être enregistrés
-• Pas de publicité, vos données ne sont jamais vendues
+• Vos données ne sont jamais vendues
 • Exportez ou supprimez tout à tout moment
 
 ### العربية
@@ -154,7 +154,7 @@ PRIVÉ PAR CONCEPTION
 
 خصوصيتك أولًا
 • الأسماء والمبالغ والملاحظات مشفّرة على هاتفك قبل حفظها
-• بدون إعلانات، ولا تُباع بياناتك أبدًا
+• لا تُباع بياناتك أبدًا
 • صدّر أو احذف كل شيء في أي وقت
 
 ## Google Play: Data safety answers
@@ -179,7 +179,7 @@ Not collected: location, contacts, health, messages, audio, files, web history, 
 - **Category:** Finance. **Tags:** Budgeting, Expense tracker, Personal finance.
 - **Content rating:** answer No to all violence, sexual content, gambling and drugs questions. Users don't interact with strangers (sharing is by private link). Result: Everyone.
 - **Target audience:** 18 and over (simplest for a finance app).
-- **Ads:** No ads.
+- **Ads:** answer No while the app has no ads. If ads are added later, change this answer, update the privacy policy (ad provider, advertising ID) and the Data safety form before releasing that version.
 - **Financial features declaration:** the app is a budgeting and expense tracker. It does not lend, hold, move or send money and does not offer banking, crypto trading or credit. Choose the personal finance or budgeting option if one is listed, otherwise "My app doesn't provide any financial features".
 - **AI-generated content:** Gio writes text answers about the user's own numbers. Users can report a bad answer through support.
 - **App access for review:** give Google a test account (a dedicated email and password with demo data), not your own.
@@ -239,6 +239,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.96.2 | The guided tour shows each tip only once, on every device | No listing change |
 | 3.96.3 | Old logo file names and emails show the new coin logo | No listing change |
 | 3.97.0 | Gio sees the past year, matching entries, open loans, goals and budgets; knows the whole app; understands Lebanese and Arabizi | Privacy policy updated (what Gio receives). Listing: "Ask Gio about any month or any expense"; Data safety unchanged (same data types) |
+| 3.97.1 | "No ads" removed from the app, privacy policy and store texts; Gio speaks Lebanese | Listing updated; if ads are added later, update the Ads answer, privacy policy and Data safety first |
 
 ## Save for the native app
 

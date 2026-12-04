@@ -362,7 +362,7 @@ Object.assign(window.WALLET_I18N.words, {
   "yesterday": ["hier", "أمس"],
   "just now": ["à l'instant", "الآن"],
   "What is stored": ["Ce qui est stocké", "ما الذي يُخزَّن"],
-  "Your accounts, entries, categories, plan, the people you track and their balances, your settings, and your email address for signing in. There are no ads, and your data is never sold.": ["Vos comptes, saisies, catégories, plan, les personnes suivies et leurs soldes, vos réglages et votre adresse e-mail de connexion. Pas de publicité, et vos données ne sont jamais vendues.", "حساباتك وإدخالاتك وفئاتك وخطتك والأشخاص الذين تتابعهم وأرصدتهم وإعداداتك وبريدك الإلكتروني لتسجيل الدخول. لا إعلانات، ولا تُباع بياناتك أبدًا."],
+  "Your accounts, entries, categories, plan, the people you track and their balances, your settings, and your email address for signing in. Your data is never sold.": ["Vos comptes, saisies, catégories, plan, les personnes suivies et leurs soldes, vos réglages et votre adresse e-mail de connexion. Vos données ne sont jamais vendues.", "حساباتك وإدخالاتك وفئاتك وخطتك والأشخاص الذين تتابعهم وأرصدتهم وإعداداتك وبريدك الإلكتروني لتسجيل الدخول. لا تُباع بياناتك أبدًا."],
   "Where it lives": ["Où elles se trouvent", "أين تُحفظ"],
   "Your data is kept in the app's database and a copy stays on this device so the app works offline. It travels encrypted between your device and the server.": ["Vos données sont conservées dans la base de l'app et une copie reste sur cet appareil pour fonctionner hors ligne. Elles circulent chiffrées entre l'appareil et le serveur.", "تُحفظ بياناتك في قاعدة بيانات التطبيق وتبقى نسخة على هذا الجهاز ليعمل التطبيق دون اتصال. وتنتقل مشفّرة بين جهازك والخادم."],
   "Who can see it": ["Qui peut les voir", "من يستطيع رؤيتها"],
