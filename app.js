@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.98.0";
+  const VERSION = "3.98.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3278,6 +3278,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.98.1", items: [
+      ["", "Calendar before the receipt", "Insights: the spending calendar now comes before the month receipt."]
+    ] },
     { v: "3.98.0", items: [
       ["", "Balance docks into the top bar", "Home: once the balance card scrolls under the header, a small dark pill with the gold balance and safe-to-spend per day fades in where the title was (tap to scroll back up). It shortens itself (no decimals, then compact, then drops the per-day chip) so it never covers the keys. Toggled by one rAF-throttled check on scroll. Where the browser has scroll-driven animations (Safari 26+, Chrome), the balance card also shrinks and fades as it leaves, in pure CSS; older browsers keep the card as before."],
       ["", "Month-end forecast", "New Home card under the plan tank. Solid emerald line: total account balance at the end of each day this month. Dashed gold line: from tomorrow to month end (or to the end of next month when fewer than 6 days are left), today's balance minus the usual daily spend plus scheduled items: active repeating entries, bills (paid or not, late ones counted tomorrow), salary waiting to be confirmed, loans with a due date (what the person owes you or you owe them) and entries dated in the future. Usual daily spend: expenses of the last 90 days without a rule and not matching a bill or repeating entry of the same category within 25%, divided by the days covered (min 7). Shows lowest point and date (gold, coral when below zero with a warning), the end balance and the change from today; labels the two biggest scheduled items. Plain SVG, memoized per data version and day."],
@@ -5227,10 +5230,10 @@
     const rep = repeatCard();
     if (rep) out.append(rep);
     out.append(h("button", { type: "button", class: "yir-cta", on: { click: () => yearSheet(Number(today().slice(0, 4)) - (today().slice(5, 7) === "01" ? 1 : 0)) } }, h("span", { class: "yir-badge" }, icon("star", "ico sm")), h("span", null, h("strong", null, "Year in review"), h("small", null, "Your year as one receipt: totals, top categories, best month")), icon("fwd", "ico sm")));
-    const rc = spendReceipt(m, s);
-    out.append(rc || h("section", { class: "card" }, h("p", { class: "empty" }, `No spending in ${monthName(m)}.`)));
     const cal = spendCalendar(m, s);
     if (cal) out.append(cal);
+    const rc = spendReceipt(m, s);
+    out.append(rc || h("section", { class: "card" }, h("p", { class: "empty" }, `No spending in ${monthName(m)}.`)));
 
 
     const months = [5, 4, 3, 2, 1, 0].map(k => shiftMonth(m, -k));

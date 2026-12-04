@@ -247,6 +247,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.97.0 | Gio sees the past year, matching entries, open loans, goals and budgets; knows the whole app; understands Lebanese and Arabizi | Privacy policy updated (what Gio receives). Listing: "Ask Gio about any month or any expense"; Data safety unchanged (same data types) |
 | 3.97.1 | "No ads" removed from the app, privacy policy and store texts; Gio speaks Lebanese | Listing updated; if ads are added later, update the Ads answer, privacy policy and Data safety first |
 | 3.98.0 | Month-end forecast on Home; spending calendar in Insights; save panel with budget impact and Undo; balance docks into the top bar; account cards morph into their screen | Add "see where your balance will land at month end" and "spending calendar" to the description; Home and Insights screenshots regenerated (forecast, calendar). Privacy policy and Data safety unchanged: everything is computed on the phone. Native app: use the haptics API for the save panel and use the platform's shared-element transition if the web view lacks View Transitions |
+| 3.98.1 | Spending calendar moved above the month receipt in Insights | No listing change (Insights screenshot already shows the calendar) |
 
 ## Save for the native app
 
