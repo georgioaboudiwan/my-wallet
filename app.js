@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.98.2";
+  const VERSION = "3.98.3";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -524,8 +524,9 @@
         save();
       }
       S.syncError = false;
-    } catch {
+    } catch (e) {
       S.syncError = true;
+      if (navigator.onLine) reportError("sync_up", e && (e.message || e.code || e));
     } finally {
       flushing = false;
     }
@@ -617,8 +618,9 @@
       loadLinked().then(processPendingJoin);
       publishKey().then(() => loadGroups()).then(processGroupJoin).catch(() => { });
       if (changed) { save(); scheduleRender(); }
-    } catch {
+    } catch (e) {
       S.syncError = true;
+      if (navigator.onLine) reportError("sync_down", e && (e.message || e.code || e));
     } finally {
       S.syncing = false;
       renderStatus();
@@ -3278,6 +3280,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.98.3", items: [
+      ["", "Error log, admin Errors tab and Activity search fix", "Admin has a new Errors tab (open and fixed, grouped by message, with count, people, devices, screen, version, file and line, and Mark fixed; the App errors light counts open ones; the old Growth errors card is gone). New app_errors table (insert-only for users, 30 per hour each, kept 90 days): crashes, unhandled promise errors, failed sync up or down, and Gio errors are sent with kind, scrubbed message (digits, quoted text and emails removed), file and line, screen, device and version, at most 20 per session and each once. The old tracker into app_events was dropped (its detail check rejected most messages, so nothing was recorded). Activity search now always follows what is in the box: iPhone Safari can put back the last typed text after a reload without an input event, which showed everything under a filled box. It also listens to search and change events. Privacy policy lists error reports."]
+    ] },
     { v: "3.98.2", items: [
       ["", "Transfer screen redesigned", "The Moved tab is now Transfer (tab, + menu, hold menu, button reads Transfer $X). Step one shows a From card and a To card (account, balance now and after) with a gold swap button between them; tapping a card opens the account list. Different currencies: a Receives field with the rate sits under the cards (prefilled, editable), so transfers save in one step; Date and a Note chip (opens step two for the note) sit below. Tighter keypad on short screens so everything fits on iPhone SE."]
     ] },
@@ -4057,6 +4062,7 @@
           else reply = data && data.reply;
         } catch { err = "busy"; }
       }
+      if (err && err !== "limit" && navigator.onLine) reportError("gio", `assistant ${err}`);
       AI.busy = false;
       if (action) AI.msgs.push({ role: "assistant", content: `ADD ${JSON.stringify(action)}`, action });
       else if (reply) AI.msgs.push({ role: "assistant", content: reply });
@@ -4093,6 +4099,24 @@
   }
 
   const TRACK = { q: [], timer: 0, last: "" };
+  const ERRLOG = { seen: new Set(), n: 0, q: [], t: 0 };
+  const scrubErr = t => String(t == null ? "" : t).replace(/"[^"]*"|'[^']*'|“[^”]*”|«[^»]*»/g, '"…"').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "<email>").replace(/\d+(?:[.,]\d+)*/g, "#").replace(/\s+/g, " ").trim().slice(0, 300);
+  function reportError(kind, msg, src) {
+    const m = scrubErr(msg && msg.message ? msg.message : msg).replace(/^Uncaught\s+(\(in promise\)\s+)?/, "");
+    if (!m || /ResizeObserver loop|Script error\.?$|AbortError|Load failed$|NetworkError|Failed to fetch/i.test(m)) return;
+    const key = kind + "|" + m;
+    if (ERRLOG.seen.has(key) || ERRLOG.n >= 20) return;
+    ERRLOG.seen.add(key); ERRLOG.n++;
+    ERRLOG.q.push({ kind: /^[a-z_]{2,20}$/.test(kind) ? kind : "error", message: m, source: src ? String(src).replace(/^[a-z]+:\/\/[^/]+/i, "").replace(/[?#].*?(:\d+:\d+)?$/, "$1").slice(0, 160) : null, view: /^[a-z_]{1,20}$/.test(S.view || "") ? S.view : null, device: deviceKind(), version: VERSION });
+    clearTimeout(ERRLOG.t); ERRLOG.t = setTimeout(flushErrors, 2500);
+  }
+  async function flushErrors() {
+    if (!ERRLOG.q.length || !sb || !S.session || !navigator.onLine) return;
+    const batch = ERRLOG.q.splice(0, 10);
+    try { await sb.from("app_errors").insert(batch); } catch { }
+  }
+  addEventListener("error", e => { if (e && e.message) reportError("crash", e.message, e.filename ? `${e.filename}:${e.lineno || 0}:${e.colno || 0}` : null); });
+  addEventListener("unhandledrejection", e => { const r = e && e.reason; if (r) reportError("promise", r.message || r, r.stack ? String(r.stack).split("\n").find(l => /\.js/.test(l)) : null); });
   const deviceKind = () => {
     const u = navigator.userAgent;
     if (/iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1)) return "ipad";
@@ -4103,15 +4127,6 @@
     if (/Linux/.test(u)) return "linux";
     return "other";
   };
-  const ERR = { n: 0, seen: new Set() };
-  const reportError = msg => {
-    const m = String(msg || "unknown").replace(/^Uncaught\s+/, "").slice(0, 60);
-    if (ERR.n >= 5 || ERR.seen.has(m)) return;
-    ERR.n++; ERR.seen.add(m);
-    track("error", m);
-  };
-  window.addEventListener("error", e => { if (e && e.message && !/Script error/i.test(e.message)) reportError(e.message); });
-  window.addEventListener("unhandledrejection", e => { const r = e && e.reason; if (r && r.message && !/fetch|network|load failed|abort/i.test(r.message)) reportError(r.message); });
   function track(event, detail) {
     if (!S.uid || TRACK.mute) return;
     const d = detail ? String(detail).toLowerCase().replace(/[^a-z0-9_:.-]/g, "_").slice(0, 40) : null;
@@ -4916,7 +4931,8 @@
     const out = h("div", { class: "stack" });
     const list = h("div", { class: "stack" });
     const search = h("input", { id: "q", type: "search", placeholder: "Search notes, categories, amounts", autocomplete: "off", enterkeyhint: "search", value: S.filter.q, "aria-label": "Search entries",
-      on: { input: e => { S.filter.q = e.target.value; S.limit = 50; fill(); } } });
+      on: { input: e => { S.filter.q = e.target.value; S.limit = 50; fill(); }, search: e => { S.filter.q = e.target.value; S.limit = 50; fill(); }, change: e => { if (e.target.value !== S.filter.q) { S.filter.q = e.target.value; fill(); } } } });
+    setTimeout(() => { if (search.isConnected && search.value !== S.filter.q) { S.filter.q = search.value; S.limit = 50; fill(); } }, 400);
     const kinds = [["all", "All"], ["expense", "Expenses"], ["income", "Income"], ["transfer", "Transfers"], ["loan", "Loans"]];
     const picked = S.filter.account && acc(S.filter.account);
     const chips = h("div", { class: "chips" },
@@ -4926,6 +4942,7 @@
       kinds.map(([k, l]) => h("button", { type: "button", class: "chip", "aria-pressed": String(S.filter.kind === k), on: { click: () => { S.filter.kind = k; S.limit = 50; render(); } } }, l)));
 
     function fill() {
+      if (search.value !== S.filter.q) S.filter.q = search.value;
       const q = S.filter.q.trim().toLowerCase();
       const matches = rows("transactions").filter(x => {
         if (S.filter.kind !== "all" && x.kind !== S.filter.kind && !(S.filter.kind === "loan" && isLoanTx(x))) return false;
@@ -7927,11 +7944,30 @@
     if (ADMIN.loading) return;
     ADMIN.loading = true; ADMIN.error = null;
     if (S.view === "admin") render();
-    try { [ADMIN.data] = await Promise.all([adminCall("overview"), loadUsage(), loadInsights()]); } catch (e) { ADMIN.error = e.message; }
+    try { [ADMIN.data] = await Promise.all([adminCall("overview"), loadUsage(), loadInsights(), loadErrors()]); } catch (e) { ADMIN.error = e.message; }
     ADMIN.loading = false;
     if (S.view === "admin") render();
   }
 
+  const ERRS = { data: null, error: false, show: "open" };
+  async function loadErrors() {
+    try { const { data, error } = await sb.rpc("admin_errors", { p_days: 90 }); ERRS.error = !!error; if (!error) ERRS.data = data || []; } catch { ERRS.error = true; }
+  }
+  const ERR_KINDS = { crash: "Crash", promise: "Unhandled error", sync_up: "Sync upload failed", sync_down: "Sync download failed", gio: "Gio failed" };
+  function errorsCard() {
+    const all = ERRS.data || [], open = all.filter(e => !e.fixed), list = ERRS.show === "fixed" ? all.filter(e => e.fixed) : open;
+    const card = h("section", { class: "card flush" }, h("div", { class: "card-head" }, h("h2", null, `${ERRS.show === "fixed" ? "Fixed" : "Open"} errors (${list.length})`),
+      h("button", { type: "button", class: "link-btn", on: { click: () => { ERRS.show = ERRS.show === "fixed" ? "open" : "fixed"; render(); } } }, ERRS.show === "fixed" ? `Open (${open.length})` : `Fixed (${all.length - open.length})`)));
+    if (!ERRS.data) { card.append(h("p", { class: "empty" }, ERRS.error ? "Errors couldn't load. Tap Refresh." : "Loading…")); return card; }
+    if (!list.length) { card.append(h("p", { class: "empty" }, ERRS.show === "fixed" ? "Nothing marked fixed yet." : "No open errors. 👍")); return card; }
+    list.forEach(e => card.append(h("div", { class: "adm-err" + (e.fixed ? " fixed" : "") },
+      h("div", { class: "adm-err-top" }, h("span", { class: "dot " + (e.fixed ? "good" : "bad") }, icon(e.fixed ? "check" : "warn", "ico sm")), h("b", null, ERR_KINDS[e.kind] || e.kind), h("small", null, ago(e.last))),
+      h("code", { class: "adm-err-msg" }, e.message),
+      h("small", { class: "adm-err-meta" }, [`${e.count}× · ${e.users} ${e.users === 1 ? "person" : "people"}`, (e.devices || []).map(x => DEVICE_NAMES[x] || x).join(", "), e.view ? SCREENS[e.view] || e.view : "", `v${e.version}`, e.fixed ? `fixed ${ago(e.fixed_at)}` : `first ${ago(e.first)}`].filter(Boolean).join(" · ")),
+      e.source ? h("small", { class: "adm-err-src" }, e.source) : null,
+      e.fixed ? null : h("button", { type: "button", class: "link-btn", on: { click: async ev => { ev.currentTarget.disabled = true; const { error } = await sb.rpc("admin_error_fix", { p_kind: e.kind, p_message: e.message }); if (error) return toast("Couldn't mark it fixed."); e.fixed = true; e.fixed_at = new Date().toISOString(); render(); } } }, "Mark fixed"))));
+    return card;
+  }
   const INSIGHTS = { data: null, error: false };
   async function loadInsights() {
     try {
@@ -8007,11 +8043,6 @@
       quiet.length || never.length ? null : h("p", { class: "empty" }, "Everyone is active. 🎉"),
       ...quiet.slice(0, 15).map(x => person(x.user_id, `Last opened ${ago(x.last)} · ${x.entries} entries`)),
       ...never.slice(0, 15).map(x => person(x.user_id, `Joined ${ago(x.created)} · never added an entry`))));
-    const errs = d.errors || [];
-    cards.push(h("section", { class: "card flush icard" }, h("div", { class: "card-head" }, h("h2", null, `App errors, last 14 days (${errs.length})`)),
-      errs.length ? errs.map(e => h("div", { class: "row" }, h("span", { class: "dot bad" }, icon("warn", "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, String(e.detail || "unknown").replace(/_/g, " ")), h("span", { class: "row-sub" }, `${e.n} times · ${e.users} ${e.users === 1 ? "person" : "people"} · last ${ago(e.last)}`))))
-        : h("p", { class: "empty" }, "No errors reported. 👍")));
     return cards;
   }
 
@@ -8079,8 +8110,9 @@
           stat(String(week), "Active this week"),
           stat(fresh ? `+${fresh}` : "0", "New this week", fresh ? "up" : ""))),
       h("div", { class: "adm-chart" }, spark(opens), h("div", { class: "adm-chart-cap" }, h("span", null, "App opens, last 14 days"), h("b", { class: "num" }, String(opens.reduce((x, y) => x + y, 0))))),
-      h("div", { class: "adm-leds" }, led(cronOk, "Reminder timer", cron ? `${whenText(cron.at)} · ${cron.status}` : "never"), led(!calls.failed, "Push server", `${calls.ok ?? 0} OK · ${calls.failed ?? 0} failed`), led(!(INSIGHTS.data?.errors || []).length, "App errors", `${(INSIGHTS.data?.errors || []).length}`))));
-    const TABS = [["overview", "Overview"], ["people", "People"], ["growth", "Growth"], ["messages", "Messages"]];
+      h("div", { class: "adm-leds" }, led(cronOk, "Reminder timer", cron ? `${whenText(cron.at)} · ${cron.status}` : "never"), led(!calls.failed, "Push server", `${calls.ok ?? 0} OK · ${calls.failed ?? 0} failed`), led(!(ERRS.data || []).some(e => !e.fixed), "App errors", `${(ERRS.data || []).filter(e => !e.fixed).length} open`))));
+    const openErrs = (ERRS.data || []).filter(e => !e.fixed).length;
+    const TABS = [["overview", "Overview"], ["people", "People"], ["growth", "Growth"], ["messages", "Messages"], ["errors", openErrs ? `Errors ${openErrs}` : "Errors"]];
     const tab = TABS.some(x => x[0] === S.adminTab) ? S.adminTab : "overview";
     out.append(h("div", { class: "adm-tabs at-" + TABS.findIndex(x => x[0] === tab), role: "tablist" }, TABS.map(([k, label]) => h("button", { type: "button", role: "tab", class: "adm-tab" + (tab === k ? " on" : ""), "aria-selected": String(tab === k), on: { click: () => { S.adminTab = k; render(); } } }, label))));
     if (tab === "overview") {
@@ -8103,6 +8135,8 @@
         h("p", { class: "hint" }, "To stop new people from creating accounts, turn off “Allow new users to sign up” in Supabase → Authentication → Sign In / Providers."));
     } else if (tab === "growth") {
       out.append(usageCard(), ...insightsCards());
+    } else if (tab === "errors") {
+      out.append(errorsCard(), h("p", { class: "hint" }, "Crashes, failed syncs and Gio failures from every user, grouped by message. Numbers, quoted text and emails are removed before sending. Kept 90 days."));
     } else {
       if (!INBOX.at) loadInbox(true);
       out.append(h("button", { type: "button", class: "btn", on: { click: () => notifySheet(null) } }, icon("bell", "ico sm"), "Send a notification to everyone"), sentCard());

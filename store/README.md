@@ -176,6 +176,7 @@ PRIVÉ PAR CONCEPTION
 | Financial info: Other financial info (balances, entries, loans) | Yes | App functionality | No |
 | Photos: receipt photos | Yes | App functionality | Yes |
 | App activity: App interactions | Yes | Analytics | No |
+| App info and performance: Crash logs, Diagnostics | Yes | App functionality, Analytics | No |
 | Device or other IDs: push notification token | Yes | App functionality (reminders) | Yes |
 
 Not collected: location, contacts, health, messages, audio, files, web history, payment card details, advertising IDs.
@@ -249,6 +250,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.98.0 | Month-end forecast on Home; spending calendar in Insights; save panel with budget impact and Undo; balance docks into the top bar; account cards morph into their screen | Add "see where your balance will land at month end" and "spending calendar" to the description; Home and Insights screenshots regenerated (forecast, calendar). Privacy policy and Data safety unchanged: everything is computed on the phone. Native app: use the haptics API for the save panel and use the platform's shared-element transition if the web view lacks View Transitions |
 | 3.98.1 | Spending calendar moved above the month receipt in Insights | No listing change (Insights screenshot already shows the calendar) |
 | 3.98.2 | Transfer screen redesigned (From / To cards, swap, receive amount for other currencies) | Consider an add-screen screenshot of a transfer; "transfer between accounts" wording in the description; no privacy change |
+| 3.98.3 | Error reports (scrubbed) and Activity search fix | Data safety: App info and performance → Crash logs and Diagnostics: Collected, for App functionality and Analytics, not shared; privacy policy updated |
 
 ## Save for the native app
 

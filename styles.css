@@ -3092,3 +3092,16 @@ html[lang="ar"] .xf-k { font-size: 12px; }
 .xf-main { padding-right: 34px; }
 .xf-swap { right: 36px; }
 @media (max-height: 700px) { .txn[data-step="amt"]:has(.tx-hero.xfer) .tx-pad .key { height: 36px; font-size: 22px; } .txn[data-step="amt"] .tx-hero.xfer { padding: 8px 10px; gap: 6px; } .txn[data-step="amt"] .tx-hero.xfer .amount-display { min-height: 44px; } .txn[data-step="amt"] .tx-hero.xfer .amount-display .val { font-size: 40px; } .xf { gap: 5px; } .xf-row { padding: 5px 10px; } }
+
+.adm-tabs { grid-template-columns: repeat(5, 1fr); }
+.adm-tabs::before { width: calc((100% - 8px) / 5); }
+.adm-tabs.at-4::before { transform: translateX(400%); }
+.adm-tab { font-size: 12.5px; padding-inline: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm-err { display: grid; gap: 6px; padding: 12px 16px; border-top: 1px solid var(--edge); }
+.adm-err.fixed { opacity: .6; }
+.adm-err-top { display: flex; align-items: center; gap: 8px; }
+.adm-err-top b { flex: 1; font-size: 14px; }
+.adm-err-top small, .adm-err-meta, .adm-err-src { color: var(--muted); font-size: 12px; }
+.adm-err-msg { display: block; font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--text) 6%, transparent); white-space: pre-wrap; word-break: break-word; }
+.adm-err-src { font-family: ui-monospace, Menlo, monospace; word-break: break-all; }
+.adm-err .link-btn { justify-self: start; }
