@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.98.4";
+  const VERSION = "3.98.5";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3280,6 +3280,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.98.5", items: [
+      ["", "Activity search really fixed", "Root cause: after any background re-render (sync, rates, profile check) morph moves the new handlers onto the live search box, but their closure points to the new detached list, so typing filtered a list nobody sees. Typing, clear, Show more and endless scroll now call render(), which always updates the live screen; endless scroll observes the live Show more button (#act-more), so it works after a re-render too."]
+    ] },
     { v: "3.98.4", items: [
       ["", "Clear button in Activity search", "An × appears inside the search box as soon as there is text; one tap empties it and shows all entries again, keyboard stays open. The browser's own clear icon is hidden so there is only one."]
     ] },
@@ -4933,9 +4936,10 @@
   function viewActivity() {
     const out = h("div", { class: "stack" });
     const list = h("div", { class: "stack" });
+    const setQ = e => { if (e.target.value === S.filter.q) return; S.filter.q = e.target.value; S.limit = 50; render(); };
     const search = h("input", { id: "q", type: "search", placeholder: "Search notes, categories, amounts", autocomplete: "off", enterkeyhint: "search", value: S.filter.q, "aria-label": "Search entries",
-      on: { input: e => { S.filter.q = e.target.value; S.limit = 50; fill(); }, search: e => { S.filter.q = e.target.value; S.limit = 50; fill(); }, change: e => { if (e.target.value !== S.filter.q) { S.filter.q = e.target.value; fill(); } } } });
-    setTimeout(() => { if (search.isConnected && search.value !== S.filter.q) { S.filter.q = search.value; S.limit = 50; fill(); } }, 400);
+      on: { input: setQ, search: setQ, change: setQ } });
+    setTimeout(() => { const live = document.getElementById("q"); if (live && live.value !== S.filter.q) { S.filter.q = live.value; S.limit = 50; render(); } }, 400);
     const kinds = [["all", "All"], ["expense", "Expenses"], ["income", "Income"], ["transfer", "Transfers"], ["loan", "Loans"]];
     const picked = S.filter.account && acc(S.filter.account);
     const chips = h("div", { class: "chips" },
@@ -4945,7 +4949,6 @@
       kinds.map(([k, l]) => h("button", { type: "button", class: "chip", "aria-pressed": String(S.filter.kind === k), on: { click: () => { S.filter.kind = k; S.limit = 50; render(); } } }, l)));
 
     function fill() {
-      if (search.value !== S.filter.q) S.filter.q = search.value;
       const q = S.filter.q.trim().toLowerCase();
       const matches = rows("transactions").filter(x => {
         if (S.filter.kind !== "all" && x.kind !== S.filter.kind && !(S.filter.kind === "loan" && isLoanTx(x))) return false;
@@ -4986,16 +4989,16 @@
           xs.map(txnRow));
       });
       let more = null;
-      if (matches.length > shown.length) cards.push(more = h("button", { type: "button", class: "btn alt", on: { click: () => { S.limit += 100; fill(); } } }, `Show more (${matches.length - shown.length})`));
+      if (matches.length > shown.length) cards.push(more = h("button", { type: "button", id: "act-more", class: "btn alt", on: { click: () => { S.limit += 100; render(); } } }, `Show more (${matches.length - shown.length})`));
       else if (startCard) cards.push(startCard);
       list.replaceChildren(...[head, ...cards].filter(Boolean));
       if (more && "IntersectionObserver" in window) {
-        const io = new IntersectionObserver(es => { if (es.some(en => en.isIntersecting)) { io.disconnect(); S.limit += 100; fill(); } }, { rootMargin: "600px 0px" });
-        requestAnimationFrame(() => more.isConnected && io.observe(more));
+        const io = new IntersectionObserver(es => { if (es.some(en => en.isIntersecting)) { io.disconnect(); S.limit += 100; render(); } }, { rootMargin: "600px 0px" });
+        requestAnimationFrame(() => { const el = document.getElementById("act-more"); if (el) io.observe(el); });
       }
     }
     fill();
-    const clearQ = h("button", { type: "button", class: "search-x", "aria-label": "Clear search", on: { pointerdown: e => e.preventDefault(), click: e => { e.preventDefault(); search.value = ""; S.filter.q = ""; S.limit = 50; fill(); search.focus(); } } }, icon("close", "ico sm"));
+    const clearQ = h("button", { type: "button", class: "search-x", "aria-label": "Clear search", on: { pointerdown: e => e.preventDefault(), click: e => { e.preventDefault(); const live = document.getElementById("q"); if (live) { live.value = ""; live.focus(); } S.filter.q = ""; S.limit = 50; render(); } } }, icon("close", "ico sm"));
     out.append(h("label", { class: "search" }, icon("search"), search, clearQ), chips, list);
     return out;
   }
