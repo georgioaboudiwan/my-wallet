@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.98.3";
+  const VERSION = "3.98.4";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3280,6 +3280,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.98.4", items: [
+      ["", "Clear button in Activity search", "An × appears inside the search box as soon as there is text; one tap empties it and shows all entries again, keyboard stays open. The browser's own clear icon is hidden so there is only one."]
+    ] },
     { v: "3.98.3", items: [
       ["", "Error log, admin Errors tab and Activity search fix", "Admin has a new Errors tab (open and fixed, grouped by message, with count, people, devices, screen, version, file and line, and Mark fixed; the App errors light counts open ones; the old Growth errors card is gone). New app_errors table (insert-only for users, 30 per hour each, kept 90 days): crashes, unhandled promise errors, failed sync up or down, and Gio errors are sent with kind, scrubbed message (digits, quoted text and emails removed), file and line, screen, device and version, at most 20 per session and each once. The old tracker into app_events was dropped (its detail check rejected most messages, so nothing was recorded). Activity search now always follows what is in the box: iPhone Safari can put back the last typed text after a reload without an input event, which showed everything under a filled box. It also listens to search and change events. Privacy policy lists error reports."]
     ] },
@@ -4992,7 +4995,8 @@
       }
     }
     fill();
-    out.append(h("label", { class: "search" }, icon("search"), search), chips, list);
+    const clearQ = h("button", { type: "button", class: "search-x", "aria-label": "Clear search", on: { pointerdown: e => e.preventDefault(), click: e => { e.preventDefault(); search.value = ""; S.filter.q = ""; S.limit = 50; fill(); search.focus(); } } }, icon("close", "ico sm"));
+    out.append(h("label", { class: "search" }, icon("search"), search, clearQ), chips, list);
     return out;
   }
 

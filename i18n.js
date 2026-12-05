@@ -274,6 +274,7 @@ Object.assign(window.WALLET_I18N.words, {
   "Decimal point": ["Virgule décimale", "الفاصلة العشرية"],
   "Delete. Hold to clear": ["Effacer. Maintenir pour tout effacer", "حذف. اضغط مطولاً للمسح"],
   "Search entries": ["Rechercher des entrées", "البحث في الإدخالات"],
+  "Clear search": ["Effacer la recherche", "مسح البحث"],
   "Edit entry": ["Modifier l'entrée", "تعديل الإدخال"],
   "Previous month": ["Mois précédent", "الشهر السابق"],
   "Next month": ["Mois suivant", "الشهر التالي"],

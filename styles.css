@@ -3105,3 +3105,8 @@ html[lang="ar"] .xf-k { font-size: 12px; }
 .adm-err-msg { display: block; font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--text) 6%, transparent); white-space: pre-wrap; word-break: break-word; }
 .adm-err-src { font-family: ui-monospace, Menlo, monospace; word-break: break-all; }
 .adm-err .link-btn { justify-self: start; }
+
+.search .search-x { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin-inline-end: -6px; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); cursor: pointer; transition: transform .15s, opacity .15s; }
+.search .search-x:active { transform: scale(.9); }
+.search:has(input:placeholder-shown) .search-x { opacity: 0; pointer-events: none; }
+.search input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }

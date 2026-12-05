@@ -251,6 +251,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.98.1 | Spending calendar moved above the month receipt in Insights | No listing change (Insights screenshot already shows the calendar) |
 | 3.98.2 | Transfer screen redesigned (From / To cards, swap, receive amount for other currencies) | Consider an add-screen screenshot of a transfer; "transfer between accounts" wording in the description; no privacy change |
 | 3.98.3 | Error reports (scrubbed) and Activity search fix | Data safety: App info and performance → Crash logs and Diagnostics: Collected, for App functionality and Analytics, not shared; privacy policy updated |
+| 3.98.4 | Clear button in the Activity search | No listing change |
 
 ## Save for the native app
 
