@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.99.0";
+  const VERSION = "3.99.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -1710,8 +1710,8 @@
   }
 
   const SW = { el: null, open: null, x0: 0, y0: 0, dx: 0, on: false, eat: 0, t0: 0, w: 92 };
-  const swW = el => { const t = el.querySelector(".sw-del .sw-in"); return Math.max(88, Math.min(el.offsetWidth * 0.45, (t ? t.offsetWidth : 60) + 44)); };
-  const swShut = el => { if (!el) return; el.classList.remove("sw-l", "sw-r", "sw-drag"); const f = el.querySelector(".sw-front"); if (f) f.style.transform = ""; if (SW.open === el) SW.open = null; };
+  const swW = el => { const t = el.querySelector(".sw-del .sw-in"); return Math.round(Math.max(84, Math.min(el.offsetWidth * 0.4, (t ? t.scrollWidth : 52) + 44))); };
+  const swShut = el => { if (!el) return; el.classList.remove("sw-l", "sw-r", "sw-drag"); el.style.setProperty("--sw", "0px"); const f = el.querySelector(".sw-front"); if (f) f.style.transform = ""; if (SW.open === el) SW.open = null; };
   function initSwipe() {
     const rtl = () => document.dir === "rtl" ? -1 : 1;
     const start = (x, y, target) => {
@@ -1735,6 +1735,8 @@
       v = Math.max(-el.offsetWidth * 0.8, Math.min(el.offsetWidth * 0.6, v));
       SW.dx = v;
       el.classList.toggle("sw-l", v < 0); el.classList.toggle("sw-r", v > 0);
+      el.style.setProperty("--sw", Math.abs(v).toFixed(1) + "px");
+      el.style.setProperty("--swk", Math.min(1, Math.abs(v) / SW.w).toFixed(3));
       el.querySelector(".sw-front").style.transform = `translateX(${v * rtl()}px)`;
       return true;
     };
@@ -1748,7 +1750,7 @@
       const x = S.data.transactions.get(el.dataset.sw);
       const moved = v - SW.base;
       if (x && (v > W * 0.9 || (fast && moved > 40 && SW.base >= 0))) { swShut(el); txnSheet(x); return; }
-      if (v < -W * 0.5 || (fast && moved < -40)) { el.classList.add("sw-l"); el.classList.remove("sw-r"); f.style.transform = `translateX(${-W * rtl()}px)`; SW.open = el; return; }
+      if (v < -W * 0.5 || (fast && moved < -40)) { el.classList.add("sw-l"); el.classList.remove("sw-r"); el.style.setProperty("--sw", W + "px"); el.style.setProperty("--swk", "1"); f.style.transform = `translateX(${-W * rtl()}px)`; SW.open = el; if (navigator.vibrate) navigator.vibrate(6); return; }
       swShut(el);
     };
     const cancel = () => { if (SW.el && SW.on) end(); else SW.el = null; };
@@ -3278,6 +3280,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.99.1", items: [
+      ["", "Swipe actions redesigned and fixed", "Swiping a row left opened the Delete panel too narrow (its label was measured while hidden, so the width fell back to the minimum) and clipped the icon. Actions are now always laid out but invisible until used, so the width fits the label. Edit and Delete are rounded inset pills (icon over label, gradient, soft glow) that grow with the swipe; the row gets rounded edges and a shadow while it slides; a light buzz when it snaps open."]
+    ] },
     { v: "3.99.0", items: [
       ["", "Glass pickers", "Every <select> with class input uses appearance: base-select where supported (Safari 27, Chrome 135+): glass picker with blur, rounded options, emerald check, chevron that turns. Account options (salary, goal, bill, default account) carry a currency tag (data-cur, drawn with ::before) and the balance on the right; older browsers keep the native picker and read 'Name · balance'."],
       ["", "Second look on the add sheet", "New entries only (not edits or balance fixes), expense and income. Repeat: same kind, account, amount and date, created in the last 24 h (and same category once one is picked) → amber line with Show it (opens that entry) and Add again. Unusual: expense at least 3x the category median of the last 180 days (4+ entries, repeating entries ignored) and above its biggest one → '7x your usual' with It's right. Never blocks saving."],
