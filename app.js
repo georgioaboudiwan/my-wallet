@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.99.1";
+  const VERSION = "3.99.2";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3280,6 +3280,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.99.2", items: [
+      ["", "Balance after on Edit entry", "Editing an expense or income showed an empty pill under the amount: the Balance after line was hidden with the hidden attribute, but .tx-after's display: inline-flex overrode it. It now shows the account balance after the change, and [hidden] really hides it for loans. Editing a transfer also counted it twice in the From and To balances (6,809 → 6,309 for an existing 500 move); both editors now take the old entry out first (baseBal)."]
+    ] },
     { v: "3.99.1", items: [
       ["", "Swipe actions redesigned and fixed", "Swiping a row left opened the Delete panel too narrow (its label was measured while hidden, so the width fell back to the minimum) and clipped the icon. Actions are now always laid out but invisible until used, so the width fits the label. Edit and Delete are rounded inset pills (icon over label, gradient, soft glow) that grow with the swipe; the row gets rounded edges and a shadow while it slides; a light buzz when it snaps open."]
     ] },
@@ -8674,6 +8677,14 @@
     holdify(saveBtn, () => bigMove() && (step === "det" || canSave()), "Hold the button to move this much.");
     const goStep = k => { step = k; err.textContent = ""; panel = "none"; typeMenu = false; draw(); const sb = body.closest(".sheet-body"); if (sb) sb.scrollTop = 0; };
     const bal = balances();
+    const baseBal = id => {
+      let v = bal.get(id) || 0;
+      if (!x) return v;
+      const amt = Number(x.amount) || 0;
+      if (x.account_id === id) v += x.kind === "income" ? -amt : x.kind === "expense" || x.kind === "transfer" ? amt : 0;
+      if (x.kind === "transfer" && x.to_account_id === id) v -= x.to_amount != null ? Number(x.to_amount) || 0 : amt;
+      return v;
+    };
 
     const pick = () => {
       if (!f.account || !acc(f.account)) f.account = (f.kind === "expense" && defAcc()) || lastAcc(f.kind) || accounts[0].id;
@@ -8738,15 +8749,16 @@
         const conv = !v || cur === mainCur() ? "" : `≈ ${money(toMain(v, cur), { show: true })}`;
         preview.textContent = conv || "\u00a0";
         if (xf) {
-          const fb = bal.get(a.id) || 0;
+          const fb = baseBal(a.id);
           xf.from.replaceChildren(fmt(fb, cur, { show: true }), ...(v ? [h("i", null, " → "), h("b", { class: fb - v < 0 ? "neg" : "" }, fmt(fb - v, cur, { show: true }))] : []));
           if (to) {
-            const tb = bal.get(to.id) || 0, tv = cross ? parseAmt(f.toAmount) || 0 : v;
+            const tb = baseBal(to.id), tv = cross ? parseAmt(f.toAmount) || 0 : v;
             xf.to.replaceChildren(fmt(tb, to.currency, { show: true }), ...(tv ? [h("i", null, " → "), h("b", { class: "up" }, fmt(tb + tv, to.currency, { show: true }))] : []));
           }
           afterEl.hidden = true;
-        } else if (!x && f.kind !== "loan") {
-          const cb = bal.get(a.id) || 0, sign = f.kind === "income" ? 1 : -1;
+        } else if (f.kind !== "loan" && (!x || f.kind === "expense" || f.kind === "income")) {
+          const cb = baseBal(a.id), sign = f.kind === "income" ? 1 : -1;
+          afterEl.hidden = false;
           afterEl.replaceChildren(...[h("span", null, tr(v ? "Balance after" : "Balance")), v ? h("b", { class: "nx" + (cb + sign * v < 0 ? " neg" : "") }, fmt(cb + sign * v, cur, { show: true })) : h("b", null, fmt(cb, cur, { show: true }))]);
         } else afterEl.hidden = true;
         const verb = { expense: "Save", income: "Save", transfer: "Transfer", loan: "Save" }[f.kind];

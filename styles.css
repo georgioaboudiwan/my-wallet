@@ -3243,3 +3243,4 @@ html[lang="ar"] .xf-k { font-size: 12px; }
 .swipe.sw-l .sw-front { border-radius: 0 16px 16px 0; box-shadow: 10px 0 22px -14px rgb(0 0 0 / .55); }
 .swipe.sw-r .sw-front { border-radius: 16px 0 0 16px; box-shadow: -10px 0 22px -14px rgb(0 0 0 / .55); }
 .swipe.sw-l .sw-front::before, .swipe.sw-r .sw-front::before { opacity: 0; }
+.tx-after[hidden] { display: none; }
