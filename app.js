@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.98.5";
+  const VERSION = "3.99.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -335,6 +335,7 @@
   const isBig = c => !!curInfo(c).big;
   const curTag = c => curInfo(c).tag || curInfo(c).symbol;
   const curSymbol = c => curInfo(c).symbol;
+  const accOpt = (a, selected, bal) => h("option", { value: a.id, selected, "data-cur": curTag(a.currency) }, a.name, bal === false ? null : [h("span", { class: "opt-sep" }, " · "), h("span", { class: "opt-bal num" }, fmt(bal != null ? bal : balances().get(a.id) || 0, a.currency))]);
   const roundCur = (v, c) => curDec(c) === 0 ? Math.round(v) : Math.round(v * 100) / 100;
   const withSymbol = (c, num) => { const sym = curSymbol(c); return sym.length === 1 || /^[A-Z]{1,2}\$$/.test(sym) ? sym + num : `${sym} ${num}`; };
 
@@ -815,7 +816,7 @@
     const editing = g.rule && g.rule.active;
     const err = h("p", { class: "form-err", role: "alert" });
     const amountIn = h("input", { id: "sal-amt", class: "input num", inputmode: "decimal", autocomplete: "off", placeholder: "0", value: f.amount, on: { input: e => { f.amount = e.target.value; } } });
-    const accSel = h("select", { id: "sal-acc", class: "input", on: { change: e => { f.account = e.target.value; draw(); } } }, accs.map(o => h("option", { value: o.id, selected: o.id === f.account }, `${o.name} · ${o.currency}`)));
+    const accSel = h("select", { id: "sal-acc", class: "input", on: { change: e => { f.account = e.target.value; draw(); } } }, accs.map(o => accOpt(o, o.id === f.account)));
     const daySel = h("select", { id: "sal-day", class: "input", on: { change: e => { f.day = Number(e.target.value); draw(); } } }, Array.from({ length: 28 }, (_, i) => h("option", { value: String(i + 1), selected: i + 1 === f.day }, String(i + 1))));
     const preview = h("p", { class: "sal-preview" });
     const body = h("div", { class: "form" },
@@ -1857,14 +1858,12 @@
       h("label", { class: "field" }, h("span", null, "Linked account"),
         h("select", { id: "g-acc", class: "input", on: { change: e => { f.account = e.target.value; } } },
           h("option", { value: "", selected: !f.account }, "None, I'll add money by hand"),
-          accounts.map(a => h("option", { value: a.id, selected: f.account === a.id }, `${a.name} · ${fmt(balances().get(a.id) || 0, a.currency)}`))),
+          accounts.map(a => accOpt(a, f.account === a.id))),
         h("small", { class: "hint" }, "When linked, the goal follows that account's balance.")),
       err);
-    let armed = false;
-    const del = g ? h("button", { type: "button", class: "btn danger", on: { click: () => {
-      if (!armed) { armed = true; del.textContent = tr("Tap again to delete"); del.classList.add("sure"); return; }
+    const del = g ? holdify(h("button", { type: "button", class: "btn danger", on: { click: () => {
       saveGoals(st.goals.filter(x => x.id !== g.id)); closeSheet(); toast("Goal deleted.");
-    } } }, "Delete goal") : null;
+    } } }, "Hold to delete goal"), undefined, "Hold the button to delete.") : null;
     if (del) body.append(del);
     body.addEventListener("submit", ev => {
       ev.preventDefault();
@@ -1909,7 +1908,6 @@
       : { name: "", amount: "", day: "", account: (accounts.find(a => a.kind === "cash") || accounts[0]).id, category: null, remind: 3, auto: false };
     const body = h("form", { class: "form", id: "bill-form", novalidate: true });
     const err = h("p", { class: "form-err", role: "alert" });
-    let armedDelete = false;
     const draw = () => {
       const a = acc(f.account) || accounts[0];
       const kids = [
@@ -1918,12 +1916,12 @@
         h("div", { class: "two" },
           h("label", { class: "field" }, h("span", null, `Usual amount (${curSymbol(a.currency)})`), h("input", { id: "b-amt", class: "input num", inputmode: "decimal", autocomplete: "off", placeholder: "0", value: f.amount, on: { input: e => { f.amount = e.target.value; } } })),
           h("label", { class: "field" }, h("span", null, "Due on day"), h("input", { id: "b-day", class: "input num", inputmode: "numeric", autocomplete: "off", placeholder: "1 to 28", value: f.day, on: { input: e => { f.day = e.target.value; } } }))),
-        h("label", { class: "field" }, h("span", null, "Paid from"), h("select", { id: "b-acc", class: "input", on: { change: e => { f.account = e.target.value; draw(); } } }, accounts.map(o => h("option", { value: o.id, selected: o.id === f.account }, `${o.name} (${o.currency})`)))),
+        h("label", { class: "field" }, h("span", null, "Paid from"), h("select", { id: "b-acc", class: "input", on: { change: e => { f.account = e.target.value; draw(); } } }, accounts.map(o => accOpt(o, o.id === f.account)))),
         h("div", { class: "field" }, h("span", { class: "label" }, "Remind me"), h("div", { class: "chips wrap" }, [[0, "On the day"], [1, "1 day before"], [3, "3 days before"], [7, "A week before"]].map(([d, l]) => h("button", { type: "button", class: "chip", "aria-pressed": String(f.remind === d), on: { click: () => { f.remind = d; draw(); } } }, l)))),
         h("label", { class: "check" }, h("input", { id: "b-auto", type: "checkbox", checked: f.auto, on: { change: e => { f.auto = e.target.checked; } } }), "The amount is always the same: add the expense automatically"),
         h("p", { class: "hint" }, f.auto ? "On the due day the expense is added for you." : "On the due day you tap Pay and confirm the real amount."),
         err,
-        r ? h("button", { type: "button", class: "btn danger" + (armedDelete ? " sure" : ""), on: { click: () => { if (!armedDelete) { armedDelete = true; draw(); return; } removeRow("rules", r); closeSheet(); toast("Bill removed. Past payments stay."); } } }, armedDelete ? "Tap again to remove" : "Remove bill") : null
+        r ? holdify(h("button", { type: "button", class: "btn danger", on: { click: () => { removeRow("rules", r); closeSheet(); toast("Bill removed. Past payments stay."); } } }, "Hold to remove bill"), undefined, "Hold the button to remove.") : null
       ];
       keepFocus(() => body.replaceChildren(...kids.filter(Boolean)));
     };
@@ -3280,6 +3278,13 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.99.0", items: [
+      ["", "Glass pickers", "Every <select> with class input uses appearance: base-select where supported (Safari 27, Chrome 135+): glass picker with blur, rounded options, emerald check, chevron that turns. Account options (salary, goal, bill, default account) carry a currency tag (data-cur, drawn with ::before) and the balance on the right; older browsers keep the native picker and read 'Name · balance'."],
+      ["", "Second look on the add sheet", "New entries only (not edits or balance fixes), expense and income. Repeat: same kind, account, amount and date, created in the last 24 h (and same category once one is picked) → amber line with Show it (opens that entry) and Add again. Unusual: expense at least 3x the category median of the last 180 days (4+ entries, repeating entries ignored) and above its biggest one → '7x your usual' with It's right. Never blocks saving."],
+      ["", "Money flow in Insights", "New card before the spending calendar when money came in that month: income categories (top 3 + Other, plus loans paid back) flow into one bar, then out to plan groups (actual bucket amounts, savings transfers included), Lent, and Kept (gold) or From your balance (coral) when spending was higher. Tap a stream or label to dim the others and list its categories or entries."],
+      ["", "Hold to confirm", "holdify(): 0.8 s press with a gold (coral for deletes) fill sweep and haptic ticks; a short tap shakes the button and says to hold. Used for full pay-back (Hold to settle), transfers worth 1,000 USD or more, and deleting an entry (trash in the sheet header), a loan entry, goal, bill, repeating entry, account or category. Replaces the tap-twice buttons there. Keyboard activation still works."],
+      ["", "Day pills in Activity", "Day headers are sticky glass pills under the top bar while their day is on screen (day cards use overflow: clip so sticky works). They show income in green and spending in coral, or a No spending ring when there was none; today's pill has a gold edge. Rows ease in with a short stagger using sibling-index() (no motion with Reduce Motion)."]
+    ] },
     { v: "3.98.5", items: [
       ["", "Activity search really fixed", "Root cause: after any background re-render (sync, rates, profile check) morph moves the new handlers onto the live search box, but their closure points to the new detached list, so typing filtered a list nobody sees. Typing, clear, Show more and endless scroll now call render(), which always updates the live screen; endless scroll observes the live Show more button (#act-more), so it works after a re-render too."]
     ] },
@@ -3601,6 +3606,12 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.99.0", items: [
+      ["chart", "Money flow", "Insights shows where this month's money went: from what came in to your needs, wants and savings, and what you kept. Tap a stream to see what's in it."],
+      ["warn", "A second look before you save", "If an entry looks like one you just added, or is much bigger than usual for its category, a small note asks before you save it twice."],
+      ["check", "Hold to confirm", "Settling up, deleting and big transfers now happen when you hold the button, so a stray tap never removes anything."],
+      ["cal", "Cleaner lists", "In Activity each day's total stays at the top as you scroll, and pickers like Paid from show your accounts with their balance."]
+    ] },
     { v: "3.98.2", items: [
       ["swap", "Clearer transfers", "Moving money between your accounts now looks like a bank transfer: From and To cards with both balances before and after, a button to swap them, and what the other account receives when the currency is different."]
     ] },
@@ -4984,8 +4995,11 @@
       for (const x of shown) { if (!groups.has(x.occurred_on)) groups.set(x.occurred_on, []); groups.get(x.occurred_on).push(x); }
       const cards = [...groups].map(([d, xs]) => {
         const spent = xs.filter(x => x.kind === "expense").reduce((a, x) => a + txMain(x), 0);
-        return h("section", { class: "card flush day" },
-          h("div", { class: "day-head" }, h("span", null, dayLabel(d)), spent ? h("span", { class: "num neg-text" }, "−" + money(spent)) : null),
+        const got = xs.filter(x => x.kind === "income").reduce((a, x) => a + txMain(x), 0);
+        const sums = [got ? h("span", { class: "num pos-text" }, "+" + money(got)) : null, spent ? h("span", { class: "num neg-text" }, "−" + money(spent)) : null].filter(Boolean);
+        return h("section", { class: "card flush day" + (d === today() ? " is-today" : "") },
+          h("div", { class: "day-head" }, h("span", { class: "day-name" }, dayLabel(d)),
+            h("span", { class: "day-sums" }, sums.length ? sums : S.filter.kind === "all" && !S.filter.q.trim() ? h("span", { class: "day-zero" }, icon("check", "ico sm"), "No spending") : null)),
           xs.map(txnRow));
       });
       let more = null;
@@ -5235,6 +5249,75 @@
         list.length > 8 ? h("button", { type: "button", class: "row-btn", on: { click: () => { S.filter = { q: "", kind: "all", account: null }; go("activity"); } } }, `${tr("See all")} ${list.length}`) : null));
   }
 
+  function moneyFlow(m, s) {
+    if (!(s.income > 0)) return null;
+    const inBy = new Map(), inTx = new Map();
+    for (const x of rows("transactions")) {
+      if (x.kind !== "income" || monthOf(x.occurred_on) !== m) continue;
+      const k = x.category_id || "__none";
+      inBy.set(k, (inBy.get(k) || 0) + txMain(x));
+      if (!inTx.has(k)) inTx.set(k, []);
+      inTx.get(k).push(x);
+    }
+    let left = [...inBy].sort((a, b) => b[1] - a[1]).map(([k, v]) => { const c = cat(k); return { k: "in:" + k, name: c ? c.name : "Income", v, color: c ? c.color : "#5b7083", txs: inTx.get(k) }; });
+    if (left.length > 3) { const rest = left.slice(3); left = left.slice(0, 3); left.push({ k: "in:__rest", name: "Other", v: rest.reduce((a, x) => a + x.v, 0), color: "#5b7083", txs: rest.flatMap(x => x.txs) }); }
+    if (s.loanIn > 0) left.push({ k: "in:__loan", name: "Loans paid back", v: s.loanIn, color: "#0f8a6c" });
+    const right = planGroups().filter(g => (s.buckets[g.id] || 0) > 0).map(g => ({ k: "g:" + g.id, name: g.name, v: s.buckets[g.id], color: g.color, g }));
+    if (s.loanOut > 0) right.push({ k: "out:__lent", name: "Lent", v: s.loanOut, color: "#8a97a6" });
+    const inSum = left.reduce((a, x) => a + x.v, 0), outSum = right.reduce((a, x) => a + x.v, 0);
+    if (inSum - outSum > 0.5) right.push({ k: "out:__kept", name: "Kept", v: inSum - outSum, color: "#e2b955", kept: true });
+    else if (outSum - inSum > 0.5) left.push({ k: "in:__bal", name: "From your balance", v: outSum - inSum, color: "#c03e2d", bal: true });
+    const total = Math.max(inSum, outSum);
+    const W = 340, GAP = 10, NODE = 6, n = Math.max(left.length, right.length), H = Math.max(200, n * 46);
+    const k = (H - GAP * (n - 1)) / total;
+    const stack = list => { const used = list.reduce((a, x) => a + x.v * k, 0) + GAP * (list.length - 1); let y = (H - used) / 2; for (const x of list) { x.y = y; x.h = Math.max(2, x.v * k); y += x.v * k + GAP; } };
+    stack(left); stack(right);
+    const midH = total * k, midY = (H - midH) / 2, MX = W / 2 - NODE / 2;
+    const sel = S.flowSel && S.flowSel.m === m ? S.flowSel.k : null;
+    const NS = SVGNS, el = (tag, at) => { const e = document.createElementNS(NS, tag); for (const [a, b] of Object.entries(at)) e.setAttribute(a, b); return e; };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", class: "mf-svg", "aria-hidden": "true" });
+    const defs = el("defs", {});
+    svg.append(defs);
+    const ribbon = (x1, y1, x2, y2, hh, id, c1, c2, node) => {
+      const g = el("linearGradient", { id, x1: "0", x2: "1", y1: "0", y2: "0" });
+      g.append(el("stop", { offset: "0", "stop-color": c1, "stop-opacity": ".55" }), el("stop", { offset: "1", "stop-color": c2, "stop-opacity": ".55" }));
+      defs.append(g);
+      const cx = (x1 + x2) / 2;
+      return el("path", { d: `M${x1},${y1.toFixed(1)} C${cx},${y1.toFixed(1)} ${cx},${y2.toFixed(1)} ${x2},${y2.toFixed(1)} L${x2},${(y2 + hh).toFixed(1)} C${cx},${(y2 + hh).toFixed(1)} ${cx},${(y1 + hh).toFixed(1)} ${x1},${(y1 + hh).toFixed(1)} Z`, fill: `url(#${id})`, class: "mf-rib" + (sel ? (sel === node.k ? " on" : " dim") : "") + (node.kept ? " kept" : ""), "data-k": node.k });
+    };
+    let my = midY;
+    left.forEach((x, i) => { const hh = x.v * k; svg.append(ribbon(NODE, x.y, MX, my, hh, `mf-l${i}`, x.bal ? "#c03e2d" : "#34d399", "#34d399", x)); my += hh; });
+    my = midY;
+    right.forEach((x, i) => { const hh = x.v * k; svg.append(ribbon(MX + NODE, my, W - NODE, x.y, hh, `mf-r${i}`, "#34d399", x.color, x)); my += hh; });
+    for (const x of left) svg.append(el("rect", { x: 0, y: x.y.toFixed(1), width: NODE, height: x.h.toFixed(1), rx: 2, fill: x.bal ? "#c03e2d" : "#34d399", class: "mf-node" }));
+    for (const x of right) svg.append(el("rect", { x: W - NODE, y: x.y.toFixed(1), width: NODE, height: x.h.toFixed(1), rx: 2, fill: x.color, class: "mf-node" }));
+    svg.append(el("rect", { x: MX, y: midY.toFixed(1), width: NODE, height: midH.toFixed(1), rx: 3, class: "mf-mid" }));
+    const place = list => { let last = -99; for (const x of list) { let c = x.y + x.h / 2; if (c - last < 34) c = last + 34; x.ly = c; last = c; } const over = list.length ? list[list.length - 1].ly - (H - 16) : 0; if (over > 0) for (const x of list) x.ly -= over; };
+    place(left); place(right);
+    const pick = key => { S.flowSel = sel === key ? null : { m, k: key }; render(); };
+    const label = (x, side) => h("button", { type: "button", class: `mf-lab ${side}` + (sel ? (sel === x.k ? " on" : " dim") : ""), style: { top: (x.ly / H * 100).toFixed(2) + "%", "--c": x.color }, "aria-pressed": String(sel === x.k), on: { click: () => pick(x.k) } },
+      h("span", { class: "mf-name" }, x.name), h("b", { class: "num" }, money(x.v, { whole: true })));
+    const kept = right.find(x => x.kept), bal = left.find(x => x.bal);
+    const pct = Math.round((kept ? kept.v : 0) / s.income * 100);
+    let detail = null;
+    const cur = sel && [...left, ...right].find(x => x.k === sel);
+    if (cur && cur.g) {
+      const cats = [...s.byCat].filter(([id, v]) => v > 0 && id !== "__lent" && groupOf(cat(id)) === cur.g.id).sort((a, b) => b[1] - a[1]);
+      const sv = cur.g.save ? cur.v - cats.reduce((a, [, v]) => a + v, 0) : 0;
+      detail = h("div", { class: "mf-detail" }, cats.slice(0, 6).map(([id, v]) => { const c = cat(id); return h("div", { class: "cat-line" }, h("span", { class: "swatch", style: { background: c ? c.color : "#5b7083" } }), h("span", { class: "name" }, c ? c.name : "Uncategorized"), h("span", { class: "val" }, money(v, { whole: true })), h("span", { class: "pct" }, `${Math.round(v / cur.v * 100)}%`)); }),
+        sv > 0.5 ? h("div", { class: "cat-line" }, h("span", { class: "swatch", style: { background: cur.color } }), h("span", { class: "name" }, "Moved to savings accounts"), h("span", { class: "val" }, money(sv, { whole: true })), h("span", { class: "pct" }, `${Math.round(sv / cur.v * 100)}%`)) : null);
+    } else if (cur && cur.txs) detail = h("div", { class: "mf-detail rows" }, cur.txs.slice().sort(byRecent).slice(0, 5).map(txnRow));
+    else if (cur) detail = h("p", { class: "hint mf-detail" }, cur.kept ? "Came in this month and not spent, saved or lent." : cur.bal ? "You spent more than came in. The difference came from your accounts." : cur.k === "out:__lent" ? "Money you gave to people this month. It comes back when they pay you." : "Money people paid back to you this month.");
+    return h("section", { class: "card mf-card" },
+      h("div", { class: "card-head" }, h("h2", null, "Money flow"), h("span", { class: "hint num" }, `${money(s.income, { whole: true })} `, h("span", null, "came in"))),
+      h("div", { class: "mf", style: { height: H + "px" }, on: { click: e => { const t = e.target.closest && e.target.closest("[data-k]"); if (t) pick(t.getAttribute("data-k")); } } }, svg, h("div", { class: "mf-labs" }, left.map(x => label(x, "l")), right.map(x => label(x, "r")))),
+      h("div", { class: "mf-sum" + (bal ? " bad" : "") }, bal
+        ? [h("span", null, "You spent more than came in"), h("b", { class: "num" }, "−" + money(bal.v, { whole: true }))]
+        : [h("span", null, h("span", null, "You kept"), ` ${pct}% `, h("span", null, "of what came in")), h("b", { class: "num" }, money(kept ? kept.v : 0, { whole: true }))]),
+      detail,
+      h("p", { class: "hint mf-tip" }, "Tap a stream to see what's in it."));
+  }
+
   function viewInsights() {
     const m = S.month || thisMonth();
     const s = monthStats(m);
@@ -5260,6 +5343,8 @@
     const rep = repeatCard();
     if (rep) out.append(rep);
     out.append(h("button", { type: "button", class: "yir-cta", on: { click: () => yearSheet(Number(today().slice(0, 4)) - (today().slice(5, 7) === "01" ? 1 : 0)) } }, h("span", { class: "yir-badge" }, icon("star", "ico sm")), h("span", null, h("strong", null, "Year in review"), h("small", null, "Your year as one receipt: totals, top categories, best month")), icon("fwd", "ico sm")));
+    const flow = moneyFlow(m, s);
+    if (flow) out.append(flow);
     const cal = spendCalendar(m, s);
     if (cal) out.append(cal);
     const rc = spendReceipt(m, s);
@@ -5693,7 +5778,7 @@
         h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Pay from by default"), h("span", { class: "row-sub wrap" }, "The account picked first when you add an expense")),
         h("select", { id: "s-defacc", class: "input mini-select", "aria-label": "Pay from by default", on: { change: e => saveSettings({ defAcc: e.target.value || "" }) } },
           h("option", { value: "", selected: !ss.defAcc }, tr("Last used")),
-          ...liveAccs.map(o => h("option", { value: o.id, selected: ss.defAcc === o.id }, o.name))))));
+          ...liveAccs.map(o => accOpt(o, ss.defAcc === o.id, false))))));
     out.append(group("Advanced",
       h("div", { class: "row" }, h("span", { class: "dot neutral" }, icon("chip", "ico sm")),
         h("span", { class: "row-main" }, h("span", { class: "row-title" }, `Version ${VERSION}`), h("span", { class: "row-sub wrap" }, "Updates install by themselves when you open the app"))),
@@ -7332,7 +7417,7 @@
       if (c.__k === k) { if (!c.style.width || c.width !== Math.round(W * dpr)) { size(); draw(); } kick(); return; }
       c.__k = k; size(); load(); draw(); kick();
     };
-    if ("ResizeObserver" in window) new ResizeObserver(() => { const r = c.parentElement.getBoundingClientRect(); if (Math.abs(r.width - W) > 1 || Math.abs(r.height - H) > 1) { size(); draw(); } }).observe(c.parentElement);
+    if ("ResizeObserver" in window) new ResizeObserver(() => { if (!c.parentElement) return; const r = c.parentElement.getBoundingClientRect(); if (Math.abs(r.width - W) > 1 || Math.abs(r.height - H) > 1) { size(); draw(); } }).observe(c.parentElement);
     c.__orb = { sync };
     sync();
   }
@@ -7397,7 +7482,6 @@
     const accs = rows("accounts").filter(a => !a.archived || (linked && a.id === linked.account_id)).sort(bySort);
     const body = h("form", { class: "form", id: "le-form", novalidate: true });
     const err = h("p", { class: "form-err", role: "alert" });
-    let armed = false;
     const draw = () => body.replaceChildren(
       h("div", { class: "tx-type" },
         h("button", { type: "button", class: "tx-tab" + (f.gave ? " on" : ""), on: { click: () => { f.gave = true; draw(); } } }, `${tr("Money to")} ${p.name}`),
@@ -7411,11 +7495,10 @@
           h("button", { type: "button", class: "chip", "aria-pressed": String(!f.account), on: { click: () => { f.account = null; draw(); } } }, "Don't move money"))),
       h("p", { class: "hint" }, f.account ? `${tr("This money is counted in")} ${(acc(f.account) || {}).name} ${tr("and in this month's totals.")}` : tr("No account changes. Use this for an old debt from before.")),
       err,
-      h("button", { type: "button", class: "btn danger alt", on: { click: () => {
-        if (!armed) { armed = true; draw(); return; }
+      holdify(h("button", { type: "button", class: "btn danger alt", on: { click: () => {
         removeRow("loan_entries", e); if (linked) removeRow("transactions", linked);
         closeSheet(); toast("Entry deleted."); personSheet(S.data.people.get(p.id) || p);
-      } } }, armed ? "Tap again to delete" : "Delete this entry"));
+      } } }, "Hold to delete this entry"), undefined, "Hold the button to delete."));
     body.addEventListener("submit", ev => {
       ev.preventDefault();
       const v = parseAmt(f.amount);
@@ -7481,7 +7564,8 @@
       title: inFlow ? `${p.name} ${tr("paid you back")}` : `${tr("You paid back")} ${p.name}`,
       cur, max: open, initial: open, quick: [],
       note: d.e.note ? `${tr("Repayment")}: ${d.e.note}`.slice(0, 200) : "",
-      verbFor: v => !v ? "Enter an amount" : v >= open - 0.004 ? `${tr("Mark as paid back")} · ${fmt(v, cur, { show: true })}` : `${tr("Record part payment")} · ${fmt(v, cur, { show: true })}`,
+      verbFor: v => !v ? "Enter an amount" : v >= open - 0.004 ? `${tr("Hold to settle")} · ${fmt(v, cur, { show: true })}` : `${tr("Record part payment")} · ${fmt(v, cur, { show: true })}`,
+      holdIf: v => !!v && v >= open - 0.004,
       accountPick: { label: inFlow ? "Put the money into" : "Take the money from", initial: loanAccount(p) },
       previewFor: (v, accId) => {
         const a = accId && acc(accId), rest = open - v;
@@ -8348,7 +8432,7 @@
     return el;
   }
 
-  function amountSheet({ title, cur, max, quick, verbFor, previewFor, onSave, accountPick, initial, note: note0 }) {
+  function amountSheet({ title, cur, max, quick, verbFor, previewFor, onSave, accountPick, initial, note: note0, holdIf }) {
     const f = { amount: initial ? String(initial) : "", note: note0 || "", account: accountPick ? accountPick.initial : null };
     const accRow = accountPick ? h("div", { class: "field acc-pick" }) : null;
     const drawAcc = () => {
@@ -8361,6 +8445,7 @@
     };
     const body = h("form", { class: "form", id: "amt-form", novalidate: true });
     const save = h("button", { type: "submit", class: "btn", form: "amt-form" });
+    if (holdIf) holdify(save, () => holdIf(parseAmt(f.amount)), "Hold the button to confirm.");
     const display = amountDisplay(cur);
     const preview = h("p", { class: "preview num" });
     const refresh = () => {
@@ -8369,6 +8454,7 @@
       const over = max != null && v && v > max;
       save.classList.toggle("waiting", !v || !!over);
       save.textContent = tr(verbFor(v));
+      if (save.__holdSync) save.__holdSync();
       preview.textContent = !v ? " " : over ? `That's more than the ${fmt(max, cur, { show: true })} balance.` : previewFor(v, f.account);
       preview.classList.toggle("bad", !!over);
     };
@@ -8461,6 +8547,62 @@
     islandArm(warn ? 6000 : 4200);
   }
 
+  const HOLD_MS = 800;
+  function holdify(btn, need = () => true, hint = "Hold the button to confirm.") {
+    let t = 0, go = false;
+    const sync = () => { const on = !!need() && !btn.disabled; btn.classList.toggle("hold", on); return on; };
+    const stop = early => {
+      if (!t) return;
+      clearTimeout(t); t = 0;
+      btn.classList.remove("holding");
+      if (early) { btn.classList.remove("nudge"); void btn.offsetWidth; btn.classList.add("nudge"); toast(hint, "error"); }
+    };
+    btn.addEventListener("pointerdown", e => {
+      if (t || e.button > 0 || !sync()) return;
+      btn.classList.remove("nudge", "held");
+      btn.classList.add("holding");
+      if (navigator.vibrate) navigator.vibrate(5);
+      t = setTimeout(() => {
+        t = 0;
+        btn.classList.remove("holding"); btn.classList.add("held");
+        if (navigator.vibrate) navigator.vibrate([8, 50, 16]);
+        go = true; btn.click(); go = false;
+        setTimeout(() => btn.classList.remove("held"), 900);
+      }, HOLD_MS);
+    });
+    btn.addEventListener("pointerup", () => stop(true));
+    btn.addEventListener("pointercancel", () => stop(false));
+    btn.addEventListener("pointerleave", () => stop(false));
+    btn.addEventListener("contextmenu", e => { if (btn.classList.contains("hold")) e.preventDefault(); });
+    const blocked = e => !go && e.detail !== 0 && sync();
+    const orig = btn.__on && btn.__on.click;
+    if (orig) btn.__on = { ...btn.__on, click: function (e) { if (blocked(e)) { e.preventDefault(); return; } return orig.call(this, e); } };
+    else btn.addEventListener("click", e => { if (blocked(e)) e.preventDefault(); });
+    btn.__holdSync = sync;
+    sync();
+    return btn;
+  }
+
+  function secondLook(f, a, v) {
+    if (!v || !a || (f.kind !== "expense" && f.kind !== "income")) return null;
+    const amt = roundCur(v, a.currency), since = Date.now() - 864e5;
+    let dup = null, dupAt = 0;
+    for (const t of rows("transactions")) {
+      if (t.kind !== f.kind || t.account_id !== a.id || t.occurred_on !== f.date || Math.abs(Number(t.amount) - amt) > 0.004) continue;
+      if (f.category && t.category_id !== f.category) continue;
+      const at = Date.parse(t.created_at || "") || 0;
+      if (at >= since && at > dupAt) { dup = t; dupAt = at; }
+    }
+    if (dup) return f.okDup === dup.id ? null : { k: "dup", t: dup };
+    if (f.kind !== "expense" || !f.category || f.okBig === f.category + ":" + amt) return null;
+    const cutoff = ymd(new Date(Date.now() - 180 * 864e5));
+    const vals = rows("transactions").filter(t => t.kind === "expense" && t.category_id === f.category && t.occurred_on >= cutoff && !t.rule_id).map(txMain).sort((p, q) => p - q);
+    if (vals.length < 4) return null;
+    const usual = vals[Math.floor(vals.length / 2)], mine = toMain(amt, a.currency);
+    if (!(usual > 0) || mine < usual * 3 || mine <= vals[vals.length - 1]) return null;
+    return { k: "big", n: Math.round(mine / usual), usual, c: cat(f.category), key: f.category + ":" + amt };
+  }
+
   function txnSheet(x, preset) {
     const st = settings();
     const accounts = rows("accounts").filter(a => !a.archived || (x && (a.id === x.account_id || a.id === x.to_account_id))).sort(bySort);
@@ -8512,7 +8654,6 @@
     const body = h("form", { class: "form txn", id: "txn-form", novalidate: true });
     const err = h("p", { class: "form-err", role: "alert" });
     const saveBtn = h("button", { type: "submit", class: "btn", form: "txn-form" });
-    let armedDelete = false;
     let panel = "none";
     let showAll = false, typeMenu = false, attn = false, step = "amt", lastStep = "amt", catQ = "";
     if (!x && preset && preset.amount && (preset.category || (preset.kind === "loan" && preset.person))) step = "det";
@@ -8524,6 +8665,8 @@
       if (f.kind === "transfer") return !!f.to;
       return !!loanPerson() && noteOk;
     };
+    const bigMove = () => !x && f.kind === "transfer" && !!acc(f.account) && !!acc(f.to) && convert(parseAmt(f.amount) || 0, acc(f.account).currency, "USD") >= 1000;
+    holdify(saveBtn, () => bigMove() && (step === "det" || canSave()), "Hold the button to move this much.");
     const goStep = k => { step = k; err.textContent = ""; panel = "none"; typeMenu = false; draw(); const sb = body.closest(".sheet-body"); if (sb) sb.scrollTop = 0; };
     const bal = balances();
 
@@ -8561,6 +8704,28 @@
       const afterEl = h("p", { class: "tx-after num" });
       const toInput = cross ? h("input", { id: "f-toamt", class: "input num", inputmode: "decimal", autocomplete: "off", value: f.toAmount, "aria-label": `${to.name} receives`, on: { input: e => { f.toAmount = e.target.value; f.toTouched = true; refresh(); } } }) : null;
       const xf = f.kind === "transfer" && step === "amt" ? { from: h("span", { class: "xf-bal num" }), to: h("span", { class: "xf-bal num" }) } : null;
+      const look = h("div", { class: "look", hidden: true, role: "status", "aria-live": "polite" });
+      const paintLook = () => {
+        const r = !x && !f.adjust ? secondLook(f, a, parseAmt(f.amount)) : null;
+        const key = r ? r.k + ":" + (r.t ? r.t.id : r.key) : "";
+        if (look.dataset.key === key) return;
+        look.dataset.key = key;
+        look.hidden = !r;
+        if (!r) return look.replaceChildren();
+        const btn = (label, fn, go) => h("button", { type: "button", class: "look-btn" + (go ? " go" : ""), on: { click: fn } }, label);
+        if (r.k === "dup") {
+          const t = r.t, c = cat(t.category_id);
+          const when = dfmt({ hour: "numeric", minute: "2-digit" }).format(new Date(t.created_at));
+          look.replaceChildren(h("span", { class: "look-ico" }, icon("repeat", "ico sm")),
+            h("div", { class: "look-main" }, h("strong", null, "Looks like a repeat"), h("small", { class: "num" }, h("span", null, c ? c.name : a.name), ` · ${fmt(Number(t.amount), t.currency, { show: true })} · `, h("span", null, "added at"), ` ${when}`)),
+            h("div", { class: "look-btns" }, btn("Show it", () => { closeSheet(); setTimeout(() => txnSheet(t), 380); }), btn("Add again", () => { f.okDup = t.id; paintLook(); }, true)));
+        } else {
+          look.replaceChildren(h("span", { class: "look-ico" }, icon("up", "ico sm")),
+            h("div", { class: "look-main" }, h("strong", null, h("span", { class: "num" }, `${r.n}× `), h("span", null, "your usual")), h("small", { class: "num" }, h("span", null, r.c ? r.c.name : ""), " · ", h("span", null, "usually"), ` ${money(r.usual, { show: true })}`)),
+            h("div", { class: "look-btns" }, btn("It's right", () => { f.okBig = r.key; paintLook(); }, true)));
+        }
+        if (f.lookSeen !== key) { f.lookSeen = key; look.classList.add("in"); if (navigator.vibrate) navigator.vibrate([6, 40, 6]); }
+      };
       const refresh = () => {
         display.set(f.amount);
         const v = parseAmt(f.amount);
@@ -8582,8 +8747,11 @@
         const verb = { expense: "Save", income: "Save", transfer: "Transfer", loan: "Save" }[f.kind];
         const ready = step === "det" || canSave();
         const nextLabel = f.kind === "expense" || f.kind === "income" ? "Choose category" : f.kind === "loan" ? "Choose who" : "Next";
-        saveBtn.textContent = !v ? tr("Enter an amount") : ready ? `${tr(verb)} ${fmt(v, cur, { show: true })}` : `${tr(nextLabel)} →`;
+        const big = bigMove();
+        saveBtn.textContent = !v ? tr("Enter an amount") : ready ? `${tr(big ? "Hold to transfer" : verb)} ${fmt(v, cur, { show: true })}` : `${tr(nextLabel)} →`;
         saveBtn.className = "btn tx-save" + (!v ? " waiting" : ready ? "" : " next");
+        saveBtn.__holdSync();
+        paintLook();
       };
       const pad = amountPad(cur, () => f.amount, v => { f.amount = v; }, refresh);
       const yest = ymd(new Date(Date.now() - 864e5));
@@ -8722,11 +8890,13 @@
       const kids = step === "amt" ? [
         top, menu,
         h("div", { class: "tx-hero" + (xf ? " xfer" : "") }, h("div", { class: "tx-amount" }, display, preview), xf ? null : afterEl, xfBox, metas, catChip),
+        look,
         panelEl ? h("div", { class: "panel list inline" }, panelEl) : null,
         err,
         h("div", { class: "panel tx-pad" }, pad)
       ] : [
         back,
+        look,
         pickArea,
         crossField,
         noteRow,
@@ -8845,10 +9015,9 @@
     draw();
     let headBtn = null;
     if (x) {
-      headBtn = h("button", { type: "button", class: "head-del", "aria-label": "Delete entry", on: { click: () => {
-        if (!armedDelete) { armedDelete = true; headBtn.classList.add("sure"); headBtn.replaceChildren(icon("trash", "ico sm"), "Delete?"); return; }
+      headBtn = holdify(h("button", { type: "button", class: "head-del", "aria-label": "Hold to delete entry", on: { click: () => {
         removeRow("transactions", x); closeSheet(); toast("Entry deleted.");
-      } } }, icon("trash", "ico sm"));
+      } } }, icon("trash", "ico sm"), h("span", null, "Hold")), undefined, "Hold the trash button to delete.");
     }
     openSheet(x ? "Edit entry" : "New entry", body, saveBtn, { fill: true, headBtn });
   }
@@ -8907,7 +9076,6 @@
     const f = { name: a ? a.name : "", currency: a ? a.currency : mainCur(), kind: a ? a.kind : "bank", balance: a ? String(Number(a.opening_balance) || 0) : "", rate: "" };
     const body = h("form", { class: "form", novalidate: true });
     const err = h("p", { class: "form-err", role: "alert" });
-    let armedDelete = false;
     const draw = () => {
       const kids = [
         h("label", { class: "field" }, h("span", null, "Name"), h("input", { id: "f-aname", class: "input", maxlength: "60", autocomplete: "off", placeholder: "e.g. Cash, Bank Audi, Visa", value: f.name, on: { input: e => { f.name = e.target.value; } } })),
@@ -8922,7 +9090,7 @@
       ];
       if (a) {
         kids.push(h("button", { type: "button", class: "btn alt", on: { click: () => { put("accounts", { ...a, archived: !a.archived }); closeSheet(); toast(a.archived ? "Account shown again." : "Account hidden. Its history stays."); } } }, a.archived ? "Show this account again" : "Hide this account"));
-        if (!used) kids.push(h("button", { type: "button", class: "btn danger" + (armedDelete ? " sure" : ""), on: { click: () => { if (!armedDelete) { armedDelete = true; draw(); return; } removeRow("accounts", a); closeSheet(); toast("Account deleted."); } } }, armedDelete ? "Tap again to delete" : "Delete account"));
+        if (!used) kids.push(holdify(h("button", { type: "button", class: "btn danger", on: { click: () => { removeRow("accounts", a); closeSheet(); toast("Account deleted."); } } }, "Hold to delete account"), undefined, "Hold the button to delete."));
       }
       keepFocus(() => body.replaceChildren(...kids.filter(Boolean)));
     };
@@ -8951,7 +9119,6 @@
     const f = { name: c ? c.name : "", kind: c ? c.kind : kind || "expense", bucket: c ? groupOf(c) : groupOf(null), color: c ? c.color : COLORS[rows("categories").length % COLORS.length], budget: c && Number(c.budget) ? String(Number(c.budget)) : "" };
     const body = h("form", { class: "form", novalidate: true });
     const err = h("p", { class: "form-err", role: "alert" });
-    let armedDelete = false;
     const draw = () => {
       const kids = [h("label", { class: "field" }, h("span", null, "Name"), h("input", { id: "f-cname", class: "input", maxlength: "40", autocomplete: "off", value: f.name, on: { input: e => { f.name = e.target.value; } } }))];
       if (!c) kids.push(seg([["expense", "Spending"], ["income", "Income"]], f.kind, k => { f.kind = k; draw(); }, "Category type"));
@@ -8961,7 +9128,7 @@
           h("label", { class: "field" }, h("span", null, `Monthly budget in ${curSymbol(mainCur())} (optional)`), h("input", { id: "f-cbudget", class: "input num", inputmode: "decimal", autocomplete: "off", placeholder: "No budget", value: f.budget, on: { input: e => { f.budget = e.target.value; } } })));
       }
       kids.push(h("div", { class: "field" }, h("span", { class: "label" }, "Color"), h("div", { class: "swatches" }, COLORS.map(col => h("button", { type: "button", "aria-label": `Color ${col}`, "aria-pressed": String(f.color === col), style: { background: col }, on: { click: () => { f.color = col; draw(); } } })))), err, h("button", { type: "submit", class: "btn" }, c ? "Save category" : "Add category"));
-      if (c) kids.push(h("button", { type: "button", class: "btn danger" + (armedDelete ? " sure" : ""), on: { click: () => { if (!armedDelete) { armedDelete = true; draw(); return; } removeRow("categories", c); closeSheet(); toast("Category deleted. Its entries show as Uncategorized."); } } }, armedDelete ? "Tap again to delete" : "Delete category"));
+      if (c) kids.push(holdify(h("button", { type: "button", class: "btn danger", on: { click: () => { removeRow("categories", c); closeSheet(); toast("Category deleted. Its entries show as Uncategorized."); } } }, "Hold to delete category"), undefined, "Hold the button to delete."));
       keepFocus(() => body.replaceChildren(...kids.filter(Boolean)));
     };
     body.addEventListener("submit", ev => {
@@ -8984,7 +9151,6 @@
     const f = { amount: String(Number(r.amount)), day: String(r.day), note: r.note || "", active: r.active };
     const body = h("form", { class: "form", novalidate: true });
     const err = h("p", { class: "form-err", role: "alert" });
-    let armedDelete = false;
     const draw = () => {
       const kids = [
         h("p", { class: "hint" }, `${c ? c.name : "Entry"} from ${(acc(r.account_id) || {}).name || "an account"}. Next on ${dayLabel(r.next_on)}.`),
@@ -8994,7 +9160,7 @@
         h("label", { class: "check" }, h("input", { id: "f-ractive", type: "checkbox", checked: f.active, on: { change: e => { f.active = e.target.checked; } } }), "Add it automatically every month"),
         err,
         h("button", { type: "submit", class: "btn" }, "Save"),
-        h("button", { type: "button", class: "btn danger" + (armedDelete ? " sure" : ""), on: { click: () => { if (!armedDelete) { armedDelete = true; draw(); return; } removeRow("rules", r); closeSheet(); toast("Repeat stopped. Past entries are kept."); } } }, armedDelete ? "Tap again to stop it for good" : "Stop repeating")
+        holdify(h("button", { type: "button", class: "btn danger", on: { click: () => { removeRow("rules", r); closeSheet(); toast("Repeat stopped. Past entries are kept."); } } }, "Hold to stop repeating"), undefined, "Hold the button to stop it.")
       ];
       keepFocus(() => body.replaceChildren(...kids.filter(Boolean)));
     };
