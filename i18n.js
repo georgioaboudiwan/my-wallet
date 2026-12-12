@@ -2099,3 +2099,22 @@ Object.assign(window.WALLET_I18N.words, {
   "New look for your account cards": ["Nouveau look pour vos cartes de compte", "شكل جديد لبطاقات حساباتك"],
   "Each kind of account now has its own card design, and the cards behind no longer show through the one in front.": ["Chaque type de compte a maintenant son propre design de carte, et les cartes de derrière ne transparaissent plus à travers celle de devant.", "لكل نوع حساب الآن تصميم بطاقة خاص به، ولم تعد البطاقات الخلفية تظهر من خلال البطاقة الأمامية."]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "Bonus months (optional)": ["Mois avec bonus (facultatif)", "أشهر المكافأة (اختياري)"],
+  "Pay in those months (× a normal month)": ["Salaire ces mois-là (× un mois normal)", "الراتب في تلك الأشهر (× شهر عادي)"],
+  "Months you get more pay, like a bonus. The plan asks you to put more aside in those months.": ["Les mois où vous touchez plus, comme un bonus. Le plan vous demande de mettre plus de côté ces mois-là.", "الأشهر التي تقبض فيها أكثر، مثل المكافأة. تطلب منك الخطة أن تدّخر أكثر في تلك الأشهر."],
+  "Enter how much more you get, between 1.1 and 5, like 1.75.": ["Indiquez combien vous touchez en plus, entre 1,1 et 5, par exemple 1,75.", "أدخل كم تقبض أكثر، بين 1.1 و5، مثل 1.75."],
+  "This month: done": ["Ce mois-ci : fait", "هذا الشهر: تم"],
+  "Your pace": ["Votre rythme", "وتيرتك"],
+  "Target": ["Objectif", "الهدف"],
+  "Move it now, before the month's spending starts.": ["Mettez-le de côté maintenant, avant les dépenses du mois.", "انقله الآن، قبل أن تبدأ مصاريف الشهر."],
+  "Put this month's savings aside?": ["Mettre de côté l'épargne du mois ?", "تدّخر مبلغ هذا الشهر؟"],
+  "Goals that know your bonus months": ["Des objectifs qui connaissent vos mois de bonus", "أهداف تعرف أشهر مكافآتك"],
+  "Mark the months you get more pay, like a bonus, and a goal's plan asks you to save more in them. Each goal shows a forecast and whether you're on track this month, and after payday it offers to move this month's savings in one tap.": ["Indiquez les mois où vous touchez plus, comme un bonus, et le plan de l'objectif vous demande d'épargner plus ces mois-là. Chaque objectif affiche une prévision et si vous êtes dans les temps ce mois-ci, et après la paie il propose de déplacer l'épargne du mois en un geste.", "حدّد الأشهر التي تقبض فيها أكثر، مثل المكافأة، فتطلب منك خطة الهدف أن تدّخر أكثر فيها. يعرض كل هدف توقعاً ويقول إن كنت على المسار هذا الشهر، وبعد قبض الراتب يعرض نقل مدّخرات الشهر بلمسة واحدة."]
+});
+window.WALLET_I18N.patterns.push(
+  ["^(.+) a month, (.+) in (.+)$", "$1 par mois, $2 en $3", "$1 شهرياً، و$2 في $3"],
+  ["^This month: (.+) more to put aside$", "Ce mois-ci : encore $1 à mettre de côté", "هذا الشهر: بقي $1 لتدّخره"],
+  ["^At your pace you'll reach it by (.+)$", "À ce rythme, vous l'atteindrez d'ici $1", "بهذه الوتيرة ستبلغه بحلول $1"],
+  ["^At your pace: (.+) by (.+), (.+) short$", "À ce rythme : $1 d'ici $2, il manquera $3", "بهذه الوتيرة: $1 بحلول $2، وينقص $3"]
+);

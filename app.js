@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.100.4";
+  const VERSION = "3.101.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -436,7 +436,7 @@
         cost: Number(x.cost) > 0 ? Number(x.cost) : null, costCur: CUR_RE.test(x.costCur || "") ? x.costCur : null,
         value: Number(x.value) > 0 ? Number(x.value) : null, valCur: CUR_RE.test(x.valCur || "") ? x.valCur : null
       })) : [],
-      goals: Array.isArray(d.goals) ? d.goals.filter(g => g && typeof g.id === "string" && Number(g.target) > 0).slice(0, 12).map((g, i) => ({ id: g.id.slice(0, 40), name: String(g.name || "Goal").slice(0, 40), target: Number(g.target), saved: Math.max(0, Number(g.saved) || 0), account: typeof g.account === "string" ? g.account.slice(0, 64) : "", by: /^\d{4}-\d{2}$/.test(g.by || "") ? g.by : "", color: /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : COLORS[i % COLORS.length] })) : [],
+      goals: Array.isArray(d.goals) ? d.goals.filter(g => g && typeof g.id === "string" && Number(g.target) > 0).slice(0, 12).map((g, i) => ({ id: g.id.slice(0, 40), name: String(g.name || "Goal").slice(0, 40), target: Number(g.target), saved: Math.max(0, Number(g.saved) || 0), account: typeof g.account === "string" ? g.account.slice(0, 64) : "", by: /^\d{4}-\d{2}$/.test(g.by || "") ? g.by : "", boost: Array.isArray(g.boost) ? [...new Set(g.boost.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 12))].sort((p, q) => p - q) : [], bx: Number(g.bx) >= 1.1 && Number(g.bx) <= 5 ? Math.round(Number(g.bx) * 100) / 100 : 1.75, color: /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : COLORS[i % COLORS.length] })) : [],
       buckets: Array.isArray(d.buckets) && d.buckets.length
         ? d.buckets.filter(b => b && BUCKET_ID.test(b.id)).slice(0, 8).map((b, i) => ({ id: b.id, name: String(b.name || "Group").slice(0, 24), pct: Math.max(0, Math.min(100, Math.round(Number(b.pct) || 0))), color: /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : BUCKET_COLORS[i % BUCKET_COLORS.length], save: !!b.save }))
         : DEFAULT_BUCKETS.map(b => ({ ...b, pct: d.plan && Number.isFinite(d.plan[b.id]) ? d.plan[b.id] : b.pct })),
@@ -801,6 +801,24 @@
     toast(`${fmt(amount, a.currency, { show: true })} added to ${a.name}.`);
     const plan = settlePlan(row);
     if (plan.length) setTimeout(() => settleSheet(row, plan), 450);
+    else setTimeout(() => goalNudge(row), 450);
+  }
+  function goalNudge(pay) {
+    const src = acc(pay.account_id);
+    if (!src) return;
+    const list = settings().goals.map(g => ({ g, a: goalAcc(g), n: goalNeed(g) }))
+      .filter(x => x.a && x.a.id !== src.id && x.n.toDo > 0)
+      .map(x => ({ ...x, amt: Math.min(Number(pay.amount) || 0, roundCur(convert(x.n.toDo, mainCur(), src.currency), src.currency)) }))
+      .filter(x => x.amt > 0);
+    if (!list.length) return;
+    const go = x => { closeSheet(); setTimeout(() => txnSheet(null, { kind: "transfer", account: src.id, to: x.a.id, amount: String(x.amt), note: x.g.name }), 320); };
+    const body = h("div", { class: "form goal-nudge" },
+      h("p", { class: "hint" }, "Move it now, before the month's spending starts."),
+      h("div", { class: "card flush" }, list.map(x => h("div", { class: "row" },
+        h("span", { class: "row-main" }, h("span", { class: "row-title" }, x.g.name), h("span", { class: "row-sub" }, `${src.name} → ${x.a.name}`)),
+        h("button", { type: "button", class: "btn sm", on: { click: () => go(x) } }, `Move ${fmt(x.amt, src.currency, { whole: true })}`)))));
+    openSheet("Put this month's savings aside?", body, h("button", { type: "button", class: "btn alt", on: { click: () => { track("goal", "nudge_later"); closeSheet(); } } }, "Not now"));
+    track("goal", "nudge");
   }
   function salaryOther(r) {
     const a = acc(r.account_id);
@@ -1822,14 +1840,84 @@
   const monthsUntil = by => { const [y1, m1] = thisMonth().split("-").map(Number); const [y2, m2] = by.split("-").map(Number); return (y2 - y1) * 12 + (m2 - m1); };
   const goalAcc = g => { const a = g.account ? acc(g.account) : null; return a && !a.deleted_at ? a : null; };
   const goalSaved = g => { const a = goalAcc(g); return a ? Math.max(0, toMain(balances().get(a.id) || 0, a.currency)) : g.saved; };
-  const goalNeed = g => {
-    const left = Math.max(0, g.target - goalSaved(g));
-    if (!left) return { left: 0, perMonth: 0, months: 0, late: false };
-    if (!g.by) return { left, perMonth: 0, months: 0, late: false };
-    const months = monthsUntil(g.by) + 1;
-    return { left, perMonth: months > 0 ? left / months : left, months: Math.max(0, months), late: months <= 0 };
+  const goalFlow = (a, m) => {
+    let v = 0;
+    for (const x of rows("transactions")) {
+      if (monthOf(x.occurred_on) !== m) continue;
+      const amt = Number(x.amount) || 0;
+      if (x.account_id === a.id) v += x.kind === "income" || x.kind === "loan_in" ? amt : -amt;
+      if (x.kind === "transfer" && x.to_account_id === a.id) v += Number(x.to_amount) || 0;
+    }
+    return toMain(v, a.currency);
   };
+  const goalWeights = (g, from, n) => Array.from({ length: n }, (_, i) => { const m = shiftMonth(from, i); return { m, w: g.boost.includes(Number(m.slice(5))) ? g.bx : 1 }; });
+  const boostText = g => g.boost.map(n => monthShort(`2000-${String(n).padStart(2, "0")}`)).join(", ");
+  const goalNeed = g => {
+    const saved = goalSaved(g);
+    const left = Math.max(0, g.target - saved);
+    if (!left) return { left: 0, perMonth: 0, months: 0, late: false, plan: [] };
+    if (!g.by) return { left, perMonth: 0, months: 0, late: false, plan: [] };
+    const months = monthsUntil(g.by) + 1;
+    if (months <= 0) return { left, perMonth: left, months: 0, late: true, plan: [] };
+    const a = goalAcc(g);
+    const inNow = a ? goalFlow(a, thisMonth()) : null;
+    const start = a && g.target - (saved - inNow) > 0 ? saved - inNow : saved;
+    const list = goalWeights(g, thisMonth(), months);
+    const unit = (g.target - start) / list.reduce((t, p) => t + p.w, 0);
+    let run = start;
+    const plan = list.map(p => ({ ...p, amt: unit * p.w, total: (run += unit * p.w) }));
+    let pace = null;
+    if (a) {
+      const past = [1, 2, 3].map(k => goalFlow(a, shiftMonth(thisMonth(), -k)));
+      if (past.some(v => v !== 0)) {
+        const avg = past.reduce((t, v) => t + v, 0) / past.length;
+        let r = start;
+        pace = { avg, path: list.map(p => (r += avg * p.w)) };
+      }
+    }
+    const done = inNow == null ? null : inNow >= plan[0].amt - 0.5;
+    return { left, months, late: false, plan, pace, inNow, done, perMonth: plan[0].amt, normal: unit, toDo: inNow == null ? null : Math.max(0, plan[0].amt - inNow) };
+  };
+  const goalPlanText = (g, n) => g.boost.length && n.plan.some(p => p.w !== 1)
+    ? `${money(n.normal, { whole: true })} a month, ${money(n.normal * g.bx, { whole: true })} in ${boostText(g)}`
+    : `${money(n.perMonth, { whole: true })} a month until ${monthLabel(g.by)}`;
   const saveGoals = list => saveSettings({ goals: list });
+
+  function goalChart(g, n) {
+    const plan = n.plan;
+    if (plan.length < 2 || plan.length > 36) return null;
+    const W = 320, H = 130, padY = 10, gap = 3;
+    const hi = Math.max(g.target, ...(n.pace ? n.pace.path : [0])) * 1.04;
+    const y = v => H - padY - Math.max(0, v) / hi * (H - 2 * padY);
+    const bw = (W - gap * (plan.length - 1)) / plan.length;
+    const el = (tag, attrs) => { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "goal-chart", role: "img", preserveAspectRatio: "none", "aria-label": plan.map(p => `${monthName(p.m)}: ${money(p.total, { whole: true, show: true })}`).join(". ") });
+    plan.forEach((p, i) => svg.append(el("rect", { x: (i * (bw + gap)).toFixed(1), y: y(p.total).toFixed(1), width: bw.toFixed(1), height: (H - padY - y(p.total)).toFixed(1), rx: "3", fill: g.color, class: p.w !== 1 ? "gc-bar boost" : "gc-bar" })));
+    svg.append(el("line", { x1: "0", x2: String(W), y1: y(g.target).toFixed(1), y2: y(g.target).toFixed(1), class: "gc-target" }));
+    if (n.pace) {
+      const pts = n.pace.path.map((v, i) => `${(i * (bw + gap) + bw / 2).toFixed(1)},${y(v).toFixed(1)}`);
+      svg.append(el("path", { d: `M${pts.join(" L")}`, class: "gc-pace" }));
+    }
+    const step = Math.ceil(plan.length / 8);
+    return h("div", { class: "goal-fc" },
+      svg,
+      h("div", { class: "nw-labels" }, plan.map((p, i) => h("span", { class: p.w !== 1 ? "gc-boost" : null }, i % step === 0 || i === plan.length - 1 ? monthShort(p.m) : ""))),
+      h("div", { class: "gc-key" },
+        h("span", null, h("i", { class: "gc-sw", style: { background: g.color } }), "Plan"),
+        n.pace ? h("span", null, h("i", { class: "gc-sw pace" }), "Your pace") : null,
+        h("span", null, h("i", { class: "gc-sw target" }), "Target")));
+  }
+
+  function goalStatus(g, n) {
+    if (!n.left || n.late || !g.by) return null;
+    const lines = [];
+    if (n.done != null) lines.push(h("p", { class: "goal-sub " + (n.done ? "pos" : "neg") }, n.done ? "This month: done" : `This month: ${money(n.toDo, { whole: true })} more to put aside`));
+    if (n.pace) {
+      const end = n.pace.path[n.pace.path.length - 1];
+      lines.push(h("p", { class: "goal-sub" + (end >= g.target - 0.5 ? " pos" : "") }, end >= g.target - 0.5 ? `At your pace you'll reach it by ${monthLabel(g.by)}` : `At your pace: ${money(Math.max(0, end), { whole: true })} by ${monthLabel(g.by)}, ${money(g.target - end, { whole: true })} short`));
+    }
+    return lines;
+  }
 
   function goalsCard(always) {
     const goals = settings().goals;
@@ -1842,7 +1930,8 @@
       card.append(h("button", { type: "button", class: "cat-row", on: { click: () => goalSheet(g) } },
         h("div", { class: "cat-line" }, h("span", { class: "swatch", style: { background: g.color } }), h("span", { class: "name" }, g.name), h("span", { class: "val" }, `${money(saved, { whole: true })} / ${money(g.target, { whole: true })}`)),
         h("div", { class: "bar" }, h("span", { style: { width: pct + "%", background: g.color } })),
-        h("span", { class: "goal-sub" + (n.late ? " neg" : "") }, !n.left ? "Goal reached" : n.late ? `${money(n.left, { whole: true })} to go · target date passed` : g.by ? `${money(n.perMonth, { whole: true })} a month until ${monthLabel(g.by)}` : `${money(n.left, { whole: true })} to go`)));
+        h("span", { class: "goal-sub" + (n.late ? " neg" : "") }, !n.left ? "Goal reached" : n.late ? `${money(n.left, { whole: true })} to go · target date passed` : g.by ? goalPlanText(g, n) : `${money(n.left, { whole: true })} to go`),
+        n.done != null && n.left && !n.late ? h("span", { class: "goal-sub " + (n.done ? "pos" : "neg") }, n.done ? "This month: done" : `This month: ${money(n.toDo, { whole: true })} more to put aside`) : null));
     }
     if (!goals.length) card.append(h("p", { class: "empty" }, "Set a target, such as an emergency fund or a trip, and see how much to put aside each month."));
     return card;
@@ -1854,7 +1943,7 @@
     const cur = mainCur();
     const accounts = rows("accounts").filter(a => !a.archived).sort(bySort);
     const linked = g ? goalAcc(g) : null;
-    const f = { name: g ? g.name : "", target: g ? String(g.target) : "", by: g ? g.by : "", account: g ? (linked ? linked.id : "") : (accounts.find(a => a.kind === "savings") || {}).id || "" };
+    const f = { name: g ? g.name : "", target: g ? String(g.target) : "", by: g ? g.by : "", boost: g ? [...g.boost] : [], bx: g ? String(g.bx) : "1.75", account: g ? (linked ? linked.id : "") : (accounts.find(a => a.kind === "savings") || {}).id || "" };
     const otherAcc = a => accounts.find(o => o.id !== a.id && o.currency === a.currency && o.kind !== "savings") || accounts.find(o => o.id !== a.id);
     const moveLinked = sign => {
       const a = linked, o = otherAcc(a);
@@ -1864,6 +1953,17 @@
     };
     const err = h("p", { class: "form-err", role: "alert" });
     const body = h("form", { class: "form", id: "goal-form", novalidate: true });
+    const bxWrap = h("label", { class: "field", hidden: !f.boost.length }, h("span", null, "Pay in those months (× a normal month)"),
+      h("input", { id: "g-bx", class: "input num", inputmode: "decimal", autocomplete: "off", placeholder: "e.g. 1.75", value: f.bx, on: { input: e => { f.bx = e.target.value; } } }));
+    const boostField = () => h("div", { class: "field" },
+      h("span", { class: "label" }, "Bonus months (optional)"),
+      h("div", { class: "chips wrap goal-months" }, Array.from({ length: 12 }, (_, i) => i + 1).map(k => h("button", { type: "button", class: "chip", "aria-pressed": String(f.boost.includes(k)), on: { click: e => {
+        f.boost = f.boost.includes(k) ? f.boost.filter(x => x !== k) : [...f.boost, k].sort((p, q) => p - q);
+        e.currentTarget.setAttribute("aria-pressed", String(f.boost.includes(k)));
+        bxWrap.hidden = !f.boost.length;
+      } } }, monthShort(`2000-${String(k).padStart(2, "0")}`)))),
+      h("small", { class: "hint" }, "Months you get more pay, like a bonus. The plan asks you to put more aside in those months."),
+      bxWrap);
     const move = sign => amountSheet({
       title: sign > 0 ? `Add to ${g.name}` : `Take out of ${g.name}`, cur, max: sign < 0 ? g.saved : null,
       quick: [50, 100, 200, 500].map(n => roundCur(convert(n, "USD", cur), cur)),
@@ -1884,6 +1984,9 @@
         h("p", { class: "hint" }, `of ${fmt(g.target, cur, { whole: true, show: true })}${n.left ? ` · ${fmt(n.left, cur, { whole: true, show: true })} to go` : " · reached"}`),
         h("div", { class: "bar" }, h("span", { style: { width: Math.min(100, saved / g.target * 100) + "%", background: g.color } })),
         linked ? h("p", { class: "hint goal-link" }, icon("swap", "ico sm"), `Follows the balance of ${linked.name}`) : null,
+        n.left && !n.late && g.by ? h("p", { class: "goal-sub" }, goalPlanText(g, n)) : null,
+        goalStatus(g, n),
+        n.left && !n.late && g.by ? goalChart(g, n) : null,
         h("div", { class: "inline" },
           h("button", { type: "button", class: "btn", on: { click: () => linked ? moveLinked(1) : move(1) } }, linked ? `Move money in` : "Add money"),
           h("button", { type: "button", class: "btn alt", disabled: !(saved > 0), on: { click: () => linked ? moveLinked(-1) : move(-1) } }, "Take out"))));
@@ -1892,6 +1995,7 @@
       h("label", { class: "field" }, h("span", null, "Name"), h("input", { id: "g-name", class: "input", maxlength: "40", autocomplete: "off", placeholder: "e.g. Emergency fund", value: f.name, on: { input: e => { f.name = e.target.value; } } })),
       h("label", { class: "field" }, h("span", null, `Target amount (${curSymbol(cur)})`), h("input", { id: "g-target", class: "input num", inputmode: "decimal", autocomplete: "off", placeholder: "e.g. 5000", value: f.target, on: { input: e => { f.target = e.target.value; } } })),
       h("label", { class: "field" }, h("span", null, "Target month (optional)"), h("input", { id: "g-by", class: "input", type: "month", min: thisMonth(), value: f.by, on: { input: e => { f.by = e.target.value; } } })),
+      boostField(),
       h("label", { class: "field" }, h("span", null, "Linked account"),
         h("select", { id: "g-acc", class: "input", on: { change: e => { f.account = e.target.value; } } },
           h("option", { value: "", selected: !f.account }, "None, I'll add money by hand"),
@@ -1909,10 +2013,12 @@
       if (!name) return fail(err, "Give the goal a name.", document.getElementById("g-name"));
       if (!target) return fail(err, "Enter the target as a number, like 5000.", document.getElementById("g-target"));
       if (f.by && !/^\d{4}-\d{2}$/.test(f.by)) return fail(err, "Pick a target month.", document.getElementById("g-by"));
+      const bx = f.boost.length ? parseAmt(String(f.bx).replace(",", ".")) : 1.75;
+      if (!(bx >= 1.1 && bx <= 5)) return fail(err, "Enter how much more you get, between 1.1 and 5, like 1.75.", document.getElementById("g-bx"));
       if (!g && st.goals.length >= 12) return fail(err, "You can have up to 12 goals.");
       const next = g
-        ? st.goals.map(x => x.id === g.id ? { ...x, name, target, by: f.by, account: f.account } : x)
-        : [...st.goals, { id: newId(), name, target, saved: 0, by: f.by, account: f.account, color: COLORS[st.goals.length % COLORS.length] }];
+        ? st.goals.map(x => x.id === g.id ? { ...x, name, target, by: f.by, boost: f.boost, bx, account: f.account } : x)
+        : [...st.goals, { id: newId(), name, target, saved: 0, by: f.by, boost: f.boost, bx, account: f.account, color: COLORS[st.goals.length % COLORS.length] }];
       saveGoals(next);
       closeSheet();
       toast(g ? "Goal saved." : "Goal added.");
@@ -3315,6 +3421,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.101.0", items: [
+      ["", "Goal plans with bonus months", "Goals keep boost (month numbers 1 to 12) and bx (1.1 to 5, default 1.75) in settings. goalNeed weights each month from now to the target month (bx in boost months, 1 otherwise) and splits what is left as of the start of this month, so a bonus month asks for bx times a normal month. For a linked account it also reads this month's net flow into the account (goalFlow) for This month: done or what is still to put aside, and the average of the last 3 months for a pace line. The goal sheet has month chips and the multiplier, the plan line, the status and an SVG forecast (cumulative plan bars, bonus months stronger, dashed target, pace line; 2 to 36 months). After Yes on the salary card, when no card needs paying back, a sheet offers to move this month's remaining amount into each linked goal's account (capped at the salary), opening a prefilled transfer. Gio's summary lists bonus months."]
+    ] },
     { v: "3.100.4", items: [
       ["", "Accounts block no longer flickers", "Every background re-render (sync, rates, live events) morphed the fan cards and wiped their inline transform and the front class; the fan only repainted on the next animation frame, so for one frame all cards snapped flat on top of each other. morph() now keeps a fan card's inline style, front class and tabindex. Also calmer for iPhone Safari: no masks, filters or blend modes on the moving cards (back cards darken with a plain overlay via --dim) and a softer shadow under the front card."]
     ] },
@@ -3665,6 +3774,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.101.0", items: [
+      ["piggy", "Goals that know your bonus months", "Mark the months you get more pay, like a bonus, and a goal's plan asks you to save more in them. Each goal shows a forecast and whether you're on track this month, and after payday it offers to move this month's savings in one tap."]
+    ] },
     { v: "3.100.1", items: [
       ["card", "New look for your account cards", "Each kind of account now has its own card design, and the cards behind no longer show through the one in front."]
     ] },
@@ -4049,7 +4161,7 @@
     }).filter(Boolean).slice(0, 12);
     if (openLoans.length) L.push("Open loans by person: " + openLoans.join(" | ") + ".");
     const goals = (settings().goals || []).slice(0, 8);
-    if (goals.length) L.push("Savings goals: " + goals.map(g => `${g.name} ${M(goalSaved(g))} of ${M(g.target)}${g.by ? ` by ${g.by}` : ""}`).join("; ") + ".");
+    if (goals.length) L.push("Savings goals: " + goals.map(g => `${g.name} ${M(goalSaved(g))} of ${M(g.target)}${g.by ? ` by ${g.by}` : ""}${g.boost.length ? ` (saves more in months ${g.boost.join(", ")}, pay ×${g.bx})` : ""}`).join("; ") + ".");
     const budgets = rows("categories").filter(c => Number(c.budget) > 0);
     if (budgets.length) L.push("Monthly budgets: " + budgets.map(c => `${tr(c.name)} ${M(Number(c.budget))}`).join("; ") + ".");
     L.push(`Settings: language ${LANG}, appearance ${themePref()}, app lock ${lockCfg() ? "on" : "off"}, daily reminder ${PUSH && PUSH.time ? PUSH.time : "off"}, add without opening the app ${store.get("quickToken", null) ? "on" : "off"}, profiles on this phone ${profiles().length || 1}.`);
@@ -8045,7 +8157,7 @@
     if (e === "edit") return `Edited ${THINGS[d] || d}`;
     if (e === "delete") return `Deleted ${THINGS[d] || d}`;
     if (e === "tour") return `Watched the ${SCREENS[d] || ""} tour`.replace("  ", " ");
-    if (e === "goal") return d === "new" ? "Created a savings goal" : "Opened a savings goal";
+    if (e === "goal") return d === "new" ? "Created a savings goal" : d === "nudge" ? "Saw the payday savings nudge" : d === "nudge_later" ? "Skipped the payday savings nudge" : "Opened a savings goal";
     return { help: "Opened help", inbox: "Read notifications", budgets: "Checked budgets", whatsapp: d === "link" ? "Sent a share link on WhatsApp" : "Sent a WhatsApp reminder" }[e] || [e, d].filter(Boolean).join(" · ");
   }
   const emailOf = id => { const u = ADMIN.data && ADMIN.data.users.find(x => x.id === id); return u ? u.email || "No email" : "Deleted user"; };
