@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.100.2";
+  const VERSION = "3.100.3";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3312,6 +3312,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.100.3", items: [
+      ["", "No currency watermark on cards", "The large currency symbol drawn behind each account card is removed (acard-art::after content and its data-sym attribute)."]
+    ] },
     { v: "3.100.2", items: [
       ["", "Every card a little different", "Account cards get a variant class v0 to v3: a shade within their type's color family and one of four patterns (rosette, engraved arcs, sunburst, fine diagonal lines; dot grid for e-wallets), with its own sheen angle. The n-th card of a type gets (n + type offset) mod 4, so two cards of the same type never match and the first card of each type differs too."]
     ] },
@@ -4930,7 +4933,7 @@
         (() => { const seen = {}, off = { cash: 0, bank: 1, card: 2, savings: 3, wallet: 1 }; return accounts.map(a => { const k = KIND_ICON[a.kind] ? a.kind : "cash"; const n = seen[k] || 0; seen[k] = n + 1; return [a, (n + (off[k] || 0)) % 4]; }); })().map(([a, vi]) => {
           const v = bal.get(a.id) || 0, k = KIND_ICON[a.kind] ? a.kind : "cash";
           return h("button", { type: "button", class: "acard k-" + k + " v" + vi, "data-name": a.name, "data-acc": a.id, "aria-label": `${a.name}, ${KIND_LABEL[a.kind] || ""}, ${fmt(v, a.currency)}`, on: { click: e => openAccount(a.id, e.currentTarget) } },
-            h("i", { class: "acard-art", "data-sym": curSymbol(a.currency).length <= 2 ? curSymbol(a.currency) : curTag(a.currency), "aria-hidden": "true" }),
+            h("i", { class: "acard-art", "aria-hidden": "true" }),
             h("span", { class: "acard-top" }, h("span", { class: "acard-ico" }, icon(KIND_ICON[a.kind] || "cash", "ico sm")), h("span", { class: "acard-kind" }, KIND_LABEL[a.kind] || ""), k === "bank" || k === "card" || k === "wallet" ? h("i", { class: "acard-nfc", "aria-hidden": "true" }) : null, k === "bank" || k === "card" ? h("i", { class: "acard-chip" }) : null),
             h("span", { class: "acard-bal num" + (v < 0 ? " neg" : "") }, fmt(v, a.currency)),
             a.currency !== mainCur() ? h("span", { class: "acard-alt num" }, "≈ " + money(toMain(v, a.currency), { whole: true })) : h("span", { class: "acard-alt" }, "\u00a0"),

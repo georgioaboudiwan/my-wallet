@@ -3302,3 +3302,4 @@ html[lang="ar"] .xf-k { font-size: 12px; }
 .acard.v1 .acard-art::before { background: linear-gradient(68deg, transparent 30%, rgb(255 255 255 / .12) 46%, transparent 62%); }
 .acard.v2 .acard-art::before { background: linear-gradient(150deg, transparent 25%, rgb(255 236 179 / .12) 40%, transparent 55%); }
 .acard.v3 .acard-art::after { right: auto; left: 46%; }
+.acard-art::after { content: none; display: none; }
