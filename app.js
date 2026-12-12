@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.100.3";
+  const VERSION = "3.100.4";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -199,8 +199,11 @@
     if (old.nodeType === 3) { if (old.nodeValue !== neu.nodeValue) old.nodeValue = neu.nodeValue; return; }
     if (old.nodeType !== 1) return;
     if (old.namespaceURI !== "http://www.w3.org/1999/xhtml" || old.id !== neu.id) { if (!old.isEqualNode(neu)) old.replaceWith(neu); return; }
+    const fanCard = old.classList.contains("acard") && old.parentNode && old.parentNode.__fan;
+    const keep = fanCard ? { css: old.style.cssText, front: old.classList.contains("front"), tab: old.getAttribute("tabindex") } : null;
     for (const a of [...old.attributes]) if (!neu.hasAttribute(a.name)) old.removeAttribute(a.name);
     for (const a of neu.attributes) if (old.getAttribute(a.name) !== a.value) { if (a.name === "style") old.style.cssText = neu.style.cssText; else old.setAttribute(a.name, a.value); }
+    if (keep) { old.style.cssText = keep.css; old.classList.toggle("front", keep.front); if (keep.tab != null) old.setAttribute("tabindex", keep.tab); }
     const on = neu.__on || null;
     if (on) for (const ev of Object.keys(on)) if (!old.__on || !old.__on[ev]) old.addEventListener(ev, dispatch);
     old.__on = on;
@@ -3312,6 +3315,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.100.4", items: [
+      ["", "Accounts block no longer flickers", "Every background re-render (sync, rates, live events) morphed the fan cards and wiped their inline transform and the front class; the fan only repainted on the next animation frame, so for one frame all cards snapped flat on top of each other. morph() now keeps a fan card's inline style, front class and tabindex. Also calmer for iPhone Safari: no masks, filters or blend modes on the moving cards (back cards darken with a plain overlay via --dim) and a softer shadow under the front card."]
+    ] },
     { v: "3.100.3", items: [
       ["", "No currency watermark on cards", "The large currency symbol drawn behind each account card is removed (acard-art::after content and its data-sym attribute)."]
     ] },
@@ -4509,7 +4515,7 @@
         el.style.transform = `translateX(${(d * 34).toFixed(1)}%) rotate(${(d * 7).toFixed(2)}deg) translateY(${(Math.pow(ad, 1.4) * 9).toFixed(1)}px) scale(${(1 - Math.min(.3, ad * .1)).toFixed(3)})`;
         el.style.zIndex = String(100 - Math.round(ad * 10));
         el.style.opacity = ad > 2.6 ? "0" : "1";
-        el.style.filter = ad > .05 ? `brightness(${(1 - Math.min(.42, ad * .2)).toFixed(3)}) saturate(${(1 - Math.min(.3, ad * .14)).toFixed(3)})` : "";
+        el.style.setProperty("--dim", Math.min(.45, ad * .22).toFixed(3));
         el.tabIndex = i === fi ? 0 : -1;
         el.classList.toggle("front", i === fi);
       });

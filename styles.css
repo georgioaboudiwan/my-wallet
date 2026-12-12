@@ -3303,3 +3303,10 @@ html[lang="ar"] .xf-k { font-size: 12px; }
 .acard.v2 .acard-art::before { background: linear-gradient(150deg, transparent 25%, rgb(255 236 179 / .12) 40%, transparent 55%); }
 .acard.v3 .acard-art::after { right: auto; left: 46%; }
 .acard-art::after { content: none; display: none; }
+
+/* 3.100.4 Calmer cards: no masks, filters or blend modes on moving cards (iPhone Safari flickered); back cards darken with a plain overlay */
+.acard .acard-art { -webkit-mask: none !important; mask: none !important; opacity: .75; }
+.acard::before { mix-blend-mode: normal; opacity: .16; }
+.acc-fan .acard { filter: none !important; will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.acc-fan .acard::after { right: 0; bottom: 0; inset: 0; width: auto; height: auto; border-radius: inherit; z-index: 3; pointer-events: none; background: rgb(4 10 8 / var(--dim, 0)); transition: none; }
+.acc-fan .acard.front { box-shadow: inset 0 1px 0 rgb(255 255 255 / .4), inset 0 0 0 1px rgb(255 255 255 / .16), 0 14px 24px -14px color-mix(in srgb, var(--a2) 60%, transparent), 0 4px 10px -6px rgb(0 0 0 / .22); }
