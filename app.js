@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.99.2";
+  const VERSION = "3.100.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -687,6 +687,21 @@
     TRACK.mute = true;
     putMany(items);
     TRACK.mute = false;
+  }
+
+  const catKey = n => String(n || "").trim().toLowerCase();
+  function missingDefaultCats(kind) {
+    const have = new Set();
+    for (const c of rows("categories")) if (c.kind === kind) { have.add(catKey(c.name)); have.add(catKey(tr(c.name))); }
+    return DEFAULT_CATS.filter(([k, name, kd]) => kd === kind && !S.data.categories.has(`${S.uid}:cat:${k}`) && !have.has(catKey(name)) && !have.has(catKey(tr(name))))
+      .map(([k, name, kd, bucket, color]) => ({ id: `${S.uid}:cat:${k}`, name, kind: kd, bucket, color }));
+  }
+  function addDefaultCat(d) {
+    const maxSort = Math.max(-1, ...rows("categories").map(r => r.sort || 0));
+    const bucket = d.kind === "expense" ? (planGroups().some(g => g.id === d.bucket) ? d.bucket : groupOf(null)) : null;
+    const row = { id: d.id, name: d.name, kind: d.kind, bucket, color: d.color, budget: null, sort: maxSort + 1 };
+    put("categories", row);
+    return row;
   }
 
   const NOTE_SKIP_DEFAULT = ["groceries", "home", "bills", "generator", "transport", "parking", "care", "subs", "salary", "debt"];
@@ -3280,6 +3295,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.100.0", items: [
+      ["", "Ready-made categories", "missingDefaultCats(kind): built-in categories (DEFAULT_CATS) whose default id is gone and whose name (or translation) isn't already used. They show as dashed tiles with a + under More categories in step 2 of the add sheet (filtered by the search) and as chips in Settings → Categories. Tapping one puts it back with its default id, so its icon and any old entries in it come back; in the add sheet it is selected at once."]
+    ] },
     { v: "3.99.2", items: [
       ["", "Balance after on Edit entry", "Editing an expense or income showed an empty pill under the amount: the Balance after line was hidden with the hidden attribute, but .tx-after's display: inline-flex overrode it. It now shows the account balance after the change, and [hidden] really hides it for loans. Editing a transfer also counted it twice in the From and To balances (6,809 → 6,309 for an existing 500 move); both editors now take the old entry out first (baseBal)."]
     ] },
@@ -3614,6 +3632,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.100.0", items: [
+      ["tag", "Pick from ready-made categories", "When you add an entry, built-in categories you don't have yet appear under More categories. Tap one to add it and use it right away. They're also in Settings → Categories."]
+    ] },
     { v: "3.99.0", items: [
       ["chart", "Money flow", "Insights shows where this month's money went: from what came in to your needs, wants and savings, and what you kept. Tap a stream to see what's in it."],
       ["warn", "A second look before you save", "If an entry looks like one you just added, or is much bigger than usual for its category, a small note asks before you save it twice."],
@@ -5668,8 +5689,9 @@
     const catRows = kind => rows("categories").filter(c => c.kind === kind).sort(bySort).map(c => h("button", { type: "button", class: "row", on: { click: () => categorySheet(c) } },
       h("span", { class: "dot", style: { background: c.color } }, catGlyph(c, "ico sm")),
       h("span", { class: "row-main" }, h("span", { class: "row-title" }, c.name), h("span", { class: "row-sub" }, kind === "expense" ? [groupInfo(groupOf(c)).name, Number(c.budget) ? `${money(Number(c.budget), { whole: true })} a month` : null].filter(Boolean).join(" · ") : "Income"))));
-    out.append(group("Spending categories", ...catRows("expense"), h("button", { type: "button", class: "row-btn", on: { click: () => categorySheet(null, "expense") } }, "Add category")));
-    out.append(group("Income categories", ...catRows("income"), h("button", { type: "button", class: "row-btn", on: { click: () => categorySheet(null, "income") } }, "Add category")));
+    const catSugs = kind => { const list = missingDefaultCats(kind); return list.length ? h("div", { class: "cat-sugs" }, h("span", { class: "cat-sugs-h" }, "Ready-made categories you can add"), h("div", { class: "chips wrap" }, list.map(d => h("button", { type: "button", class: "chip cat-sug", style: { "--c": d.color }, on: { click: () => { addDefaultCat(d); toast(`${tr(d.name)} ${tr("added to your categories.")}`); } } }, icon("plus", "ico sm"), h("span", null, d.name))))) : null; };
+    out.append(group("Spending categories", ...catRows("expense"), catSugs("expense"), h("button", { type: "button", class: "row-btn", on: { click: () => categorySheet(null, "expense") } }, "Add category")));
+    out.append(group("Income categories", ...catRows("income"), catSugs("income"), h("button", { type: "button", class: "row-btn", on: { click: () => categorySheet(null, "income") } }, "Add category")));
 
     const rules = rows("rules").sort((a, b) => a.day - b.day);
     out.append(group("Every month",
@@ -8836,7 +8858,18 @@
           h("div", { class: "cat-tiles" },
             shown.map(c => h("button", { type: "button", class: "cat-tile bubble" + (c.id === f.category ? " on" : ""), style: { "--c": c.color }, "aria-pressed": String(c.id === f.category), on: { click: () => { f.category = c.id; attn = false; err.textContent = ""; catQ = ""; draw(); if (needsNote() && !f.note.trim()) { const n = document.getElementById("f-note"); if (n) n.focus(); } else { saveBtn.classList.remove("ready"); void saveBtn.offsetWidth; saveBtn.classList.add("ready"); } } } },
               h("span", { class: "bubble-ico" }, catGlyph(c, "ico")), h("span", { class: "bubble-name" }, c.name), c.id === f.category ? h("i", { class: "ct-check" }, icon("check", "ico sm")) : null))),
-          shown.length ? null : h("p", { class: "hint center" }, "No category with that name."));
+          (() => {
+            const more = missingDefaultCats(f.kind).filter(d => !q || tr(d.name).toLowerCase().includes(q) || d.name.toLowerCase().includes(q));
+            if (!more.length) return null;
+            return h("div", { class: "cat-more" }, h("p", { class: "cat-more-h" }, "More categories"), h("div", { class: "cat-tiles" }, more.map(d => h("button", { type: "button", class: "cat-tile bubble add", style: { "--c": d.color }, "aria-label": `${tr("Add")} ${tr(d.name)}`, on: { click: () => {
+              const c = addDefaultCat(d);
+              f.category = c.id; attn = false; err.textContent = ""; catQ = ""; draw();
+              toast(`${tr(d.name)} ${tr("added to your categories.")}`);
+              if (needsNote() && !f.note.trim()) { const n = document.getElementById("f-note"); if (n) n.focus(); } else { saveBtn.classList.remove("ready"); void saveBtn.offsetWidth; saveBtn.classList.add("ready"); }
+            } } },
+              h("span", { class: "bubble-ico" }, catGlyph(d, "ico")), h("span", { class: "bubble-name" }, d.name), h("i", { class: "ct-plus" }, icon("plus", "ico sm"))))));
+          })(),
+          shown.length || missingDefaultCats(f.kind).length ? null : h("p", { class: "hint center" }, "No category with that name."));
       } else if (isLoan) {
         const lb = loanBalances();
         const people = rows("people").filter(p => !(linkOf(p) && (LINKED.get(p.id) || {}).viewOnly)).sort((p, q) => Math.abs(toMain(lb.get(q.id) || 0, q.currency)) - Math.abs(toMain(lb.get(p.id) || 0, p.currency)) || bySort(p, q));

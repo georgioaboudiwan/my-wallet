@@ -2088,3 +2088,10 @@ Object.assign(window.WALLET_I18N.words, {
   "Cleaner lists": ["Des listes plus nettes", "قوائم أوضح"],
   "In Activity each day's total stays at the top as you scroll, and pickers like Paid from show your accounts with their balance.": ["Dans Activité, le total de chaque jour reste en haut pendant le défilement, et les sélecteurs comme Payé depuis montrent vos comptes avec leur solde.", "في الحركات يبقى مجموع كل يوم في الأعلى أثناء التمرير، وتعرض القوائم مثل «يُدفع من» حساباتك مع رصيدها."]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "More categories": ["Plus de catégories", "فئات أخرى"],
+  "Ready-made categories you can add": ["Catégories prêtes à ajouter", "فئات جاهزة يمكنك إضافتها"],
+  "added to your categories.": ["ajoutée à vos catégories.", "أُضيفت إلى فئاتك."],
+  "Pick from ready-made categories": ["Choisissez parmi les catégories prêtes", "اختر من الفئات الجاهزة"],
+  "When you add an entry, built-in categories you don't have yet appear under More categories. Tap one to add it and use it right away. They're also in Settings → Categories.": ["Quand vous ajoutez une entrée, les catégories intégrées que vous n'avez pas encore apparaissent sous Plus de catégories. Touchez-en une pour l'ajouter et l'utiliser tout de suite. Elles sont aussi dans Réglages → Catégories.", "عند إضافة إدخال، تظهر الفئات الجاهزة غير الموجودة لديك تحت «فئات أخرى». اضغط على واحدة لإضافتها واستخدامها فوراً. تجدها أيضاً في الإعدادات ← الفئات."]
+});
