@@ -896,6 +896,24 @@ main.view:not(.enter) > * { animation: none; }
 .prose-part p { font-size: 15px; line-height: 1.5; color: var(--muted); }
 .goal-sub { font-size: 13px; color: var(--muted); text-align: left; }
 .goal-sub.neg { color: var(--neg); }
+.goal-sub.pos { color: var(--pos); }
+p.goal-sub { margin: 0; }
+.cat-row .goal-sub + .goal-sub { margin-top: -2px; }
+.goal-top .field[hidden], .form .field[hidden] { display: none; }
+.goal-months .chip { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+.goal-fc { display: grid; gap: 6px; margin-top: 4px; }
+.goal-chart { width: 100%; height: 130px; display: block; overflow: visible; }
+.gc-bar { opacity: .45; }
+.gc-bar.boost { opacity: .9; }
+.gc-target { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: .55; vector-effect: non-scaling-stroke; }
+.gc-pace { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.nw-labels .gc-boost { color: var(--ink); font-weight: 700; }
+.gc-key { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
+.gc-key span { display: inline-flex; align-items: center; gap: 6px; }
+.gc-sw { width: 12px; height: 8px; border-radius: 2px; display: inline-block; opacity: .7; }
+.gc-sw.pace { height: 3px; background: var(--accent); opacity: 1; }
+.gc-sw.target { height: 0; border-top: 2px dashed var(--ink); opacity: .55; border-radius: 0; }
+.goal-nudge { display: grid; gap: 10px; }
 .goal-top { display: grid; gap: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .goal-top .inline { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .recap { background: linear-gradient(140deg, var(--accent-soft), var(--card) 70%); }
