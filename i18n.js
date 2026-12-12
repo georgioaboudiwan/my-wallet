@@ -2095,3 +2095,7 @@ Object.assign(window.WALLET_I18N.words, {
   "Pick from ready-made categories": ["Choisissez parmi les catégories prêtes", "اختر من الفئات الجاهزة"],
   "When you add an entry, built-in categories you don't have yet appear under More categories. Tap one to add it and use it right away. They're also in Settings → Categories.": ["Quand vous ajoutez une entrée, les catégories intégrées que vous n'avez pas encore apparaissent sous Plus de catégories. Touchez-en une pour l'ajouter et l'utiliser tout de suite. Elles sont aussi dans Réglages → Catégories.", "عند إضافة إدخال، تظهر الفئات الجاهزة غير الموجودة لديك تحت «فئات أخرى». اضغط على واحدة لإضافتها واستخدامها فوراً. تجدها أيضاً في الإعدادات ← الفئات."]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "New look for your account cards": ["Nouveau look pour vos cartes de compte", "شكل جديد لبطاقات حساباتك"],
+  "Each kind of account now has its own card design, and the cards behind no longer show through the one in front.": ["Chaque type de compte a maintenant son propre design de carte, et les cartes de derrière ne transparaissent plus à travers celle de devant.", "لكل نوع حساب الآن تصميم بطاقة خاص به، ولم تعد البطاقات الخلفية تظهر من خلال البطاقة الأمامية."]
+});

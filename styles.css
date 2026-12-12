@@ -3259,3 +3259,28 @@ html[lang="ar"] .xf-k { font-size: 12px; }
 .cat-sugs-h { font-size: 12.5px; font-weight: 700; color: var(--muted); }
 .chip.cat-sug { gap: 5px; border-style: dashed; color: var(--ink); }
 .chip.cat-sug .ico { color: var(--c); }
+
+/* 3.100.1 Account cards: solid in the fan (no see-through), artwork per account type */
+.acard { opacity: 1; }
+.acard-art { position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit; overflow: hidden; }
+.acard-art::before { content: ""; position: absolute; inset: 0; background: linear-gradient(112deg, transparent 28%, rgb(255 255 255 / .13) 42%, rgb(255 236 179 / .10) 47%, transparent 60%); }
+.acard-art::after { content: attr(data-sym); position: absolute; right: -6px; bottom: -34px; font: 800 150px/1 var(--nums); letter-spacing: -.06em; color: rgb(255 255 255 / .075); white-space: nowrap; }
+.acard.k-cash .acard-art { background:
+  repeating-radial-gradient(circle at 80% 58%, rgb(255 255 255 / .11) 0 1px, transparent 1.2px 6px),
+  radial-gradient(circle at 80% 58%, rgb(255 255 255 / .12), transparent 46%);
+  -webkit-mask: radial-gradient(circle at 80% 58%, #000 0 38%, rgb(0 0 0 / .25) 62%, transparent 80%); mask: radial-gradient(circle at 80% 58%, #000 0 38%, rgb(0 0 0 / .25) 62%, transparent 80%); }
+.acard.k-cash .acard-art::before { -webkit-mask: none; }
+.acard.k-bank .acard-art, .acard.k-card .acard-art { background: repeating-radial-gradient(circle at 115% 125%, transparent 0 14px, rgb(255 255 255 / .07) 14px 15px); }
+.acard.k-card .acard-art { background: repeating-radial-gradient(circle at 115% 125%, transparent 0 14px, rgb(245 196 81 / .10) 14px 15px), linear-gradient(160deg, rgb(255 255 255 / .06), transparent 40%); }
+.acard.k-savings .acard-art { background: repeating-conic-gradient(from 0deg at 92% 18%, rgb(255 255 255 / .10) 0 3deg, transparent 3deg 9deg);
+  -webkit-mask: radial-gradient(circle at 92% 18%, #000 0 30%, transparent 75%); mask: radial-gradient(circle at 92% 18%, #000 0 30%, transparent 75%); }
+.acard.k-wallet .acard-art { background: radial-gradient(rgb(255 255 255 / .16) 1px, transparent 1.4px) 0 0 / 11px 11px;
+  -webkit-mask: linear-gradient(120deg, transparent 35%, #000 75%); mask: linear-gradient(120deg, transparent 35%, #000 75%); }
+.acard.k-cash .acard-art::after, .acard.k-savings .acard-art::after, .acard.k-wallet .acard-art::after, .acard.k-bank .acard-art::after, .acard.k-card .acard-art::after { -webkit-mask: none; }
+.acard-nfc { width: 18px; height: 18px; flex: none; opacity: .8; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M8.5 8.5a5 5 0 0 1 0 7M12 6a8.5 8.5 0 0 1 0 12M15.5 3.5a12 12 0 0 1 0 17'/%3E%3C/svg%3E") center / contain no-repeat; }
+.acard-chip { box-shadow: 0 1px 2px rgb(0 0 0 / .25), inset 0 0 0 .5px rgb(255 255 255 / .4); }
+.acard-bal { text-shadow: 0 1px 0 rgb(255 255 255 / .12), 0 2px 14px rgb(0 0 0 / .22); }
+.acard::after { background: radial-gradient(circle, rgb(255 255 255 / .2), transparent 65%); }
+.acc-fan .acard.front { box-shadow: inset 0 1px 0 rgb(255 255 255 / .4), inset 0 0 0 1px rgb(255 255 255 / .16), inset 0 -1px 0 rgb(0 0 0 / .2), 0 22px 36px -12px color-mix(in srgb, var(--a2) 80%, transparent), 0 6px 14px -6px rgb(0 0 0 / .25); }
+.acard-kind { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.acc-rail.grid .acard-art::after { font-size: 104px; bottom: -22px; }

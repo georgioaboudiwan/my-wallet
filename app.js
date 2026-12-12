@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.100.0";
+  const VERSION = "3.100.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -640,6 +640,17 @@
   };
 
   function ensureDefaults() {
+    if (settings().seeded && !storedSettings().v3100) {
+      const pre = `${S.uid}:cat:`, cats = rows("categories");
+      const broken = cats.length <= 5 && cats.every(c => String(c.id).startsWith(pre)) && !rows("transactions").some(t => t.category_id && !S.data.categories.has(t.category_id));
+      const items = [];
+      if (broken) {
+        let sort = Math.max(-1, ...cats.map(c => c.sort || 0));
+        DEFAULT_CATS.forEach(([k, name, kind, bucket, color]) => { const id = pre + k; if (!S.data.categories.has(id)) items.push({ t: "categories", r: { id, name, kind, bucket, color, budget: null, sort: ++sort } }); });
+      }
+      items.push({ t: "settings", r: { id: settingsId(), data: { ...storedSettings(), v3100: true } } });
+      TRACK.mute = true; putMany(items); TRACK.mute = false;
+    }
     if (settings().seeded) {
       const ss = storedSettings();
       if (!ss.v362) {
@@ -676,14 +687,20 @@
       TRACK.mute = true; putMany(items); TRACK.mute = false;
       return;
     }
-    if (S.data.accounts.size || S.data.categories.size) return saveSettings({ seeded: true });
     const p = S.uid;
+    if (S.data.accounts.size || S.data.categories.size) {
+      const items = [];
+      if (!S.data.categories.size) DEFAULT_CATS.forEach(([k, name, kind, bucket, color], i) => items.push({ t: "categories", r: { id: `${p}:cat:${k}`, name, kind, bucket, color, budget: null, sort: i } }));
+      items.push({ t: "settings", r: { id: settingsId(), data: { ...storedSettings(), seeded: true, remit: true, v326: true, v346: true, v358: true, v362: true, v3100: true } } });
+      TRACK.mute = true; putMany(items); TRACK.mute = false;
+      return;
+    }
     const items = [];
     const gc = guessCur();
     [["cash-usd", "Cash", gc, "cash"], ["bank", "Bank account", gc, "bank"], ["savings", "Savings", gc, "savings"]]
       .forEach(([k, name, currency, kind], i) => items.push({ t: "accounts", r: { id: `${p}:acc:${k}`, name, currency, kind, opening_balance: 0, sort: i, archived: false } }));
     DEFAULT_CATS.forEach(([k, name, kind, bucket, color], i) => items.push({ t: "categories", r: { id: `${p}:cat:${k}`, name, kind, bucket, color, budget: null, sort: i } }));
-    items.push({ t: "settings", r: { id: settingsId(), data: { ...storedSettings(), seeded: true, remit: true, v326: true, v346: true, v358: true, v362: true } } });
+    items.push({ t: "settings", r: { id: settingsId(), data: { ...storedSettings(), seeded: true, remit: true, v326: true, v346: true, v358: true, v362: true, v3100: true } } });
     TRACK.mute = true;
     putMany(items);
     TRACK.mute = false;
@@ -3295,6 +3312,10 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.100.1", items: [
+      ["", "New accounts got only 2 categories", "If accounts existed before the first ensureDefaults (for example created before the first sync finished), the shortcut branch only set seeded: true. The old migrations then added just Parking, Personal care and Family support. That branch now seeds every default category when there are none and sets all migration flags. One-time repair (v3100): an account whose categories are all built-in ids and number 5 or fewer gets the missing built-ins back."],
+      ["", "Account cards solid and designed", "The fan faded back cards with opacity, so they showed through the front card (a dark shape on it, Add account text bleeding through the Bank card mid-swipe). Back cards now stay opaque and only darken (brightness and saturation). Each card gets artwork by type: banknote rosette (cash), engraved arcs (bank, card), gold sunburst (savings), dot grid (e-wallet), a holographic sheen, a large currency-symbol watermark and a contactless mark on bank, card and e-wallet."]
+    ] },
     { v: "3.100.0", items: [
       ["", "Ready-made categories", "missingDefaultCats(kind): built-in categories (DEFAULT_CATS) whose default id is gone and whose name (or translation) isn't already used. They show as dashed tiles with a + under More categories in step 2 of the add sheet (filtered by the search) and as chips in Settings → Categories. Tapping one puts it back with its default id, so its icon and any old entries in it come back; in the add sheet it is selected at once."]
     ] },
@@ -3632,6 +3653,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.100.1", items: [
+      ["card", "New look for your account cards", "Each kind of account now has its own card design, and the cards behind no longer show through the one in front."]
+    ] },
     { v: "3.100.0", items: [
       ["tag", "Pick from ready-made categories", "When you add an entry, built-in categories you don't have yet appear under More categories. Tap one to add it and use it right away. They're also in Settings → Categories."]
     ] },
@@ -4478,8 +4502,8 @@
         const d = i - pos, ad = Math.abs(d);
         el.style.transform = `translateX(${(d * 34).toFixed(1)}%) rotate(${(d * 7).toFixed(2)}deg) translateY(${(Math.pow(ad, 1.4) * 9).toFixed(1)}px) scale(${(1 - Math.min(.3, ad * .1)).toFixed(3)})`;
         el.style.zIndex = String(100 - Math.round(ad * 10));
-        el.style.opacity = ad > 2.6 ? "0" : (1 - Math.min(.55, ad * .22)).toFixed(3);
-        el.style.filter = ad > .5 ? `brightness(${(1 - Math.min(.35, ad * .14)).toFixed(3)})` : "";
+        el.style.opacity = ad > 2.6 ? "0" : "1";
+        el.style.filter = ad > .05 ? `brightness(${(1 - Math.min(.42, ad * .2)).toFixed(3)}) saturate(${(1 - Math.min(.3, ad * .14)).toFixed(3)})` : "";
         el.tabIndex = i === fi ? 0 : -1;
         el.classList.toggle("front", i === fi);
       });
@@ -4903,7 +4927,8 @@
         accounts.map(a => {
           const v = bal.get(a.id) || 0, k = KIND_ICON[a.kind] ? a.kind : "cash";
           return h("button", { type: "button", class: "acard k-" + k, "data-name": a.name, "data-acc": a.id, "aria-label": `${a.name}, ${KIND_LABEL[a.kind] || ""}, ${fmt(v, a.currency)}`, on: { click: e => openAccount(a.id, e.currentTarget) } },
-            h("span", { class: "acard-top" }, h("span", { class: "acard-ico" }, icon(KIND_ICON[a.kind] || "cash", "ico sm")), h("span", { class: "acard-kind" }, KIND_LABEL[a.kind] || ""), k === "bank" || k === "card" ? h("i", { class: "acard-chip" }) : null),
+            h("i", { class: "acard-art", "data-sym": curSymbol(a.currency).length <= 2 ? curSymbol(a.currency) : curTag(a.currency), "aria-hidden": "true" }),
+            h("span", { class: "acard-top" }, h("span", { class: "acard-ico" }, icon(KIND_ICON[a.kind] || "cash", "ico sm")), h("span", { class: "acard-kind" }, KIND_LABEL[a.kind] || ""), k === "bank" || k === "card" || k === "wallet" ? h("i", { class: "acard-nfc", "aria-hidden": "true" }) : null, k === "bank" || k === "card" ? h("i", { class: "acard-chip" }) : null),
             h("span", { class: "acard-bal num" + (v < 0 ? " neg" : "") }, fmt(v, a.currency)),
             a.currency !== mainCur() ? h("span", { class: "acard-alt num" }, "≈ " + money(toMain(v, a.currency), { whole: true })) : h("span", { class: "acard-alt" }, "\u00a0"),
             h("span", { class: "acard-foot" }, h("span", { class: "acard-name" }, a.name), h("span", { class: "acard-cur" }, curTag(a.currency))));
