@@ -253,6 +253,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.98.3 | Error reports (scrubbed) and Activity search fix | Data safety: App info and performance → Crash logs and Diagnostics: Collected, for App functionality and Analytics, not shared; privacy policy updated |
 | 3.98.4 | Clear button in the Activity search | No listing change |
 | 3.98.5 | Activity search, Show more and endless scroll keep working after the app refreshes in the background | No listing change |
+| 3.101.1 | Fixed a crash on Home when the balance docked into the top bar on first load | No listing change |
 
 ## Save for the native app
 

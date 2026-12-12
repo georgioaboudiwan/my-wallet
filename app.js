@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.101.0";
+  const VERSION = "3.101.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -1397,16 +1397,17 @@
 
   function paintDockBal() {
     const on = S.view === "home" && S.homeTotal != null;
+    if (on) {
+      const [amt, safe] = shell.dockBal.children;
+      shell.dockTexts = [money(S.homeTotal), money(S.homeTotal, { whole: true }), money(S.homeTotal, { whole: true, compact: true })];
+      if (!shell.dockTexts.includes(amt.textContent)) amt.textContent = shell.dockTexts[0];
+      const sf = S.homeSafe ? `${money(S.homeSafe.perDay, { whole: true })} ${tr("a day")}` : "";
+      if (safe.textContent !== sf) safe.textContent = sf;
+      safe.hidden = !sf;
+    }
     shell.top.classList.toggle("has-bal", on);
+    if (on && shell.top.classList.contains("docked")) fitDockBal();
     dockCheck();
-    if (!on) return;
-    const [amt, safe] = shell.dockBal.children;
-    shell.dockTexts = [money(S.homeTotal), money(S.homeTotal, { whole: true }), money(S.homeTotal, { whole: true, compact: true })];
-    if (!shell.dockTexts.includes(amt.textContent)) amt.textContent = shell.dockTexts[0];
-    const sf = S.homeSafe ? `${money(S.homeSafe.perDay, { whole: true })} ${tr("a day")}` : "";
-    if (safe.textContent !== sf) safe.textContent = sf;
-    safe.hidden = !sf;
-    if (shell.top.classList.contains("docked")) fitDockBal();
   }
   function dockCheck() {
     if (!shell) return;
@@ -3421,6 +3422,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.101.1", items: [
+      ["", "Docked balance crash fixed", "paintDockBal set has-bal and ran dockCheck before shell.dockTexts existed, so when Home first painted its total while already scrolled past the hero, fitDockBal read dockTexts[0] of undefined (iPhone crash on Home). The dock texts are now built before has-bal is set and before any fit runs."]
+    ] },
     { v: "3.101.0", items: [
       ["", "Goal plans with bonus months", "Goals keep boost (month numbers 1 to 12) and bx (1.1 to 5, default 1.75) in settings. goalNeed weights each month from now to the target month (bx in boost months, 1 otherwise) and splits what is left as of the start of this month, so a bonus month asks for bx times a normal month. For a linked account it also reads this month's net flow into the account (goalFlow) for This month: done or what is still to put aside, and the average of the last 3 months for a pace line. The goal sheet has month chips and the multiplier, the plan line, the status and an SVG forecast (cumulative plan bars, bonus months stronger, dashed target, pace line; 2 to 36 months). After Yes on the salary card, when no card needs paying back, a sheet offers to move this month's remaining amount into each linked goal's account (capped at the salary), opening a prefilled transfer. Gio's summary lists bonus months."]
     ] },
