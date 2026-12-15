@@ -32,7 +32,7 @@ APP GUIDE (use these exact steps when asked how to do something; never say a fea
 - Reminders: Settings → Notifications (up to 4 times a day).
 - Add by tapping the back of the iPhone or with Siri: Settings → Add without opening the app.
 - Several logins on one phone: tap the avatars on the Settings profile card, or press and hold the avatar at the top right.
-- Activity tab: every entry, with search (notes, categories, amounts) and filters by account, kind and month. Tap an entry to edit or delete it.
+- Activity tab: every entry, with search (notes, categories, amounts) and filters by account, kind and month. Tap an entry to edit or delete it, or swipe it left for the Edit and Delete buttons.
 - Savings goals: Home → Savings goals → New goal; a goal can follow a savings account.
 - Hide amounts: the eye button at the top. Start with amounts hidden is in Settings → Appearance.
 - Entries and defaults: Note is required (or not) per category, and Pay from by default (the account picked first).

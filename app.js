@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.101.1";
+  const VERSION = "3.101.2";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -1764,8 +1764,8 @@
   }
 
   const SW = { el: null, open: null, x0: 0, y0: 0, dx: 0, on: false, eat: 0, t0: 0, w: 92 };
-  const swW = el => { const t = el.querySelector(".sw-del .sw-in"); return Math.round(Math.max(84, Math.min(el.offsetWidth * 0.4, (t ? t.scrollWidth : 52) + 44))); };
-  const swShut = el => { if (!el) return; el.classList.remove("sw-l", "sw-r", "sw-drag"); el.style.setProperty("--sw", "0px"); const f = el.querySelector(".sw-front"); if (f) f.style.transform = ""; if (SW.open === el) SW.open = null; };
+  const swW = el => { const t = Math.max(...[...el.querySelectorAll(".sw-in")].map(n => n.scrollWidth)); return Math.round(Math.min(el.offsetWidth * 0.72, Math.max(68, t + 24) * 2 + 21)); };
+  const swShut = el => { if (!el) return; el.classList.remove("sw-l", "sw-drag"); el.style.setProperty("--sw", "0px"); const f = el.querySelector(".sw-front"); if (f) f.style.transform = ""; if (SW.open === el) SW.open = null; };
   function initSwipe() {
     const rtl = () => document.dir === "rtl" ? -1 : 1;
     const start = (x, y, target) => {
@@ -1773,7 +1773,7 @@
       if (SW.open && SW.open !== el) { swShut(SW.open); if (!el && !target.closest(".sheet")) SW.eat = Date.now() + 500; }
       if (!el || !target.closest(".sw-front")) return;
       SW.el = el; SW.x0 = x; SW.y0 = y; SW.dx = 0; SW.on = false; SW.t0 = Date.now(); SW.w = swW(el);
-      SW.base = SW.open === el ? (el.classList.contains("sw-l") ? -SW.w : SW.w) : 0;
+      SW.base = SW.open === el ? -SW.w : 0;
     };
     const move = (x, y) => {
       const el = SW.el;
@@ -1786,9 +1786,9 @@
         return true;
       }
       let v = SW.base + (x - SW.x0) * rtl();
-      v = Math.max(-el.offsetWidth * 0.8, Math.min(el.offsetWidth * 0.6, v));
+      v = Math.max(-el.offsetWidth * 0.8, Math.min(0, v));
       SW.dx = v;
-      el.classList.toggle("sw-l", v < 0); el.classList.toggle("sw-r", v > 0);
+      el.classList.toggle("sw-l", v < 0);
       el.style.setProperty("--sw", Math.abs(v).toFixed(1) + "px");
       el.style.setProperty("--swk", Math.min(1, Math.abs(v) / SW.w).toFixed(3));
       el.querySelector(".sw-front").style.transform = `translateX(${v * rtl()}px)`;
@@ -1801,10 +1801,8 @@
       SW.eat = Date.now() + 500;
       el.classList.remove("sw-drag");
       const W = SW.w, v = SW.dx, f = el.querySelector(".sw-front"), fast = Date.now() - SW.t0 < 260;
-      const x = S.data.transactions.get(el.dataset.sw);
       const moved = v - SW.base;
-      if (x && (v > W * 0.9 || (fast && moved > 40 && SW.base >= 0))) { swShut(el); txnSheet(x); return; }
-      if (v < -W * 0.5 || (fast && moved < -40)) { el.classList.add("sw-l"); el.classList.remove("sw-r"); el.style.setProperty("--sw", W + "px"); el.style.setProperty("--swk", "1"); f.style.transform = `translateX(${-W * rtl()}px)`; SW.open = el; if (navigator.vibrate) navigator.vibrate(6); return; }
+      if (!(fast && moved > 40) && (v < -W * 0.5 || (fast && moved < -40))) { el.classList.add("sw-l"); el.style.setProperty("--sw", W + "px"); el.style.setProperty("--swk", "1"); f.style.transform = `translateX(${-W * rtl()}px)`; SW.open = el; if (navigator.vibrate) navigator.vibrate(6); return; }
       swShut(el);
     };
     const cancel = () => { if (SW.el && SW.on) end(); else SW.el = null; };
@@ -3422,6 +3420,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.101.2", items: [
+      ["", "Edit and Delete on the same side", "Swiping an entry left now opens Edit and Delete next to each other on the right. Swiping right no longer opens the edit screen; it only closes an open row. Both buttons share one width, measured from the longer label, so French and Arabic fit."]
+    ] },
     { v: "3.101.1", items: [
       ["", "Docked balance crash fixed", "paintDockBal set has-bal and ran dockCheck before shell.dockTexts existed, so when Home first painted its total while already scrolled past the hero, fitDockBal read dockTexts[0] of undefined (iPhone crash on Home). The dock texts are now built before has-bal is set and before any fit runs."]
     ] },
@@ -3999,7 +4000,7 @@
       ["swap", "Notifications open the right place", "Tapping a group or loan notification takes you straight to Split."]
     ] },
     { v: "3.24.0", items: [
-      ["swap", "Swipe to edit or delete", "In your entries, swipe right to edit. Swipe left and tap Delete to remove one. We ask before deleting anything."]
+      ["swap", "Swipe to edit or delete", "In your entries, swipe left to see Edit and Delete side by side. We ask before deleting anything."]
     ] },
     { v: "3.23.0", items: [
       ["coin", "Change a starting balance in one tap", "Open an account from Home and tap Starting balance at the bottom. Just the amount, no note or category."],
