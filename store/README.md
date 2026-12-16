@@ -255,6 +255,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.98.5 | Activity search, Show more and endless scroll keep working after the app refreshes in the background | No listing change |
 | 3.101.1 | Fixed a crash on Home when the balance docked into the top bar on first load | No listing change |
 | 3.101.2 | Swiping an entry left shows Edit and Delete side by side | No listing change |
+| 3.101.3 | Investment prices are cached on the server again, so they load faster and survive a provider outage | No listing change |
 
 ## Save for the native app
 

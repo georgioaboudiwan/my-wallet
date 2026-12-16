@@ -6,3 +6,4 @@ create table if not exists public.price_cache (
 );
 alter table public.price_cache enable row level security;
 revoke all on public.price_cache from anon, authenticated;
+grant select, insert, update on public.price_cache to service_role;
