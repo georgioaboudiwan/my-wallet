@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.107.2";
+  const VERSION = "3.108.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3436,6 +3436,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.108.0", items: [
+      ["", "Change back uses the app's number pad", "Change back boxes are buttons now, not inputs, so the phone keyboard never opens. f.chgField picks what the pad types into (amount, same-currency change, other-currency change); the pad is rebuilt for that field's currency (LBP gets 000). Tapping the amount sends the pad back to it. While the panel is open, the category strip, note and suggestions are hidden so the pad stays on screen; closing the panel brings them back. Opening the coin with an amount typed starts on the USD change box."]
+    ] },
     { v: "3.106.0", items: [
       ["", "Change back on expenses", "Add → Spent has a coin chip (new entries only). Its panel takes change back in the account's currency and in the other currency, plus which other-currency account gets it (cash first). The pad amount is what was handed over. Saves the expense as paid − same-currency change − other change converted at today's rate, plus a linked transfer id <expense>~chg from the paid account to the other account (amount = converted value, to_amount = change typed). Same-currency change just lowers the expense. Save label, Balance after and a You spent line show the net. Undo and deleting the expense also remove the linked transfer."]
     ] },
@@ -3815,6 +3818,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.108.0", items: [
+      ["coin", "Change back with the number pad", "Tap a change box and type on the same number pad as the amount. Tap the amount to go back to it."]
+    ] },
     { v: "3.106.0", items: [
       ["coin", "Change back, in dollars and lira", "Paid with a $100 and got dollars and lira back? Tap the coin next to the date, type what came back in each currency. Only the real cost counts as spent, and the change lands in your cash."]
     ] },
@@ -9036,7 +9042,7 @@
     } } });
     f.person = null;
     f.lmode = "out";
-    f.chgSame = ""; f.chgOther = ""; f.chgTo = null;
+    f.chgSame = ""; f.chgOther = ""; f.chgTo = null; f.chgField = null;
     if (!x && preset) { const { who, ...rest } = preset; Object.assign(f, rest); }
     if (x && curDec(x.currency) === 0) f.amount = String(Math.round(Number(x.amount)));
     const usage = new Map();
@@ -9108,7 +9114,7 @@
       return ORB_KIND[f.kind] || ORB_KIND.expense;
     };
     let lastAmt = null;
-    const setKind = k => { f.kind = k; if (!x) f.account = null; f.toTouched = false; f.category = null; f.chgSame = ""; f.chgOther = ""; f.chgTo = null; typeMenu = false; panel = "none"; attn = false; catQ = ""; stripX = 0; stripIds = null; f.adding = false; draw(); };
+    const setKind = k => { f.kind = k; if (!x) f.account = null; f.toTouched = false; f.category = null; f.chgSame = ""; f.chgOther = ""; f.chgTo = null; f.chgField = null; typeMenu = false; panel = "none"; attn = false; catQ = ""; stripX = 0; stripIds = null; f.adding = false; draw(); };
     const draw = () => {
       pick();
       body.dataset.kind = f.kind;
@@ -9123,6 +9129,9 @@
       const toInput = cross ? h("input", { id: "f-toamt", class: "input num", inputmode: "decimal", autocomplete: "off", value: f.toAmount, "aria-label": `${to.name} receives`, on: { input: e => { f.toAmount = e.target.value; f.toTouched = true; refresh(); } } }) : null;
       const xf = f.kind === "transfer" ? { from: h("span", { class: "xf-bal num" }), to: h("span", { class: "xf-bal num" }) } : null;
       const look = h("div", { class: "look", hidden: true, role: "status", "aria-live": "polite" });
+      if (panel !== "chg" || !chgOn()) f.chgField = null;
+      if (f.chgField === "other" && !acc(f.chgTo)) f.chgField = null;
+      const chgEls = {};
       const chgSum = panel === "chg" && chgOn() ? h("p", { class: "chg-sum num", role: "status", "aria-live": "polite" }) : null;
       const paintLook = () => {
         const r = !x && !f.adjust ? secondLook(f, a, parseAmt(f.amount)) : null;
@@ -9177,7 +9186,9 @@
           afterEl.replaceChildren(...[h("span", null, tr(v ? "Balance after" : "Balance")), v ? h("b", { class: "nx" + (cb + sign * mv < 0 ? " neg" : "") }, fmt(cb + sign * mv, cur, { show: true })) : h("b", null, fmt(cb, cur, { show: true }))]);
         } else afterEl.hidden = true;
         const ch = chgOf(a), cost = ch && v ? roundCur(v - ch.same - ch.otherVal, cur) : null;
-        if (chgSum) chgSum.replaceChildren(...(!ch ? [h("span", null, "What came back is added to your cash, only the rest counts as spent.")]
+        for (const [k, el] of Object.entries(chgEls)) { const t = k === "same" ? f.chgSame : f.chgOther; el.textContent = t ? fmtTyped(t) : "0"; el.classList.toggle("empty", !t); }
+        display.classList.toggle("dim", !!f.chgField);
+        if (chgSum) chgSum.replaceChildren(...(!ch ? [h("span", null, "Tap a box, then type on the pad.")]
           : !v ? [h("span", null, "Type what you paid on the pad first.")]
           : cost <= 0 ? [h("b", { class: "neg" }, "The change is more than what you paid.")]
           : [h("span", null, "You spent"), " ", h("b", null, fmt(cost, cur, { show: true })), ch.oa ? h("small", null, ` · ${fmt(ch.other, ch.oa.currency, { show: true })} ≈ ${fmt(ch.otherVal, cur, { show: true })}`) : null]));
@@ -9192,7 +9203,8 @@
         saveBtn.__holdSync();
         paintLook();
       };
-      const pad = amountPad(cur, () => f.amount, v => { f.amount = v; }, refresh);
+      const padCur = f.chgField === "other" ? acc(f.chgTo).currency : cur;
+      const pad = amountPad(padCur, () => f.chgField === "same" ? f.chgSame : f.chgField === "other" ? f.chgOther : f.amount, v => { if (f.chgField === "same") f.chgSame = v; else if (f.chgField === "other") f.chgOther = v; else f.amount = v; }, refresh);
       const yest = ymd(new Date(Date.now() - 864e5));
       const dateText = f.date === today() ? "Today" : f.date === yest ? "Yesterday" : dayLabel(f.date);
       const lp = loanPerson();
@@ -9213,14 +9225,13 @@
             h("input", { id: "f-date", class: "input", type: "date", value: f.date, max: ymd(new Date(Date.now() + 366 * 864e5)), "aria-label": "Pick another date", on: { change: e => { if (DATE_RE.test(e.target.value)) { f.date = e.target.value; panel = "none"; draw(); } } } })));
       } else if (panel === "chg" && chgOn()) {
         const others = chgAccs(cur), oa = acc(f.chgTo);
-        const field = (id, val, c, set) => h("label", { class: "chg-row" }, h("span", { class: "chg-k" }, h("span", null, "Back in"), ` ${c}`),
-          h("span", { class: "chg-in" }, h("span", { class: "chg-cur" }, curSymbol(c)),
-            h("input", { id, class: "input num", inputmode: "decimal", autocomplete: "off", enterkeyhint: "done", placeholder: "0", value: val, "aria-label": `Change back in ${c}`,
-              on: { input: e => { set(e.target.value); refresh(); }, keydown: e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } } } })));
+        const field = (k, c) => h("button", { type: "button", class: "chg-row chg-f" + (f.chgField === k ? " on" : ""), "aria-pressed": String(f.chgField === k), "aria-label": `Change back in ${c}`, on: { click: () => { f.chgField = k; draw(); } } },
+          h("span", { class: "chg-k" }, h("span", null, "Back in"), ` ${c}`),
+          h("span", { class: "chg-in" }, h("span", { class: "chg-cur" }, curSymbol(c)), chgEls[k] = h("span", { class: "chg-v num" })));
         panelEl = h("div", { class: "chg" },
           h("div", { class: "chg-head" }, h("strong", null, "Change back"), h("button", { type: "button", class: "tx-all-x", "aria-label": "Close", on: { click: () => open("chg") } }, icon("close", "ico sm"))),
-          field("f-chg-same", f.chgSame, cur, v => { f.chgSame = v; }),
-          oa ? field("f-chg-other", f.chgOther, oa.currency, v => { f.chgOther = v; }) : null,
+          field("same", cur),
+          oa ? field("other", oa.currency) : null,
           oa && others.length > 1 ? h("div", { class: "chg-to" }, h("small", null, `${tr("Goes into")}`), others.map(o => h("button", { type: "button", class: "tx-chip" + (o.id === f.chgTo ? " on" : ""), "aria-pressed": String(o.id === f.chgTo), on: { click: () => { f.chgTo = o.id; draw(); } } }, accDot(o), h("span", null, o.name))))
             : oa ? h("small", { class: "chg-into" }, h("span", null, "Goes into"), ` ${oa.name}`) : null,
           chgSum);
@@ -9263,7 +9274,7 @@
         chip("acc", accDot(a), `${f.kind === "income" || (isLoan && !loanOut()) ? "Into" : "From"} ${a.name}`),
         chip("date", icon("cal", "ico sm"), dateText),
         repeatChip,
-        chgOn() ? h("button", { type: "button", class: "tx-chip tx-rep tx-chg" + (panel === "chg" || chgOf(a) ? " on" : ""), "aria-expanded": String(panel === "chg"), "aria-label": "Change back", title: "Change back", on: { click: () => open("chg") } }, icon("coin", "ico sm")) : null);
+        chgOn() ? h("button", { type: "button", class: "tx-chip tx-rep tx-chg" + (panel === "chg" || chgOf(a) ? " on" : ""), "aria-expanded": String(panel === "chg"), "aria-label": "Change back", title: "Change back", on: { click: () => { f.chgField = panel !== "chg" && parseAmt(f.amount) ? "same" : null; open("chg"); } } }, icon("coin", "ico sm")) : null);
 
       // One screen: categories (or people) always visible right above the number pad, tap any to switch.
       const pulse = () => { saveBtn.classList.remove("ready"); void saveBtn.offsetWidth; saveBtn.classList.add("ready"); };
@@ -9355,17 +9366,17 @@
       })();
 
       const orbC = selOrb();
-      const hero = h("div", { class: "tx-hero" + (xf ? " xfer" : ""), style: { "--orb": orbC } }, h("span", { class: "tx-orb", "aria-hidden": "true" }), h("div", { class: "tx-amount", on: { click: () => { if (panel !== "none") { panel = "none"; draw(); } } } }, display, preview), xf ? null : afterEl, xfBox, metas);
+      const hero = h("div", { class: "tx-hero" + (xf ? " xfer" : ""), style: { "--orb": orbC } }, h("span", { class: "tx-orb", "aria-hidden": "true" }), h("div", { class: "tx-amount", on: { click: () => { if (panel === "chg" && f.chgField) { f.chgField = null; draw(); } else if (panel !== "none" && panel !== "chg") { panel = "none"; draw(); } } } }, display, preview), xf ? null : afterEl, xfBox, metas);
       heroEl = hero;
       const kids = [
         top, menu,
         hero,
         look,
         panelEl ? h("div", { class: "panel list inline" }, panelEl) : null,
-        allPanel ? null : strip,
+        allPanel || panel === "chg" ? null : strip,
         loanMode,
-        allPanel || newPerson ? null : noteRow,
-        allPanel || newPerson ? null : sugs,
+        allPanel || newPerson || panel === "chg" ? null : noteRow,
+        allPanel || newPerson || panel === "chg" ? null : sugs,
         scanning ? h("small", { class: "hint" }, "Reading the receipt…") : null,
         err,
         allPanel || newPerson || h("div", { class: "panel tx-pad" }, pad)

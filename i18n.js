@@ -1,5 +1,8 @@
 window.WALLET_I18N = {
   words: {
+    "Change back with the number pad": ["Monnaie rendue avec le pavé numérique", "الباقي بلوحة الأرقام"],
+    "Tap a change box and type on the same number pad as the amount. Tap the amount to go back to it.": ["Touchez une case de monnaie et tapez sur le même pavé que le montant. Touchez le montant pour y revenir.", "اضغط على خانة الباقي واكتب على لوحة الأرقام نفسها. اضغط على المبلغ للرجوع إليه."],
+    "Tap a box, then type on the pad.": ["Touchez une case, puis tapez sur le pavé.", "اضغط على خانة ثم اكتب على اللوحة."],
     "Change back, in dollars and lira": ["Monnaie rendue, en dollars et en livres", "الباقي، بالدولار والليرة"],
     "Paid with a $100 and got dollars and lira back? Tap the coin next to the date, type what came back in each currency. Only the real cost counts as spent, and the change lands in your cash.": ["Payé avec 100 $ et reçu la monnaie en dollars et en livres ? Touchez la pièce à côté de la date et saisissez ce qui vous a été rendu dans chaque devise. Seul le vrai coût compte comme dépense, et la monnaie va dans votre cash.", "دفعت بـ 100$ واسترجعت الباقي بالدولار والليرة؟ اضغط على القطعة النقدية بجانب التاريخ واكتب ما رجع لك بكل عملة. تُحسب الكلفة الحقيقية فقط كمصروف، ويدخل الباقي إلى نقودك."],
     "Change back": ["Monnaie rendue", "الباقي"],

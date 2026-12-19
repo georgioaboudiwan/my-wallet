@@ -3736,3 +3736,10 @@ html[lang="ar"] .xf-k { font-size: 12px; }
 .txn .tx-hero .tx-metas:has(.tx-chg) { gap: 6px; }
 .txn .tx-hero .tx-metas:has(.tx-chg) .tx-chip:not(.tx-rep) > .ico.sm:last-child { display: none; }
 .txn .tx-hero .tx-metas:has(.tx-chg) .tx-chip:not(.tx-rep) { padding-inline-end: 12px; }
+.chg { gap: 6px; padding: 10px 12px; }
+.chg-f { width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: start; cursor: pointer; }
+.chg-f .chg-in { height: 40px; border: 1.5px solid transparent; justify-content: space-between; }
+.chg-f.on .chg-in { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.chg-v { font: 700 17px var(--nums); color: var(--ink); }
+.chg-v.empty { color: var(--faint, var(--muted)); }
+.amount-display.dim { opacity: .45; }
