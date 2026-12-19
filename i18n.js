@@ -2157,3 +2157,17 @@ window.WALLET_I18N.patterns.push(
   ["^At your pace you'll reach it by (.+)$", "À ce rythme, vous l'atteindrez d'ici $1", "بهذه الوتيرة ستبلغه بحلول $1"],
   ["^At your pace: (.+) by (.+), (.+) short$", "À ce rythme : $1 d'ici $2, il manquera $3", "بهذه الوتيرة: $1 بحلول $2، وينقص $3"]
 );
+Object.assign(window.WALLET_I18N.words, {
+  "Paid early?": ["Payé en avance ?", "قبضت باكراً؟"],
+  "Got it today": ["Reçu aujourd'hui", "وصلني اليوم"],
+  "Payday won't add it again.": ["Le jour de paie ne l'ajoutera pas une seconde fois.", "لن يُضاف مرة ثانية في يوم الراتب."],
+  "Salary came early? One tap": ["Salaire en avance ? Un geste", "وصل الراتب باكراً؟ بلمسة واحدة"],
+  "Got paid before payday? Tap Got it today in Plan, or just add it with +. The app asks if it's your salary, and payday won't add it twice.": ["Payé avant le jour de paie ? Touchez Reçu aujourd'hui dans Plan, ou ajoutez-le avec +. L'app demande si c'est votre salaire, et le jour de paie ne l'ajoutera pas deux fois.", "قبضت قبل يوم الراتب؟ اضغط وصلني اليوم في الخطة، أو أضفه عبر +. يسألك التطبيق إن كان راتبك، ولن يُضاف مرتين في يوم الراتب."]
+});
+window.WALLET_I18N.patterns.push(
+  ["^Payday is (.+) · (.+)$", "Jour de paie : $1 · $2", "يوم الراتب: $1 · $2"],
+  ["^Payday is (.+)$", "Jour de paie : $1", "يوم الراتب: $1"],
+  ["^Is this your (.+) salary\\?$", "Est-ce votre salaire de $1 ?", "هل هذا راتب $1؟"],
+  ["^Counted as your (.+) salary$", "Compté comme salaire de $1", "احتُسب كراتب $1"],
+  ["^(.+) salary received · (.+)$", "Salaire de $1 reçu · $2", "وصل راتب $1 · $2"]
+);
