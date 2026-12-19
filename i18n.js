@@ -1,5 +1,12 @@
 window.WALLET_I18N = {
   words: {
+    "Know the price? Type it": ["Vous connaissez le prix ? Saisissez-le", "تعرف السعر؟ اكتبه"],
+    "Shops in Lebanon use their own rate for change. Add the price under Change back and only that counts as spent, whatever rate the shop used.": ["Au Liban, les commerces rendent la monnaie à leur propre taux. Ajoutez le prix sous Monnaie rendue et seul ce montant compte comme dépense, quel que soit le taux utilisé.", "المحلات في لبنان تستعمل سعرها الخاص للباقي. أضف السعر تحت الباقي ويُحسب هو فقط كمصروف، مهما كان السعر الذي استعمله المحل."],
+    "Price": ["Prix", "السعر"],
+    "optional": ["facultatif", "اختياري"],
+    "Shop rate": ["Taux du commerce", "سعر المحل"],
+    "Switch price currency": ["Changer la devise du prix", "تبديل عملة السعر"],
+    "The price and change are more than what you paid.": ["Le prix et la monnaie dépassent ce que vous avez payé.", "السعر والباقي أكثر مما دفعت."],
     "Change back, in dollars and lira": ["Monnaie rendue, en dollars et en livres", "الباقي، بالدولار والليرة"],
     "Paid with a $100 and got dollars and lira back? Tap the coin next to the date, type what came back in each currency. Only the real cost counts as spent, and the change lands in your cash.": ["Payé avec 100 $ et reçu la monnaie en dollars et en livres ? Touchez la pièce à côté de la date et saisissez ce qui vous a été rendu dans chaque devise. Seul le vrai coût compte comme dépense, et la monnaie va dans votre cash.", "دفعت بـ 100$ واسترجعت الباقي بالدولار والليرة؟ اضغط على القطعة النقدية بجانب التاريخ واكتب ما رجع لك بكل عملة. تُحسب الكلفة الحقيقية فقط كمصروف، ويدخل الباقي إلى نقودك."],
     "Change back": ["Monnaie rendue", "الباقي"],

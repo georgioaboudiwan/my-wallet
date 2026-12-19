@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.106.1";
+  const VERSION = "3.107.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3436,6 +3436,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.107.0", items: [
+      ["", "Price on change back", "Change back panel has an optional Price row (shown when other-currency change is typed), currency toggled by tapping its symbol (default the other currency). With a price, the expense is the price (from the change account if priced in that currency), and the ~chg transfer carries the rest at the shop's own rate: priced in other currency → transfer (paid − same change) → (other change + price); priced in paid currency → transfer (paid − same − price) → other change. Summary shows the shop rate. Without a price nothing changes."]
+    ] },
     { v: "3.106.0", items: [
       ["", "Change back on expenses", "Add → Spent has a coin chip (new entries only). Its panel takes change back in the account's currency and in the other currency, plus which other-currency account gets it (cash first). The pad amount is what was handed over. Saves the expense as paid − same-currency change − other change converted at today's rate, plus a linked transfer id <expense>~chg from the paid account to the other account (amount = converted value, to_amount = change typed). Same-currency change just lowers the expense. Save label, Balance after and a You spent line show the net. Undo and deleting the expense also remove the linked transfer."]
     ] },
@@ -3815,6 +3818,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.107.0", items: [
+      ["coin", "Know the price? Type it", "Shops in Lebanon use their own rate for change. Add the price under Change back and only that counts as spent, whatever rate the shop used."]
+    ] },
     { v: "3.106.0", items: [
       ["coin", "Change back, in dollars and lira", "Paid with a $100 and got dollars and lira back? Tap the coin next to the date, type what came back in each currency. Only the real cost counts as spent, and the change lands in your cash."]
     ] },
@@ -9036,7 +9042,7 @@
     } } });
     f.person = null;
     f.lmode = "out";
-    f.chgSame = ""; f.chgOther = ""; f.chgTo = null;
+    f.chgSame = ""; f.chgOther = ""; f.chgTo = null; f.chgPrice = ""; f.chgPriceOther = true;
     if (!x && preset) { const { who, ...rest } = preset; Object.assign(f, rest); }
     if (x && curDec(x.currency) === 0) f.amount = String(Math.round(Number(x.amount)));
     const usage = new Map();
@@ -9099,6 +9105,19 @@
       const otherVal = oa && oa.currency !== a.currency ? convertFor(other, oa.currency, a.currency) : 0;
       return same || otherVal ? { same, other, oa: otherVal ? oa : null, otherVal } : null;
     };
+    const chgPlan = (a, v) => {
+      const c = chgOf(a);
+      if (!c || !v) return c ? { c } : null;
+      const out = roundCur(v - c.same, a.currency);
+      const price = c.oa ? parseAmt(f.chgPrice) || 0 : 0;
+      if (!price) {
+        const cost = roundCur(out - c.otherVal, a.currency);
+        return { c, cost, expAcc: a, xfer: c.oa ? { amount: c.otherVal, to: c.other } : null, err: cost > 0 ? null : "The change is more than what you paid." };
+      }
+      const inOther = f.chgPriceOther, xa = inOther ? out : roundCur(out - price, a.currency), to = inOther ? roundCur(c.other + price, c.oa.currency) : c.other;
+      const usd = a.currency === "USD" ? xa : to, lbp = a.currency === "USD" ? to : xa;
+      return { c, cost: price, expAcc: inOther ? c.oa : a, xfer: { amount: xa, to }, shopRate: usd > 0 ? Math.round(lbp / usd) : 0, err: xa > 0 ? null : "The price and change are more than what you paid." };
+    };
 
     let heroEl = null;
     const ORB_KIND = { expense: "#ff8a73", income: "#34d399", transfer: "#f5c451", loan: "#7aa7ff" };
@@ -9108,7 +9127,7 @@
       return ORB_KIND[f.kind] || ORB_KIND.expense;
     };
     let lastAmt = null;
-    const setKind = k => { f.kind = k; if (!x) f.account = null; f.toTouched = false; f.category = null; f.chgSame = ""; f.chgOther = ""; f.chgTo = null; typeMenu = false; panel = "none"; attn = false; catQ = ""; stripX = 0; stripIds = null; f.adding = false; draw(); };
+    const setKind = k => { f.kind = k; if (!x) f.account = null; f.toTouched = false; f.category = null; f.chgSame = ""; f.chgOther = ""; f.chgTo = null; f.chgPrice = ""; f.chgPriceOther = true; typeMenu = false; panel = "none"; attn = false; catQ = ""; stripX = 0; stripIds = null; f.adding = false; draw(); };
     const draw = () => {
       pick();
       body.dataset.kind = f.kind;
@@ -9176,18 +9195,20 @@
           afterEl.hidden = false;
           afterEl.replaceChildren(...[h("span", null, tr(v ? "Balance after" : "Balance")), v ? h("b", { class: "nx" + (cb + sign * mv < 0 ? " neg" : "") }, fmt(cb + sign * mv, cur, { show: true })) : h("b", null, fmt(cb, cur, { show: true }))]);
         } else afterEl.hidden = true;
-        const ch = chgOf(a), cost = ch && v ? roundCur(v - ch.same - ch.otherVal, cur) : null;
-        if (chgSum) chgSum.replaceChildren(...(!ch ? [h("span", null, "What came back is added to your cash, only the rest counts as spent.")]
+        const pl = chgPlan(a, v), cost = pl && !pl.err && pl.cost > 0 ? pl.cost : null, costCur = pl && pl.expAcc ? pl.expAcc.currency : cur;
+        if (chgSum) chgSum.replaceChildren(...(!pl ? [h("span", null, "What came back is added to your cash, only the rest counts as spent.")]
           : !v ? [h("span", null, "Type what you paid on the pad first.")]
-          : cost <= 0 ? [h("b", { class: "neg" }, "The change is more than what you paid.")]
-          : [h("span", null, "You spent"), " ", h("b", null, fmt(cost, cur, { show: true })), ch.oa ? h("small", null, ` · ${fmt(ch.other, ch.oa.currency, { show: true })} ≈ ${fmt(ch.otherVal, cur, { show: true })}`) : null]));
+          : pl.err ? [h("b", { class: "neg" }, pl.err)]
+          : [h("span", null, "You spent"), " ", h("b", null, fmt(pl.cost, costCur, { show: true })),
+            pl.shopRate ? h("small", null, ` · ${tr("Shop rate")} ${fmt(pl.shopRate, "LBP", { show: true })}`)
+            : pl.c.oa ? h("small", null, ` · ${fmt(pl.c.other, pl.c.oa.currency, { show: true })} ≈ ${fmt(pl.c.otherVal, cur, { show: true })}`) : null]));
         const verb = { expense: "Save", income: "Save", transfer: "Transfer", loan: "Save" }[f.kind];
         const need = (f.kind === "expense" || f.kind === "income") && !f.category ? (f.kind === "expense" ? "Pick what it was for" : "Pick where it came from")
           : f.kind === "loan" && !loanPerson() ? "Pick who it's with"
           : f.kind === "transfer" && !f.to ? "Choose where it goes"
           : needsNote() && !f.note.trim() ? "Add a note to save" : null;
         const big = bigMove();
-        saveBtn.textContent = !v ? tr("Enter an amount") : need ? tr(need) : `${tr(big ? "Hold to transfer" : verb)} ${fmt(cost > 0 ? cost : v, cur, { show: true })}`;
+        saveBtn.textContent = !v ? tr("Enter an amount") : need ? tr(need) : `${tr(big ? "Hold to transfer" : verb)} ${cost ? fmt(cost, costCur, { show: true }) : fmt(v, cur, { show: true })}`;
         saveBtn.className = "btn tx-save" + (!v ? " waiting" : need ? " next" : "");
         saveBtn.__holdSync();
         paintLook();
@@ -9221,6 +9242,10 @@
           h("div", { class: "chg-head" }, h("strong", null, "Change back"), h("button", { type: "button", class: "tx-all-x", "aria-label": "Close", on: { click: () => open("chg") } }, icon("close", "ico sm"))),
           field("f-chg-same", f.chgSame, cur, v => { f.chgSame = v; }),
           oa ? field("f-chg-other", f.chgOther, oa.currency, v => { f.chgOther = v; }) : null,
+          oa ? h("label", { class: "chg-row" }, h("span", { class: "chg-k" }, h("span", null, "Price"), h("small", null, "optional")),
+            h("span", { class: "chg-in" }, h("button", { type: "button", class: "chg-cur sw", "aria-label": "Switch price currency", on: { click: () => { f.chgPriceOther = !f.chgPriceOther; draw(); } } }, curSymbol(f.chgPriceOther ? oa.currency : cur)),
+              h("input", { id: "f-chg-price", class: "input num", inputmode: "decimal", autocomplete: "off", enterkeyhint: "done", placeholder: "0", value: f.chgPrice, "aria-label": "Price",
+                on: { input: e => { f.chgPrice = e.target.value; refresh(); }, keydown: e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } } } }))) : null,
           oa && others.length > 1 ? h("div", { class: "chg-to" }, h("small", null, `${tr("Goes into")}`), others.map(o => h("button", { type: "button", class: "tx-chip" + (o.id === f.chgTo ? " on" : ""), "aria-pressed": String(o.id === f.chgTo), on: { click: () => { f.chgTo = o.id; draw(); } } }, accDot(o), h("span", null, o.name))))
             : oa ? h("small", { class: "chg-into" }, h("span", null, "Goes into"), ` ${oa.name}`) : null,
           chgSum);
@@ -9412,9 +9437,9 @@
         toAmount = to.currency === a.currency ? amount : parseAmt(f.toAmount);
         if (!toAmount) { fail(err, `Enter how much ${to.name} receives.`); return; }
       } else if (!f.category) return;
-      const chg = chgOf(a);
-      const cost = chg ? roundCur(amount - chg.same - chg.otherVal, a.currency) : amount;
-      if (!(cost > 0)) { panel = "chg"; draw(); fail(err, "The change is more than what you paid."); return; }
+      const plan = chgPlan(a, amount);
+      if (plan && plan.err) { panel = "chg"; draw(); fail(err, plan.err); return; }
+      const ea = plan ? plan.expAcc : a, cost = plan ? plan.cost : amount;
       let receiptNote = null;
       if (f.blob && f.kind !== "transfer") {
         if (!navigator.onLine) receiptNote = "Saved without the photo. Connect to the internet to attach it.";
@@ -9434,9 +9459,9 @@
       const salR = salM && salM.id === f.salRule ? salM : null;
       const row = {
         id: x ? x.id : salR ? `${salR.id}@${salR.next_on}` : newId(),
-        kind: f.kind, amount: roundCur(cost, a.currency), currency: a.currency,
-        rate: sameRate ? Number(x.rate) : rateOf(a.currency),
-        account_id: a.id,
+        kind: f.kind, amount: roundCur(cost, ea.currency), currency: ea.currency,
+        rate: sameRate ? Number(x.rate) : rateOf(ea.currency),
+        account_id: ea.id,
         to_account_id: f.kind === "transfer" ? f.to : null,
         to_amount: f.kind === "transfer" ? roundCur(toAmount, acc(f.to).currency) : null,
         category_id: f.kind === "transfer" ? null : f.category,
@@ -9455,7 +9480,7 @@
         items.push({ t: "rules", r: { id: ruleId, kind: f.kind, amount: row.amount, currency: row.currency, account_id: row.account_id, category_id: row.category_id, note: row.note, day, next_on: nextMonthDay(f.date, day), active: true } });
       }
       items.unshift({ t: "transactions", r: row });
-      const chgRow = chg && chg.oa ? { id: `${row.id}~chg`, kind: "transfer", amount: roundCur(chg.otherVal, a.currency), currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: chg.oa.id, to_amount: roundCur(chg.other, chg.oa.currency), category_id: null, note: (row.note ? `Change · ${row.note}` : "Change").slice(0, 200), occurred_on: row.occurred_on, rule_id: null, receipt: null, created_at: row.created_at } : null;
+      const chgRow = plan && plan.xfer ? { id: `${row.id}~chg`, kind: "transfer", amount: roundCur(plan.xfer.amount, a.currency), currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: plan.c.oa.id, to_amount: roundCur(plan.xfer.to, plan.c.oa.currency), category_id: null, note: (row.note ? `Change · ${row.note}` : "Change").slice(0, 200), occurred_on: row.occurred_on, rule_id: null, receipt: null, created_at: row.created_at } : null;
       if (chgRow) items.push({ t: "transactions", r: chgRow });
       const paidBill = !x && f.bill ? S.data.rules.get(f.bill) : null;
       if (paidBill && DATE_RE.test(paidBill.next_on)) items.push({ t: "rules", r: { ...paidBill, next_on: nextMonthDay(paidBill.next_on, paidBill.day) } });
