@@ -1,5 +1,13 @@
 window.WALLET_I18N = {
   words: {
+    "Everything you own": ["Tout ce que vous possédez", "كل ما تملكه"],
+    "money, last 30 days": ["argent, 30 derniers jours", "المال، آخر 30 يومًا"],
+    "Money, last 30 days": ["Argent, 30 derniers jours", "المال، آخر 30 يومًا"],
+    "One card for everything you own": ["Une seule carte pour tout ce que vous possédez", "بطاقة واحدة لكل ما تملكه"],
+    "Home now shows all your money and investments on one card: the total, how it splits, and your money over the last 30 days. Tap Money to see your accounts or Investments to open your portfolio.": ["L'accueil montre maintenant votre argent et vos investissements sur une seule carte : le total, sa répartition et votre argent sur les 30 derniers jours. Touchez Argent pour voir vos comptes ou Investissements pour ouvrir votre portefeuille.", "تعرض الواجهة الرئيسية الآن أموالك واستثماراتك في بطاقة واحدة: المجموع، وكيف يتوزع، وأموالك خلال آخر 30 يومًا. اضغط على المال لرؤية حساباتك أو على الاستثمارات لفتح محفظتك."],
+    "Faster and smoother": ["Plus rapide et plus fluide", "أسرع وأكثر سلاسة"],
+    "Animations that kept running in the background now play once and rest, so the app stays quicker and easier on your battery.": ["Les animations qui tournaient en continu se jouent maintenant une fois puis s'arrêtent : l'app reste plus rapide et ménage votre batterie.", "الحركات التي كانت تعمل باستمرار تعمل الآن مرة واحدة ثم تتوقف، فيبقى التطبيق أسرع وأخف على البطارية."],
+    "Everything you have across all your accounts, in your main currency. If you track investments, the card shows everything you own, split between your money and your investments.": ["Tout ce que vous avez sur tous vos comptes, dans votre devise principale. Si vous suivez des investissements, la carte montre tout ce que vous possédez, réparti entre votre argent et vos investissements.", "كل ما لديك في جميع حساباتك، بعملتك الرئيسية. إذا كنت تتابع استثمارات، تعرض البطاقة كل ما تملكه، موزعًا بين أموالك واستثماراتك."],
     "(optional)": ["(facultatif)", "(اختياري)"],
     "Pick what it was for": ["Choisissez pour quoi", "اختر على ماذا صرفتها"],
     "Pick where it came from": ["Choisissez d'où ça vient", "اختر مصدرها"],

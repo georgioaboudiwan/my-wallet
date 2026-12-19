@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.102.0";
+  const VERSION = "3.103.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -2521,6 +2521,7 @@
       for (const r of document.querySelectorAll(".rcpt-card")) if (!r.__seen) { r.__seen = true; if (RM.matches || !("IntersectionObserver" in window)) { r.__done = true; r.classList.add("printing", "printed"); } else { const io = new IntersectionObserver(es => { if (es.some(en => en.isIntersecting)) { io.disconnect(); r.__done = true; r.classList.add("printing"); setTimeout(() => r.classList.add("printed"), 1700); } }, { threshold: 0.2 }); io.observe(r); } } else if (r.__done) r.classList.add("printing", "printed");
       for (const el of document.querySelectorAll(".wallet > .hero, .pf-card:not(.pf-empty), .pf-hero, .login-card, .set-card")) if (!el.__tilt) tiltInit(el);
       const a = document.querySelector(".wallet > .hero .hero-total"); if (a) countUp(a, "home");
+      const nw = document.querySelector(".wallet > .hero .nw-total"); if (nw) countUp(nw, "homeNW");
       const b = document.querySelector(".pf-card .pf-total"); if (b) countUp(b, "pf");
       const c = document.querySelector(".pf-hero .pf-total"); if (c) countUp(c, "pfs");
       if (fxReveal) { fxReveal = false; if (shell && shell.main) revealIn(shell.main.firstElementChild); }
@@ -3295,7 +3296,7 @@
 
   const TOURS = {
     home: [
-      [".hero", "Total balance", "Everything you have across all your accounts, in your main currency. The small pills show each currency separately."],
+      [".hero", "Total balance", "Everything you have across all your accounts, in your main currency. If you track investments, the card shows everything you own, split between your money and your investments."],
       [".eye-btn", "Hide amounts", "Tap the eye to hide every number, for example when someone is looking at your screen."],
       [".gear-btn", "Settings", "Accounts, categories, reminders, language, security and backups."],
       [".tab-add", "Add anything", "Tap + to add what you spent. Press and hold it to add money you received, a transfer, a loan or a shared bill."],
@@ -3421,6 +3422,10 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.103.0", items: [
+      ["", "One card for everything you own", "The stacked wallet (Portfolio tab behind Total balance, swap, flip to the back) is gone. With investments the Home card shows Everything you own (money + pfStats().value) in thin type, the money/investments split bar, a Money box (scrub target: .hero-label/.hero-total live inside it, so scrubbing the trend shows that day's money there) that scrolls to Your accounts, an Investments box with all-time change that opens portfolioSheet, to collect / to repay pills, and the money trend. Without investments it is the plain Total balance card. Colour: emerald-sapphire aurora card, gold Portfolio, each account card in its own deep colour with a dotted glow, tinted glass panels; no chip or guilloche."],
+      ["", "Speed", "The + button animation (border-radius morph, conic spin, blurred halo) ran forever on every screen and repainted each frame; it now plays once. Ask Gio sheen, Gio sparkle, trend dot pulse, live dot, aurora drift and nudges play 3 times then rest. Card sweeps removed. The Add screen orb no longer spins. backdrop-filter removed where it sat on a plain background (Home panels, Add screen controls)."]
+    ] },
     { v: "3.102.0", items: [
       ["", "Add entry on one screen", "txnSheet no longer has two steps (amt/det). Amount, account, date, Monthly toggle, a category strip (8 most used in 90 days, stable order for the sheet, a picked category from All moves to the front), note and the pad are all on one screen. Tapping any category in the strip switches instantly, even while typing the note. All opens a full grid (search, More categories) in place of the pad. The save button names what is missing (Pick what it was for, Add a note to save) and tapping it opens the grid or focuses the note. Loans use the same strip for people with a New button; transfers keep From/To and get the note row. New look: no green card, thin floating amount over a dotted orb that takes the picked category's colour (@property --orb transition), glass chips with light rim and dark edge, gradient Save pill with a circled arrow."],
       ["", "Notes chosen in Categories", "The note list moved from Entries and defaults to Categories: a Notes group with the Ask for a note switch, and a Note switch on each category row (green = a note is asked). Same noteSkip setting underneath, only shown the right way round. Spending and income categories with the same name are no longer mixed in one chip list. Entries and defaults now links to it."]
@@ -3787,6 +3792,10 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.103.0", items: [
+      ["card", "One card for everything you own", "Home now shows all your money and investments on one card: the total, how it splits, and your money over the last 30 days. Tap Money to see your accounts or Investments to open your portfolio."],
+      ["bolt", "Faster and smoother", "Animations that kept running in the background now play once and rest, so the app stays quicker and easier on your battery."]
+    ] },
     { v: "3.102.0", items: [
       ["note", "A new way to add", "Everything is on one screen now. Your categories stay right above the number pad, so you can switch to another one with a single tap at any time. The amount floats over a glow that takes the color of the category you picked."],
       ["tag", "Notes, the clear way", "Choose which categories ask for a note right in Categories: a green Note switch on each one means a note is asked."]
@@ -4922,20 +4931,51 @@
     const trend = balanceTrend(total);
     const tDelta = total - trend.vals[0];
     const hasPf = holdings().length > 0;
-    if (!hasPf) CARD.front = "bal";
+    CARD.back = false; CARD.front = "bal";
+    // One card for everything you own: money + investments, the split, and the money trend. Nothing stacked or flipped.
+    const pf = hasPf ? pfStats() : null;
+    const pfVal = pf ? pf.value : 0;
+    const worth = total + pfVal;
+    const owed = owedTotals();
+    const holdChips = [...holds].sort((p, q) => (q[0] === mainCur()) - (p[0] === mainCur()) || toMain(q[1], q[0]) - toMain(p[1], p[0]));
+    const owedPills = [owed.owed > 0.5 ? h("button", { type: "button", class: "num hero-owed", on: { click: () => go("people") } }, `${money(owed.owed, { whole: true })} ${tr("to collect")}`) : null,
+      owed.owe > 0.5 ? h("button", { type: "button", class: "num hero-owed hero-owe", on: { click: () => go("people") } }, `${money(owed.owe, { whole: true })} ${tr("to repay")}`) : null];
+    const deltaEl = trend.moved && !S.hidden ? h("p", { class: "hero-delta num " + (tDelta >= 0 ? "up" : "down") }, `${tDelta >= 0 ? "▲" : "▼"} ${money(Math.abs(tDelta), { whole: true })}`, h("small", null, tr(hasPf ? "money, last 30 days" : "last 30 days"))) : null;
     let balCard;
-    if (CARD.back) balCard = heroBack(st, m, s, safe);
-    else balCard = (h("section", { id: "w-bal", class: "hero", on: { click(e) { if (!e.target.closest("button, .hero-trend")) flipCard(this); } } },
-      h("span", { class: "fx-glare", "aria-hidden": "true" }),
-      h("p", { class: "hero-label" }, "Total balance"),
-      h("p", { class: "hero-total num" }, money(total)),
-      trend.moved && !S.hidden ? h("p", { class: "hero-delta num " + (tDelta >= 0 ? "up" : "down") }, `${tDelta >= 0 ? "▲" : "▼"} ${money(Math.abs(tDelta), { whole: true })}`, h("small", null, tr("last 30 days"))) : null,
-      h("div", { class: "hero-hold" },
-        [...holds].sort((p, q) => (q[0] === mainCur()) - (p[0] === mainCur()) || toMain(q[1], q[0]) - toMain(p[1], p[0])).map(([c, v]) => h("span", { class: "num", title: curInfo(c).name }, fmt(v, c, { compact: true }))),
-        (() => { const t = owedTotals(); return [t.owed > 0.5 ? h("button", { type: "button", class: "num hero-owed", on: { click: () => go("people") } }, `${money(t.owed, { whole: true })} ${tr("to collect")}`) : null, t.owe > 0.5 ? h("button", { type: "button", class: "num hero-owed hero-owe", on: { click: () => go("people") } }, `${money(t.owe, { whole: true })} ${tr("to repay")}`) : null]; })(),
-      ),
-      trend.moved ? trendView(trend) : null));
-    const wallet = h("div", { class: "wallet" + (hasPf ? " stacked" : "") }, hasPf ? (CARD.front === "pf" ? [walletPeek("bal", total, tDelta), portfolioCard()] : [walletPeek("pf"), balCard]) : balCard);
+    if (!hasPf) {
+      balCard = h("section", { id: "w-bal", class: "hero one" },
+        h("span", { class: "fx-glare", "aria-hidden": "true" }),
+        h("span", { class: "hero-orb", "aria-hidden": "true" }),
+        h("p", { class: "hero-label" }, "Total balance"),
+        h("p", { class: "hero-total num" }, money(total)),
+        deltaEl,
+        h("div", { class: "hero-hold" }, holdChips.map(([c, v]) => h("span", { class: "num", title: curInfo(c).name }, fmt(v, c, { compact: true }))), owedPills),
+        trend.moved ? trendView(trend) : null);
+    } else {
+      const share = worth > 0 ? Math.max(0, Math.min(1, total / worth)) : 0.5;
+      const pct = pf.cost ? pf.gain / pf.cost * 100 : null;
+      const toAccounts = () => { const el = document.querySelector(".accs-card"); if (el) el.scrollIntoView({ behavior: RM.matches ? "auto" : "smooth", block: "start" }); };
+      balCard = h("section", { id: "w-bal", class: "hero one worth" },
+        h("span", { class: "fx-glare", "aria-hidden": "true" }),
+        h("span", { class: "hero-orb", "aria-hidden": "true" }),
+        h("p", { class: "nw-label" }, "Everything you own"),
+        h("p", { class: "nw-total num" }, money(worth, { whole: true })),
+        deltaEl,
+        total > 0 || pfVal > 0 ? h("div", { class: "nw-split", "aria-hidden": "true" }, h("span", { class: "nw-m", style: { flex: String(share) } }), h("span", { class: "nw-p", style: { flex: String(1 - share) } })) : null,
+        h("div", { class: "nw-legend" },
+          h("button", { type: "button", class: "nw-box", on: { click: toAccounts } },
+            h("small", null, h("i", { class: "nw-dot m" }), h("span", { class: "hero-label" }, "Money")),
+            h("b", { class: "hero-total num" }, money(total)),
+            h("small", { class: "nw-sub num" }, holdChips.length > 1 ? holdChips.map(([c, v]) => fmt(v, c, { compact: true })).join(" · ") : `${rows("accounts").filter(a => !a.archived).length} ${tr("accounts")}`)),
+          h("button", { type: "button", class: "nw-box", on: { click: () => portfolioSheet() } },
+            h("small", null, h("i", { class: "nw-dot p" }), h("span", null, "Investments")),
+            h("b", { class: "num" }, money(pfVal, { whole: true })),
+            h("small", { class: "nw-sub num " + (pct == null ? "" : pct >= 0 ? "up" : "down") }, pct == null ? `${holdings().length} ${tr(holdings().length === 1 ? "asset" : "assets")}` : `${pct >= 0 ? "▲" : "▼"} ${Math.abs(pct).toFixed(1)}% ${tr("all time")}`))),
+        owedPills.some(Boolean) ? h("div", { class: "hero-hold" }, owedPills) : null,
+        trend.moved ? h("p", { class: "nw-cap" }, "Money, last 30 days") : null,
+        trend.moved ? trendView(trend) : null);
+    }
+    const wallet = h("div", { class: "wallet" }, balCard);
 
     const pay = paydayCard();
     const mEnd = pay ? null : monthEndCard() || cashCheckCard();
