@@ -52,11 +52,12 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.101.3";
+  const VERSION = "3.102.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
     list: "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01",
+    grid: "M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z",
     chart: "M3 3v18h18M7 15l4-4 3 3 6-6",
     cam: "M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
     chev: "M6 9l6 6 6-6",
@@ -3420,6 +3421,10 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.102.0", items: [
+      ["", "Add entry on one screen", "txnSheet no longer has two steps (amt/det). Amount, account, date, Monthly toggle, a category strip (8 most used in 90 days, stable order for the sheet, a picked category from All moves to the front), note and the pad are all on one screen. Tapping any category in the strip switches instantly, even while typing the note. All opens a full grid (search, More categories) in place of the pad. The save button names what is missing (Pick what it was for, Add a note to save) and tapping it opens the grid or focuses the note. Loans use the same strip for people with a New button; transfers keep From/To and get the note row. New look: no green card, thin floating amount over a dotted orb that takes the picked category's colour (@property --orb transition), glass chips with light rim and dark edge, gradient Save pill with a circled arrow."],
+      ["", "Notes chosen in Categories", "The note list moved from Entries and defaults to Categories: a Notes group with the Ask for a note switch, and a Note switch on each category row (green = a note is asked). Same noteSkip setting underneath, only shown the right way round. Spending and income categories with the same name are no longer mixed in one chip list. Entries and defaults now links to it."]
+    ] },
     { v: "3.101.3", items: [
       ["", "Investment prices cache works again", "The prices function could not read or write price_cache (permission denied, 42501) because service_role had no grants on the table, so every refresh went to the price providers and there was no last known price to fall back on. service_role now has select, insert and update on it. RLS stays on and app users still have no access."]
     ] },
@@ -3782,6 +3787,10 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.102.0", items: [
+      ["note", "A new way to add", "Everything is on one screen now. Your categories stay right above the number pad, so you can switch to another one with a single tap at any time. The amount floats over a glow that takes the color of the category you picked."],
+      ["tag", "Notes, the clear way", "Choose which categories ask for a note right in Categories: a green Note switch on each one means a note is asked."]
+    ] },
     { v: "3.101.0", items: [
       ["piggy", "Goals that know your bonus months", "Mark the months you get more pay, like a bonus, and a goal's plan asks you to save more in them. Each goal shows a forecast and whether you're on track this month, and after payday it offers to move this month's savings in one tap."]
     ] },
@@ -5843,9 +5852,19 @@
       h("span", { class: "row-end" }, fmt(bal.get(a.id) || 0, a.currency))));
     out.append(group("Accounts", ...accRows, h("button", { type: "button", class: "row-btn", on: { click: () => accountSheet(null) } }, "Add account")));
 
-    const catRows = kind => rows("categories").filter(c => c.kind === kind).sort(bySort).map(c => h("button", { type: "button", class: "row", on: { click: () => categorySheet(c) } },
+    const notePill = c => {
+      if (!settings().noteRequired || isSalaryCat(c)) return null;
+      const asks = !noteSkipSet().has(c.id);
+      return h("button", { type: "button", class: "note-pill" + (asks ? " on" : ""), role: "switch", "aria-checked": String(asks), "aria-label": `${tr("Ask for a note")}: ${tr(c.name)}`, on: { click: () => { const set = noteSkipSet(); if (asks) set.add(c.id); else set.delete(c.id); saveSettings({ noteSkip: [...set] }); } } },
+        icon(asks ? "check" : "note", "ico sm"), h("span", null, "Note"));
+    };
+    const catRows = kind => rows("categories").filter(c => c.kind === kind).sort(bySort).map(c => h("div", { class: "cat-line" }, h("button", { type: "button", class: "row", on: { click: () => categorySheet(c) } },
       h("span", { class: "dot", style: { background: c.color } }, catGlyph(c, "ico sm")),
-      h("span", { class: "row-main" }, h("span", { class: "row-title" }, c.name), h("span", { class: "row-sub" }, kind === "expense" ? [groupInfo(groupOf(c)).name, Number(c.budget) ? `${money(Number(c.budget), { whole: true })} a month` : null].filter(Boolean).join(" · ") : "Income"))));
+      h("span", { class: "row-main" }, h("span", { class: "row-title" }, c.name), h("span", { class: "row-sub" }, kind === "expense" ? [groupInfo(groupOf(c)).name, Number(c.budget) ? `${money(Number(c.budget), { whole: true })} a month` : null].filter(Boolean).join(" · ") : "Income"))), notePill(c)));
+    out.append(group("Notes",
+      h("div", { class: "row" }, h("span", { class: "dot neutral" }, icon("note", "ico sm")),
+        h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Ask for a note"), h("span", { class: "row-sub wrap" }, settings().noteRequired ? "Only categories with a green Note switch ask for one. Tap a switch to change it." : "Off. Notes are always optional.")),
+        h("button", { type: "button", class: "switch", role: "switch", "aria-checked": String(settings().noteRequired), "aria-label": "Ask for a note", on: { click: () => saveSettings({ noteRequired: !settings().noteRequired }) } }, h("span", { class: "knob" })))));
     const catSugs = kind => { const list = missingDefaultCats(kind); return list.length ? h("div", { class: "cat-sugs" }, h("span", { class: "cat-sugs-h" }, "Ready-made categories you can add"), h("div", { class: "chips wrap" }, list.map(d => h("button", { type: "button", class: "chip cat-sug", style: { "--c": d.color }, on: { click: () => { addDefaultCat(d); toast(`${tr(d.name)} ${tr("added to your categories.")}`); } } }, icon("plus", "ico sm"), h("span", null, d.name))))) : null; };
     out.append(group("Spending categories", ...catRows("expense"), catSugs("expense"), h("button", { type: "button", class: "row-btn", on: { click: () => categorySheet(null, "expense") } }, "Add category")));
     out.append(group("Income categories", ...catRows("income"), catSugs("income"), h("button", { type: "button", class: "row-btn", on: { click: () => categorySheet(null, "income") } }, "Add category")));
@@ -5912,15 +5931,9 @@
         h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Budget alerts"), h("span", { class: "row-sub wrap" }, storedSettings().budgetAlertsOff ? "Off" : "Tell me when a category reaches 80% and 100% of its budget")),
         h("button", { type: "button", class: "switch", role: "switch", "aria-checked": String(!storedSettings().budgetAlertsOff), "aria-label": "Budget alerts", on: { click: () => saveSettings({ budgetAlertsOff: !storedSettings().budgetAlertsOff }) } }, h("span", { class: "knob" })))));
     out.append(group("Entries",
-      h("div", { class: "row" }, h("span", { class: "dot neutral" }, icon("note", "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Note is required"), h("span", { class: "row-sub wrap" }, settings().noteRequired ? "Asked for every category except the ones ticked below" : "Notes are optional")),
-        h("button", { type: "button", class: "switch", role: "switch", "aria-checked": String(settings().noteRequired), "aria-label": "Note is required", on: { click: () => saveSettings({ noteRequired: !settings().noteRequired }) } }, h("span", { class: "knob" }))),
-      settings().noteRequired ? h("div", { class: "note-skip" },
-        h("p", { class: "row-sub wrap" }, "No note needed for these. Tap to change:"),
-        h("div", { class: "note-chips" }, rows("categories").filter(c => c.kind === "expense" || c.kind === "income").sort((p, q) => (p.kind === q.kind ? 0 : p.kind === "expense" ? -1 : 1) || bySort(p, q)).map(c => {
-          const off = noteSkipSet().has(c.id);
-          return h("button", { type: "button", class: "note-chip" + (off ? " on" : ""), "aria-pressed": String(off), style: { "--c": c.color }, on: { click: () => { const set = noteSkipSet(); if (off) set.delete(c.id); else set.add(c.id); saveSettings({ noteSkip: [...set] }); } } }, h("i"), c.name, off ? icon("check", "ico sm") : null);
-        }))) : null));
+      h("button", { type: "button", class: "row", on: { click: () => settingsOpen("categories") } }, h("span", { class: "dot neutral" }, icon("note", "ico sm")),
+        h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Notes on entries"), h("span", { class: "row-sub wrap" }, settings().noteRequired ? "On. Choose which categories ask for a note in Categories" : "Off. Notes are always optional")),
+        icon("fwd", "ico sm"))));
     out.append(group("Help",
       h("button", { type: "button", class: "row-btn", on: { click: () => { for (const v of Object.keys(TOURS)) store.set("tour:" + v, 0); saveSettings({ tourSeen: [] }); go("home"); setTimeout(() => startTour("home"), 500); } } }, "Show the tour again"),
       h("button", { type: "button", class: "row-btn", on: { click: helpSheet } }, "How each screen works"),
@@ -5990,7 +6003,7 @@
     const PAGES = [
       { id: "profile", t: "Profile", keys: ["Your name", "Signed in as"] },
       { id: "accounts", t: "Accounts", ic: "bank", c: "#3b74d0", keys: ["Accounts"], v: count(rows("accounts").filter(o => !o.archived).length), sec: "Money" },
-      { id: "categories", t: "Categories", ic: "tag", c: "#c14a87", keys: ["Spending categories", "Income categories"], v: count(rows("categories").length), sec: "Money" },
+      { id: "categories", t: "Categories", ic: "tag", c: "#c14a87", keys: ["Notes", "Spending categories", "Income categories"], v: count(rows("categories").length), sec: "Money" },
       { id: "invest", t: "Investments", ic: "coin", c: "#c99a1c", fn: portfolioSheet, v: holdings().length ? String(holdings().length) : "", sec: "Money" },
       { id: "repeat", t: "Repeating and bills", ic: "repeat", c: "#7a5cd6", keys: ["Every month"], v: count(rows("rules").length), sec: "Money" },
       { id: "currency", t: "Currency and rates", ic: "coin", c: "#d4a23c", keys: ["Currency"], v: mainCur(), sec: "Money" },
@@ -8842,8 +8855,7 @@
     const err = h("p", { class: "form-err", role: "alert" });
     const saveBtn = h("button", { type: "submit", class: "btn", form: "txn-form" });
     let panel = "none";
-    let showAll = false, typeMenu = false, attn = false, step = "amt", lastStep = "amt", catQ = "";
-    if (!x && preset && preset.amount && (preset.category || (preset.kind === "loan" && preset.person))) step = "det";
+    let typeMenu = false, attn = false, catQ = "", stripX = 0, stripIds = null;
     const needsNote = () => noteRule(f) && !x && f.kind !== "transfer";
     const isCross = () => { const fa = acc(f.account), ft = f.kind === "transfer" ? acc(f.to) : null; return !!(fa && ft && ft.currency !== fa.currency); };
     const canSave = () => {
@@ -8853,8 +8865,7 @@
       return !!loanPerson() && noteOk;
     };
     const bigMove = () => !x && f.kind === "transfer" && !!acc(f.account) && !!acc(f.to) && convert(parseAmt(f.amount) || 0, acc(f.account).currency, "USD") >= 1000;
-    holdify(saveBtn, () => bigMove() && (step === "det" || canSave()), "Hold the button to move this much.");
-    const goStep = k => { step = k; err.textContent = ""; panel = "none"; typeMenu = false; draw(); const sb = body.closest(".sheet-body"); if (sb) sb.scrollTop = 0; };
+    holdify(saveBtn, () => bigMove() && canSave(), "Hold the button to move this much.");
     const bal = balances();
     const baseBal = id => {
       let v = bal.get(id) || 0;
@@ -8885,7 +8896,15 @@
     const loanLabel = p => !p ? (f.lmode === "in" ? "Money I got" : "Money I gave") : f.lmode === "in" ? `${p.name} ${tr("gave me")}` : `${tr("I gave")} ${p.name}`;
     const convertFor = (amount, from, to) => roundCur(convert(amount, from, to), to);
 
-    const setKind = k => { f.kind = k; if (!x) f.account = null; f.toTouched = false; f.category = null; typeMenu = false; panel = "none"; attn = false; step = "amt"; draw(); };
+    let heroEl = null;
+    const ORB_KIND = { expense: "#ff8a73", income: "#34d399", transfer: "#f5c451", loan: "#7aa7ff" };
+    const selOrb = () => {
+      if ((f.kind === "expense" || f.kind === "income") && f.category && cat(f.category)) return cat(f.category).color;
+      if (f.kind === "loan" && loanPerson()) { const p = loanPerson(), i = rows("people").indexOf(p); return COLORS[(p.sort || Math.max(0, i)) % COLORS.length]; }
+      return ORB_KIND[f.kind] || ORB_KIND.expense;
+    };
+    let lastAmt = null;
+    const setKind = k => { f.kind = k; if (!x) f.account = null; f.toTouched = false; f.category = null; typeMenu = false; panel = "none"; attn = false; catQ = ""; stripX = 0; stripIds = null; f.adding = false; draw(); };
     const draw = () => {
       pick();
       body.dataset.kind = f.kind;
@@ -8898,7 +8917,7 @@
       const preview = h("p", { class: "preview num" });
       const afterEl = h("p", { class: "tx-after num" });
       const toInput = cross ? h("input", { id: "f-toamt", class: "input num", inputmode: "decimal", autocomplete: "off", value: f.toAmount, "aria-label": `${to.name} receives`, on: { input: e => { f.toAmount = e.target.value; f.toTouched = true; refresh(); } } }) : null;
-      const xf = f.kind === "transfer" && step === "amt" ? { from: h("span", { class: "xf-bal num" }), to: h("span", { class: "xf-bal num" }) } : null;
+      const xf = f.kind === "transfer" ? { from: h("span", { class: "xf-bal num" }), to: h("span", { class: "xf-bal num" }) } : null;
       const look = h("div", { class: "look", hidden: true, role: "status", "aria-live": "polite" });
       const paintLook = () => {
         const r = !x && !f.adjust ? secondLook(f, a, parseAmt(f.amount)) : null;
@@ -8923,6 +8942,8 @@
       };
       const refresh = () => {
         display.set(f.amount);
+        if (heroEl && lastAmt !== null && lastAmt !== f.amount && !RM.matches) { heroEl.classList.remove("pulse"); void heroEl.offsetWidth; heroEl.classList.add("pulse"); }
+        lastAmt = f.amount;
         const v = parseAmt(f.amount);
         if (v && cross && !f.toTouched) { const d = curDec(to.currency), n = convertFor(v, cur, to.currency); f.toAmount = d ? n.toFixed(d) : String(n); toInput.value = f.toAmount; }
         const conv = !v || cur === mainCur() ? "" : `≈ ${money(toMain(v, cur), { show: true })}`;
@@ -8941,11 +8962,13 @@
           afterEl.replaceChildren(...[h("span", null, tr(v ? "Balance after" : "Balance")), v ? h("b", { class: "nx" + (cb + sign * v < 0 ? " neg" : "") }, fmt(cb + sign * v, cur, { show: true })) : h("b", null, fmt(cb, cur, { show: true }))]);
         } else afterEl.hidden = true;
         const verb = { expense: "Save", income: "Save", transfer: "Transfer", loan: "Save" }[f.kind];
-        const ready = step === "det" || canSave();
-        const nextLabel = f.kind === "expense" || f.kind === "income" ? "Choose category" : f.kind === "loan" ? "Choose who" : "Next";
+        const need = (f.kind === "expense" || f.kind === "income") && !f.category ? (f.kind === "expense" ? "Pick what it was for" : "Pick where it came from")
+          : f.kind === "loan" && !loanPerson() ? "Pick who it's with"
+          : f.kind === "transfer" && !f.to ? "Choose where it goes"
+          : needsNote() && !f.note.trim() ? "Add a note to save" : null;
         const big = bigMove();
-        saveBtn.textContent = !v ? tr("Enter an amount") : ready ? `${tr(big ? "Hold to transfer" : verb)} ${fmt(v, cur, { show: true })}` : `${tr(nextLabel)} →`;
-        saveBtn.className = "btn tx-save" + (!v ? " waiting" : ready ? "" : " next");
+        saveBtn.textContent = !v ? tr("Enter an amount") : need ? tr(need) : `${tr(big ? "Hold to transfer" : verb)} ${fmt(v, cur, { show: true })}`;
+        saveBtn.className = "btn tx-save" + (!v ? " waiting" : need ? " next" : "");
         saveBtn.__holdSync();
         paintLook();
       };
@@ -8955,7 +8978,7 @@
       const lp = loanPerson();
       const needNote = noteRule(f) && !x && f.kind !== "transfer";
       const noteHint = f.kind === "expense" ? "Add a note, like what you bought" : f.kind === "income" ? "Add a note, like who sent it" : f.kind === "loan" ? "What is it for?" : "Add a note";
-      const open = k => { err.textContent = ""; panel = panel === k ? "none" : k; draw(); };
+      const open = k => { err.textContent = ""; const ae = document.activeElement; if (ae && ae.id === "f-note") { ae.blur(); body.classList.remove("noting"); } panel = panel === k ? "none" : k; draw(); };
       const accDot = o => h("span", { class: "tx-dot k-" + (KIND_ICON[o.kind] ? o.kind : "cash") }, icon(KIND_ICON[o.kind] || "cash", "ico sm"));
       const accList = (value, onPick, exclude) => h("div", { class: "pick-list" }, accounts.filter(o => o.id !== exclude).map(o =>
         h("button", { type: "button", class: "pick-row", "aria-pressed": String(o.id === value), on: { click: () => onPick(o.id) } },
@@ -8968,7 +8991,7 @@
         panelEl = h("div", { class: "pick-list" }, day("Today", today()), day("Yesterday", yest),
           h("label", { class: "pick-row date-row", "aria-pressed": String(f.date !== today() && f.date !== yest) }, h("span", { class: "pick-name" }, "Another day"),
             h("input", { id: "f-date", class: "input", type: "date", value: f.date, max: ymd(new Date(Date.now() + 366 * 864e5)), "aria-label": "Pick another date", on: { change: e => { if (DATE_RE.test(e.target.value)) { f.date = e.target.value; panel = "none"; draw(); } } } })));
-      } else panel = "none";
+      } else if (panel !== "cats") panel = "none";
 
       const adj = !x && f.adjust ? acc(f.account) : null;
       const isLoan = f.kind === "loan", isMove = f.kind === "transfer";
@@ -9000,53 +9023,69 @@
         h("button", { type: "button", class: "xf-swap", "aria-label": "Swap accounts", disabled: !to, on: { click: () => { if (!to) return; const t = f.account; f.account = f.to; f.to = t; f.toTouched = false; f.toAmount = ""; panel = "none"; draw(); } } }, icon("swap", "ico sm")),
         xfRow("to", to, "To", xf.to),
         cross ? h("label", { class: "xf-recv" }, h("span", { class: "xf-recv-t" }, h("span", null, "Receives"), h("small", { class: "num" }, `1 ${cur} = ${fmt(convert(1, cur, to.currency), to.currency, { show: true })}`)), h("span", { class: "xf-recv-in" }, h("span", { class: "xf-cur" }, curSymbol(to.currency)), toInput)) : null) : null;
-      const metas = xf ? h("div", { class: "tx-metas" }, chip("date", icon("cal", "ico sm"), dateText), h("button", { type: "button", class: "tx-chip" + (f.note.trim() ? " on" : ""), on: { click: () => goStep("det") } }, icon("note", "ico sm"), h("span", null, f.note.trim() || tr("Note")), icon("fwd", "ico sm"))) : h("div", { class: "tx-metas" },
-        isMove ? [chip("acc", accDot(a), a.name), h("span", { class: "tx-arrow" }, "→"), chip("to", to ? accDot(to) : icon("plus", "ico sm"), to ? to.name : "Choose")]
-          : chip("acc", accDot(a), `${f.kind === "income" || (isLoan && !loanOut()) ? "Into" : "From"} ${a.name}`),
-        chip("date", icon("cal", "ico sm"), dateText));
+      const repeatChip = !x && !adj && (f.kind === "expense" || f.kind === "income")
+        ? h("button", { type: "button", class: "tx-chip tx-rep" + (f.repeat ? " on" : ""), "aria-pressed": String(f.repeat), "aria-label": "Every month", title: "Every month", on: { click: () => { f.repeat = !f.repeat; f.repeatTouched = true; draw(); if (f.repeat) toast("Repeats every month on this day."); } } }, icon("repeat", "ico sm"), f.repeat ? h("span", null, "Monthly") : null)
+        : null;
+      const metas = xf ? h("div", { class: "tx-metas" }, chip("date", icon("cal", "ico sm"), dateText)) : h("div", { class: "tx-metas" },
+        chip("acc", accDot(a), `${f.kind === "income" || (isLoan && !loanOut()) ? "Into" : "From"} ${a.name}`),
+        chip("date", icon("cal", "ico sm"), dateText),
+        repeatChip);
 
-      let pickArea = null;
+      // One screen: categories (or people) always visible right above the number pad, tap any to switch.
+      const pulse = () => { saveBtn.classList.remove("ready"); void saveBtn.offsetWidth; saveBtn.classList.add("ready"); };
+      const focusNote = () => { if (!parseAmt(f.amount)) return; const n = document.getElementById("f-note"); if (n) n.focus(); };
+      const pickCat = id => { f.category = id; attn = false; err.textContent = ""; catQ = ""; panel = "none"; draw(); if (needsNote() && !f.note.trim()) focusNote(); else pulse(); };
+      const stripBox = (items, allBtn) => {
+        const sc = h("div", { class: "tx-strip-scroll", on: { scroll: e => { stripX = e.currentTarget.scrollLeft; } } }, items);
+        requestAnimationFrame(() => { sc.scrollLeft = stripX; });
+        return h("div", { class: "tx-strip" + (attn ? " attn" : "") }, sc, allBtn);
+      };
+      let strip = null, allPanel = null, loanMode = null, newPerson = null;
       if (f.kind === "expense" || f.kind === "income") {
         const cats = rows("categories").filter(c => c.kind === f.kind).sort((p, q) => (usage.get(q.id) || 0) - (usage.get(p.id) || 0) || bySort(p, q));
-        const q = catQ.trim().toLowerCase();
-        const shown = q ? cats.filter(c => tr(c.name).toLowerCase().includes(q) || c.name.toLowerCase().includes(q)) : cats;
-        pickArea = h("section", { class: "tx-pick tiles" + (attn ? " attn" : "") },
-          cats.length > 9 ? h("label", { class: "cat-search" }, icon("search", "ico sm"), h("input", { id: "f-catq", class: "note-input", type: "search", autocomplete: "off", enterkeyhint: "done", placeholder: f.kind === "expense" ? "Search what it was for" : "Search where it came from", value: catQ, "aria-label": "Search categories", on: { input: e => { catQ = e.target.value; draw(); }, keydown: e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } } } })) : null,
-          h("div", { class: "cat-tiles" },
-            shown.map(c => h("button", { type: "button", class: "cat-tile bubble" + (c.id === f.category ? " on" : ""), style: { "--c": c.color }, "aria-pressed": String(c.id === f.category), on: { click: () => { f.category = c.id; attn = false; err.textContent = ""; catQ = ""; draw(); if (needsNote() && !f.note.trim()) { const n = document.getElementById("f-note"); if (n) n.focus(); } else { saveBtn.classList.remove("ready"); void saveBtn.offsetWidth; saveBtn.classList.add("ready"); } } } },
-              h("span", { class: "bubble-ico" }, catGlyph(c, "ico")), h("span", { class: "bubble-name" }, c.name), c.id === f.category ? h("i", { class: "ct-check" }, icon("check", "ico sm")) : null))),
-          (() => {
-            const more = missingDefaultCats(f.kind).filter(d => !q || tr(d.name).toLowerCase().includes(q) || d.name.toLowerCase().includes(q));
-            if (!more.length) return null;
-            return h("div", { class: "cat-more" }, h("p", { class: "cat-more-h" }, "More categories"), h("div", { class: "cat-tiles" }, more.map(d => h("button", { type: "button", class: "cat-tile bubble add", style: { "--c": d.color }, "aria-label": `${tr("Add")} ${tr(d.name)}`, on: { click: () => {
+        if (!stripIds || stripIds.kind !== f.kind) stripIds = { kind: f.kind, ids: cats.slice(0, 8).map(c => c.id) };
+        if (f.category && !stripIds.ids.includes(f.category)) { stripIds.ids = [f.category, ...stripIds.ids.slice(0, 7)]; stripX = 0; }
+        const top = stripIds.ids.map(id => cat(id)).filter(c => c && c.kind === f.kind);
+        strip = stripBox(top.map(c => h("button", { type: "button", class: "tx-cat" + (c.id === f.category ? " on" : ""), style: { "--c": c.color }, "aria-pressed": String(c.id === f.category), on: { click: () => pickCat(c.id) } },
+          h("span", { class: "tx-cat-ico" }, catGlyph(c, "ico sm")), h("span", { class: "tx-cat-name" }, c.name))),
+          h("button", { type: "button", class: "tx-cat all" + (panel === "cats" ? " on" : ""), "aria-expanded": String(panel === "cats"), on: { click: () => { catQ = ""; open("cats"); } } },
+            h("span", { class: "tx-cat-ico" }, icon("grid", "ico sm")), h("span", { class: "tx-cat-name" }, "All")));
+        if (panel === "cats") {
+          const q = catQ.trim().toLowerCase();
+          const shown = q ? cats.filter(c => tr(c.name).toLowerCase().includes(q) || c.name.toLowerCase().includes(q)) : cats;
+          const more = missingDefaultCats(f.kind).filter(d => !q || tr(d.name).toLowerCase().includes(q) || d.name.toLowerCase().includes(q));
+          allPanel = h("section", { class: "tx-all" },
+            h("div", { class: "tx-all-head" }, h("strong", null, f.kind === "expense" ? "What was it for?" : "Where did it come from?"),
+              h("button", { type: "button", class: "tx-all-x", "aria-label": "Close", on: { click: () => open("cats") } }, icon("close", "ico sm"))),
+            cats.length > 9 ? h("label", { class: "cat-search" }, icon("search", "ico sm"), h("input", { id: "f-catq", class: "note-input", type: "search", autocomplete: "off", enterkeyhint: "done", placeholder: "Search", value: catQ, "aria-label": "Search categories", on: { input: e => { catQ = e.target.value; draw(); }, keydown: e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } } } })) : null,
+            shown.length ? h("div", { class: "cat-tiles" }, shown.map(c => h("button", { type: "button", class: "cat-tile bubble" + (c.id === f.category ? " on" : ""), style: { "--c": c.color }, "aria-pressed": String(c.id === f.category), on: { click: () => pickCat(c.id) } },
+              h("span", { class: "bubble-ico" }, catGlyph(c, "ico")), h("span", { class: "bubble-name" }, c.name), c.id === f.category ? h("i", { class: "ct-check" }, icon("check", "ico sm")) : null))) : null,
+            more.length ? h("div", { class: "cat-more" }, h("p", { class: "cat-more-h" }, "More categories"), h("div", { class: "cat-tiles" }, more.map(d => h("button", { type: "button", class: "cat-tile bubble add", style: { "--c": d.color }, "aria-label": `${tr("Add")} ${tr(d.name)}`, on: { click: () => {
               const c = addDefaultCat(d);
-              f.category = c.id; attn = false; err.textContent = ""; catQ = ""; draw();
               toast(`${tr(d.name)} ${tr("added to your categories.")}`);
-              if (needsNote() && !f.note.trim()) { const n = document.getElementById("f-note"); if (n) n.focus(); } else { saveBtn.classList.remove("ready"); void saveBtn.offsetWidth; saveBtn.classList.add("ready"); }
-            } } },
-              h("span", { class: "bubble-ico" }, catGlyph(d, "ico")), h("span", { class: "bubble-name" }, d.name), h("i", { class: "ct-plus" }, icon("plus", "ico sm"))))));
-          })(),
-          shown.length || missingDefaultCats(f.kind).length ? null : h("p", { class: "hint center" }, "No category with that name."));
+              pickCat(c.id);
+            } } }, h("span", { class: "bubble-ico" }, catGlyph(d, "ico")), h("span", { class: "bubble-name" }, d.name), h("i", { class: "ct-plus" }, icon("plus", "ico sm")))))) : null,
+            shown.length || more.length ? null : h("p", { class: "hint center" }, "No category with that name."));
+        }
       } else if (isLoan) {
         const lb = loanBalances();
         const people = rows("people").filter(p => !(linkOf(p) && (LINKED.get(p.id) || {}).viewOnly)).sort((p, q) => Math.abs(toMain(lb.get(q.id) || 0, q.currency)) - Math.abs(toMain(lb.get(p.id) || 0, p.currency)) || bySort(p, q));
+        strip = stripBox(people.map((p, i) => h("button", { type: "button", class: "tx-cat" + (p.id === f.person ? " on" : ""), style: { "--c": COLORS[(p.sort || i) % COLORS.length] }, "aria-pressed": String(p.id === f.person), on: { click: () => { f.person = p.id; const la = loanAccount(p); if (la) f.account = la; attn = false; f.adding = false; err.textContent = ""; draw(); pulse(); } } },
+          h("span", { class: "tx-cat-ico letter" }, p.name.charAt(0).toUpperCase()), h("span", { class: "tx-cat-name" }, p.name))),
+          h("button", { type: "button", class: "tx-cat all" + (f.adding ? " on" : ""), "aria-expanded": String(!!f.adding), on: { click: () => { f.adding = !f.adding; err.textContent = ""; draw(); if (f.adding) { const n = document.getElementById("f-newp"); if (n) n.focus(); } } } },
+            h("span", { class: "tx-cat-ico" }, icon("plus", "ico sm")), h("span", { class: "tx-cat-name" }, "New")));
         const choice = (mode, label) => h("button", { type: "button", class: "tx-tab" + (f.lmode === mode ? " on" : ""), on: { click: () => { f.lmode = mode; draw(); } } }, label);
-        pickArea = h("section", { class: "tx-pick" + (attn ? " attn" : "") },
-          h("h3", null, "With who?"),
-          h("div", { class: "bubbles" },
-            people.map((p, i) => h("button", { type: "button", class: "bubble" + (p.id === f.person ? " on" : ""), style: { "--c": COLORS[(p.sort || i) % COLORS.length] }, on: { click: () => { f.person = p.id; const la = loanAccount(p); if (la) f.account = la; attn = false; f.adding = false; draw(); } } },
-              h("span", { class: "bubble-ico letter" }, p.name.charAt(0).toUpperCase()), h("span", { class: "bubble-name" }, p.name))),
-            h("button", { type: "button", class: "bubble more" + (f.adding ? " on" : ""), on: { click: () => { f.adding = !f.adding; draw(); } } }, h("span", { class: "bubble-ico" }, icon("plus", "ico")), h("span", { class: "bubble-name" }, "Someone new"))),
-          f.adding ? h("div", { class: "new-person" },
-            h("input", { id: "f-newp", class: "input", maxlength: "40", autocomplete: "off", placeholder: "Their name", value: f.newName || "", on: { input: e => { f.newName = e.target.value; } } }),
-            h("div", { class: "two" }, [["owes_me", "I gave them"], ["i_owe", "They gave me"]].map(([dir, label]) => h("button", { type: "button", class: "btn alt sm", on: { click: () => {
-              const name = String(f.newName || "").trim().replace(/\s+/g, " ").slice(0, 40);
-              if (!name) return fail(err, "Type the person's name first.", document.getElementById("f-newp"));
-              const p = { id: newId(), name, direction: dir, currency: a.currency, phone: null, share_token: null, sort: Math.max(-1, ...rows("people").map(r => r.sort || 0)) + 1 };
-              put("people", p);
-              f.person = p.id; f.lmode = dir === "owes_me" ? "out" : "in"; f.newName = ""; f.adding = false; attn = false; draw();
-            } } }, label)))) : null,
-          lp ? h("div", { class: "tx-type small" }, choice("out", `${tr("I gave")} ${lp.name}`), choice("in", `${lp.name} ${tr("gave me")}`)) : null);
+        loanMode = lp && !f.adding ? h("div", { class: "tx-type small" }, choice("out", `${tr("I gave")} ${lp.name}`), choice("in", `${lp.name} ${tr("gave me")}`)) : null;
+        newPerson = f.adding ? h("section", { class: "tx-all new-person" },
+          h("div", { class: "tx-all-head" }, h("strong", null, "Someone new"), h("button", { type: "button", class: "tx-all-x", "aria-label": "Close", on: { click: () => { f.adding = false; draw(); } } }, icon("close", "ico sm"))),
+          h("input", { id: "f-newp", class: "input", maxlength: "40", autocomplete: "off", placeholder: "Their name", value: f.newName || "", on: { input: e => { f.newName = e.target.value; } } }),
+          h("div", { class: "two" }, [["owes_me", "I gave them"], ["i_owe", "They gave me"]].map(([dir, label]) => h("button", { type: "button", class: "btn alt sm", on: { click: () => {
+            const name = String(f.newName || "").trim().replace(/\s+/g, " ").slice(0, 40);
+            if (!name) return fail(err, "Type the person's name first.", document.getElementById("f-newp"));
+            const p = { id: newId(), name, direction: dir, currency: a.currency, phone: null, share_token: null, sort: Math.max(-1, ...rows("people").map(r => r.sort || 0)) + 1 };
+            put("people", p);
+            f.person = p.id; f.lmode = dir === "owes_me" ? "out" : "in"; f.newName = ""; f.adding = false; attn = false; stripX = 0; draw(); pulse();
+          } } }, label)))) : null;
       }
 
       const camBtn = f.kind !== "transfer" && !isLoan
@@ -9057,9 +9096,9 @@
         } } }, scanning ? h("span", { class: "spinner", "aria-hidden": "true" }) : icon(f.blob || f.receipt ? "check" : "cam", "ico sm"))
         : null;
       const noteRow = h("label", { class: "tx-note" + (needNote && !f.note.trim() ? " need" : "") }, icon("note", "ico sm"),
-        h("input", { id: "f-note", class: "note-input", maxlength: "200", autocomplete: "off", enterkeyhint: "done", placeholder: noteHint, value: f.note, "aria-label": "Note",
-          on: { input: e => { f.note = e.target.value; if (f.note.trim()) err.textContent = ""; e.target.parentNode.classList.toggle("need", needNote && !f.note.trim()); }, keydown: e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } },
-            focus: () => { clearTimeout(body.__noteT); body.classList.add("noting"); const sb = body.closest(".sheet-body"); if (sb) requestAnimationFrame(() => { sb.scrollTop = 0; }); },
+        h("input", { id: "f-note", class: "note-input", maxlength: "200", autocomplete: "off", enterkeyhint: "done", placeholder: needNote ? tr(noteHint) : `${tr(noteHint)} ${tr("(optional)")}`, value: f.note, "aria-label": "Note",
+          on: { input: e => { f.note = e.target.value; if (f.note.trim()) err.textContent = ""; e.target.parentNode.classList.toggle("need", needNote && !f.note.trim()); refresh(); }, keydown: e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } },
+            focus: () => { clearTimeout(body.__noteT); if (panel !== "none") { panel = "none"; draw(); } body.classList.add("noting"); },
             blur: () => { clearTimeout(body.__noteT); body.__noteT = setTimeout(() => body.classList.remove("noting"), 120); } } }),
         camBtn, scanInput, receiptInput);
       const sugs = (() => {
@@ -9073,47 +9112,31 @@
         }
         const list = [...cnt.values()].sort((p, q) => q.c - p.c).slice(0, 8);
         if (!list.length) return null;
-        return h("div", { class: "tx-sugs" }, list.map(o => { const pick = () => { const inp = document.getElementById("f-note"); f.note = o.n; if (inp) { inp.value = o.n; inp.parentNode.classList.remove("need"); } err.textContent = ""; }; return h("button", { type: "button", class: "tx-sug", on: {
+        return h("div", { class: "tx-sugs" }, list.map(o => { const pick = () => { const inp = document.getElementById("f-note"); f.note = o.n; if (inp) { inp.value = o.n; inp.parentNode.classList.remove("need"); } err.textContent = ""; refresh(); }; return h("button", { type: "button", class: "tx-sug", on: {
           pointerdown: e => { e.preventDefault(); e.currentTarget.__p = { x: e.clientX, y: e.clientY, sl: e.currentTarget.parentNode.scrollLeft }; },
           pointercancel: e => { e.currentTarget.__p = null; },
           pointerup: e => { const p = e.currentTarget.__p; e.currentTarget.__p = null; if (!p || Math.abs(e.clientX - p.x) > 8 || Math.abs(e.clientY - p.y) > 8 || Math.abs(e.currentTarget.parentNode.scrollLeft - p.sl) > 2) return; pick(); },
           mousedown: e => e.preventDefault(),
           click: e => { e.preventDefault(); if (e.detail === 0) pick(); } } }, o.n); }));
       })();
-      const repeatChip = !x && !adj && (f.kind === "expense" || f.kind === "income")
-        ? h("button", { type: "button", class: "tx-mini" + (f.repeat ? " on" : ""), "aria-pressed": String(f.repeat), on: { click: () => { f.repeat = !f.repeat; f.repeatTouched = true; draw(); } } }, icon("repeat", "ico sm"), "Every month")
-        : null;
 
-      const v0 = parseAmt(f.amount);
-      const selCat = (f.kind === "expense" || f.kind === "income") && f.category ? cat(f.category) : null;
-      const catChip = step === "amt" && v0 && selCat ? h("button", { type: "button", class: "tx-catchip", style: { "--c": selCat.color }, on: { click: () => goStep("det") } }, h("span", { class: "bubble-ico" }, catGlyph(selCat, "ico sm")), h("span", null, selCat.name), icon("fwd", "ico sm")) : null;
-      const sign = f.kind === "expense" ? "−" : f.kind === "income" ? "+" : "";
-      const back = h("button", { type: "button", class: "tx-back", "aria-label": "Change the amount", on: { click: () => goStep("amt") } },
-        h("span", { class: "tx-back-ico" }, icon("back", "ico sm")),
-        h("span", { class: "tx-back-amt num" }, `${sign}${fmt(v0 || 0, cur, { show: true })}`),
-        h("span", { class: "tx-back-sub" }, `${isMove ? `${a.name} → ${to ? to.name : ""}` : a.name} · ${tr(dateText)}`));
-      const extras = repeatChip || scanning ? h("div", { class: "tx-extras" }, repeatChip, scanning ? h("small", { class: "hint" }, "Reading the receipt…") : null) : null;
-      const crossField = cross && !xf ? h("label", { class: "field" }, h("span", null, `${to.name} receives (${curSymbol(to.currency)})`), toInput, h("span", { class: "hint" }, `At ${fmt(1, cur, { show: true })} = ${fmt(convert(1, cur, to.currency), to.currency, { show: true })}. Change it if you got a different rate.`)) : null;
-      const kids = step === "amt" ? [
+      const orbC = selOrb();
+      const hero = h("div", { class: "tx-hero" + (xf ? " xfer" : ""), style: { "--orb": orbC } }, h("span", { class: "tx-orb", "aria-hidden": "true" }), h("div", { class: "tx-amount" }, display, preview), xf ? null : afterEl, xfBox, metas);
+      heroEl = hero;
+      const kids = [
         top, menu,
-        h("div", { class: "tx-hero" + (xf ? " xfer" : "") }, h("div", { class: "tx-amount" }, display, preview), xf ? null : afterEl, xfBox, metas, catChip),
+        hero,
         look,
         panelEl ? h("div", { class: "panel list inline" }, panelEl) : null,
+        allPanel ? null : strip,
+        loanMode,
+        allPanel || newPerson ? null : noteRow,
+        allPanel || newPerson ? null : sugs,
+        scanning ? h("small", { class: "hint" }, "Reading the receipt…") : null,
         err,
-        h("div", { class: "panel tx-pad" }, pad)
-      ] : [
-        back,
-        look,
-        pickArea,
-        crossField,
-        noteRow,
-        sugs,
-        extras,
-        err
+        allPanel || newPerson || h("div", { class: "panel tx-pad" }, pad)
       ];
-      body.dataset.step = step;
-      if (lastStep !== step) { body.classList.remove("fwd", "bwd"); void body.offsetWidth; body.classList.add(step === "det" ? "fwd" : "bwd"); lastStep = step; }
-      if (step === "amt") body.classList.remove("noting");
+      body.dataset.step = "amt";
       keepFocus(() => body.replaceChildren(...kids.filter(Boolean)));
       refresh();
     };
@@ -9125,10 +9148,9 @@
       err.textContent = "";
       const a = acc(f.account);
       const amount = parseAmt(f.amount);
-      if (!amount) { if (step !== "amt") goStep("amt"); fail(null, "Type the amount on the number pad first.", body.querySelector(".amount-display")); return; }
-      if (step === "amt" && !canSave()) { goStep("det"); return; }
-      if ((f.kind === "expense" || f.kind === "income") && !f.category) { attn = true; draw(); fail(err, f.kind === "expense" ? "Pick what it was for." : "Pick where it came from.", body.querySelector(".tx-pick")); return; }
-      if (f.kind === "loan" && !loanPerson()) { attn = true; draw(); fail(err, "Pick who it's with.", body.querySelector(".tx-pick")); return; }
+      if (!amount) { panel = "none"; f.adding = false; draw(); fail(null, "Type the amount on the number pad first.", body.querySelector(".amount-display")); return; }
+      if ((f.kind === "expense" || f.kind === "income") && !f.category) { attn = true; catQ = ""; panel = "cats"; draw(); return; }
+      if (f.kind === "loan" && !loanPerson()) { attn = true; draw(); fail(err, "Pick who it's with.", body.querySelector(".tx-strip")); return; }
       if (!DATE_RE.test(f.date)) { fail(err, "Pick a date."); return; }
       if (noteRule(f) && !x && f.kind !== "transfer" && !f.note.trim()) { fail(err, f.adjust ? (f.kind === "income" ? "Write where this money came from." : "Write what this money was used for.") : "Write a short note so you remember what it was."); const n = document.getElementById("f-note"); if (n) n.focus(); return; }
       if (f.adjust && !x && !f.category) { attn = true; draw(); fail(err, f.kind === "income" ? "Pick what kind of money this is." : "Pick what it was spent on."); return; }
