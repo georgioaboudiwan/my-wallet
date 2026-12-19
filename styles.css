@@ -3732,3 +3732,7 @@ html[lang="ar"] .xf-k { font-size: 12px; }
 .chg-sum { margin: 2px 0 0; font: 500 13px var(--ui); color: var(--muted); }
 .chg-sum b { color: var(--ink); font-family: var(--nums); }
 .chg-sum b.neg { color: var(--neg, #e5484d); font-family: var(--ui); }
+.txn .tx-hero .tx-metas .tx-chip > span { min-width: 0; }
+.txn .tx-hero .tx-metas:has(.tx-chg) { gap: 6px; }
+.txn .tx-hero .tx-metas:has(.tx-chg) .tx-chip:not(.tx-rep) > .ico.sm:last-child { display: none; }
+.txn .tx-hero .tx-metas:has(.tx-chg) .tx-chip:not(.tx-rep) { padding-inline-end: 12px; }
