@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.102.0";
+  const VERSION = "3.103.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -854,6 +854,20 @@
     return { cat: sc, rule, account: pickAcc, amount, day };
   }
   const salaryOn = () => rows("rules").some(r => r.active && isSalaryRule(r));
+  const EARLY_DAYS = 10;
+  const dayGap = (a, b) => Math.round((Date.parse(b + "T12:00:00") - Date.parse(a + "T12:00:00")) / 864e5);
+  const earlySalary = (on = today()) => rows("rules").filter(r => r.active && !r.deleted_at && acc(r.account_id) && DATE_RE.test(r.next_on) && isSalaryRule(r)
+    && r.next_on > on && dayGap(on, r.next_on) <= EARLY_DAYS && !S.data.transactions.has(`${r.id}@${r.next_on}`)).sort((a, b) => a.next_on < b.next_on ? -1 : 1)[0] || null;
+  function salaryMatch(f, a, amt) {
+    if (f.kind !== "income" || !a || !(amt > 0) || !DATE_RE.test(f.date) || f.date > today()) return null;
+    const r = earlySalary(f.date);
+    if (!r) return null;
+    if (isSalaryCat(cat(f.category))) return r;
+    if (f.category && cat(f.category) && cat(f.category).kind === "income") return null;
+    const want = Number(r.amount), got = convert(amt, a.currency, r.currency || acc(r.account_id).currency);
+    return want > 0 && Math.abs(got - want) <= want * 0.15 ? r : null;
+  }
+  const salaryGotEarly = r => rows("transactions").find(t => t.rule_id === r.id && t.kind === "income" && monthOf(t.occurred_on) === thisMonth() && String(t.id).startsWith(r.id + "@") && t.id.slice(r.id.length + 1) > t.occurred_on) || null;
   function firstPayday(day) {
     const t = today();
     const [y, m] = t.split("-").map(Number);
@@ -3421,6 +3435,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.103.0", items: [
+      ["", "Salary paid early", "Salary rules only asked on or after payday. Now: Plan → income card shows Paid early? with Got it today when an active salary rule's next payday is 1-10 days away and not logged yet; it calls confirmSalary (dated today, id rule@payday, next_on moves a month), then shows “<Month> salary received · date”. Add entry: a new income whose date is before an upcoming payday (within 10 days) and whose category is Salary, or with no other income category and an amount within 15% of the salary, gets a green line “Is this your <Month> salary?” (Yes / No). Yes picks the Salary category if none, saves the entry with id rule@payday and rule_id, moves the rule to next month, and Undo on the save island restores the rule. Payday then never asks again for that month."]
+    ] },
     { v: "3.102.0", items: [
       ["", "Add entry on one screen", "txnSheet no longer has two steps (amt/det). Amount, account, date, Monthly toggle, a category strip (8 most used in 90 days, stable order for the sheet, a picked category from All moves to the front), note and the pad are all on one screen. Tapping any category in the strip switches instantly, even while typing the note. All opens a full grid (search, More categories) in place of the pad. The save button names what is missing (Pick what it was for, Add a note to save) and tapping it opens the grid or focuses the note. Loans use the same strip for people with a New button; transfers keep From/To and get the note row. New look: no green card, thin floating amount over a dotted orb that takes the picked category's colour (@property --orb transition), glass chips with light rim and dark edge, gradient Save pill with a circled arrow."],
       ["", "Notes chosen in Categories", "The note list moved from Entries and defaults to Categories: a Notes group with the Ask for a note switch, and a Note switch on each category row (green = a note is asked). Same noteSkip setting underneath, only shown the right way round. Spending and income categories with the same name are no longer mixed in one chip list. Entries and defaults now links to it."]
@@ -3787,6 +3804,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.103.0", items: [
+      ["work", "Salary came early? One tap", "Got paid before payday? Tap Got it today in Plan, or just add it with +. The app asks if it's your salary, and payday won't add it twice."]
+    ] },
     { v: "3.102.0", items: [
       ["note", "A new way to add", "Everything is on one screen now. Your categories stay right above the number pad, so you can switch to another one with a single tap at any time. The amount floats over a glow that takes the color of the category you picked."],
       ["tag", "Notes, the clear way", "Choose which categories ask for a note right in Categories: a green Note switch on each one means a note is asked."]
@@ -5720,6 +5740,12 @@
         h("span", { class: "row-main" }, h("span", { class: "row-title" }, sr ? "Salary added on payday" : "Add my salary to my account every month"),
           h("span", { class: "row-sub wrap" }, sr && sa ? `${fmt(Number(sr.amount), sr.currency, { show: true })} → ${sa.name} · ${tr("day")} ${sr.day}` : "We ask you on payday, then add it")),
         h("span", { class: "sal-go" }, tr(sr ? "Change" : "Set up"))));
+      const early = sr && earlySalary();
+      const got = sr && !early && salaryGotEarly(sr);
+      if (early && early.id === sr.id) kids.push(h("div", { class: "sal-early" },
+        h("span", { class: "sal-early-txt" }, h("strong", null, "Paid early?"), h("small", null, `Payday is ${tr(dayLabel(sr.next_on))}`)),
+        h("button", { type: "button", class: "btn sm", on: { click: () => { track("add", "salary_early"); confirmSalary(sr, Number(sr.amount)); } } }, icon("check", "ico sm"), h("span", null, "Got it today"))));
+      else if (got) kids.push(h("p", { class: "sal-got" }, icon("check", "ico sm"), h("span", null, `${monthName(thisMonth())} salary received · ${tr(dayLabel(got.occurred_on))}`)));
     }
     const changes = Object.entries(st.incomeSteps).sort();
     if (tab === "fixed" && changes.length) {
@@ -8794,6 +8820,12 @@
       if (at >= since && at > dupAt) { dup = t; dupAt = at; }
     }
     if (dup) return f.okDup === dup.id ? null : { k: "dup", t: dup };
+    if (f.kind === "income") {
+      const r = salaryMatch(f, a, amt);
+      if (r && f.salRule === r.id) return { k: "salok", r };
+      if (r && f.okSal !== r.id) return { k: "sal", r };
+      return null;
+    }
     if (f.kind !== "expense" || !f.category || f.okBig === f.category + ":" + amt) return null;
     const cutoff = ymd(new Date(Date.now() - 180 * 864e5));
     const vals = rows("transactions").filter(t => t.kind === "expense" && t.category_id === f.category && t.occurred_on >= cutoff && !t.rule_id).map(txMain).sort((p, q) => p - q);
@@ -8925,9 +8957,19 @@
         if (look.dataset.key === key) return;
         look.dataset.key = key;
         look.hidden = !r;
+        look.classList.toggle("sal", !!r && (r.k === "sal" || r.k === "salok"));
         if (!r) return look.replaceChildren();
         const btn = (label, fn, go) => h("button", { type: "button", class: "look-btn" + (go ? " go" : ""), on: { click: fn } }, label);
-        if (r.k === "dup") {
+        if (r.k === "sal" || r.k === "salok") {
+          const sr = r.r, m = monthName(sr.next_on.slice(0, 7));
+          look.replaceChildren(h("span", { class: "look-ico" }, icon(r.k === "salok" ? "check" : "work", "ico sm")),
+            r.k === "sal"
+              ? h("div", { class: "look-main" }, h("strong", null, `Is this your ${m} salary?`), h("small", { class: "num" }, `Payday is ${tr(dayLabel(sr.next_on))} · ${fmt(Number(sr.amount), sr.currency, { show: true })}`))
+              : h("div", { class: "look-main" }, h("strong", null, `Counted as your ${m} salary`), h("small", null, "Payday won't add it again.")),
+            h("div", { class: "look-btns" }, r.k === "sal"
+              ? [btn("No", () => { f.okSal = sr.id; paintLook(); }), btn("Yes", () => { f.salRule = sr.id; if (!f.category && cat(sr.category_id)) { f.category = sr.category_id; draw(); } else paintLook(); }, true)]
+              : btn("Undo", () => { f.salRule = null; f.okSal = sr.id; paintLook(); })));
+        } else if (r.k === "dup") {
           const t = r.t, c = cat(t.category_id);
           const when = dfmt({ hour: "numeric", minute: "2-digit" }).format(new Date(t.created_at));
           look.replaceChildren(h("span", { class: "look-ico" }, icon("repeat", "ico sm")),
@@ -9193,8 +9235,10 @@
       }
       if (x && x.receipt && !f.receipt) dropReceipt(x.receipt);
       const sameRate = x && x.currency === a.currency && Number(x.rate) > 0;
+      const salM = !x && !f.adjust && f.salRule ? salaryMatch(f, a, roundCur(amount, a.currency)) : null;
+      const salR = salM && salM.id === f.salRule ? salM : null;
       const row = {
-        id: x ? x.id : newId(),
+        id: x ? x.id : salR ? `${salR.id}@${salR.next_on}` : newId(),
         kind: f.kind, amount: roundCur(amount, a.currency), currency: a.currency,
         rate: sameRate ? Number(x.rate) : rateOf(a.currency),
         account_id: a.id,
@@ -9204,11 +9248,12 @@
         note: f.note.trim().slice(0, 200) || null,
         occurred_on: f.date,
         receipt: f.kind === "transfer" ? null : f.receipt,
-        rule_id: x ? x.rule_id || null : null,
+        rule_id: x ? x.rule_id || null : salR ? salR.id : null,
         created_at: x ? x.created_at : new Date().toISOString()
       };
       const items = [];
-      if (f.repeat && !x && f.kind !== "transfer") {
+      if (salR) items.push({ t: "rules", r: { ...salR, next_on: nextMonthDay(salR.next_on, salR.day) } });
+      else if (f.repeat && !x && f.kind !== "transfer") {
         const day = Math.min(28, Number(f.date.slice(8)) || 1);
         const ruleId = newId();
         row.rule_id = ruleId;
@@ -9236,7 +9281,8 @@
         return toast(x ? "Entry updated." : `${{ expense: "Expense", income: "Income", transfer: "Transfer" }[f.kind]} saved · ${fmt(row.amount, row.currency, { show: true })}`);
       }
       const undoItems = [{ t: "transactions", r: row, del: true }];
-      for (const it of items) if (it.t === "rules" && it.r.id === row.rule_id) undoItems.push({ t: "rules", r: it.r, del: true });
+      if (salR) { undoItems.push({ t: "rules", r: salR }); track("add", "salary_early_add"); }
+      else for (const it of items) if (it.t === "rules" && it.r.id === row.rule_id) undoItems.push({ t: "rules", r: it.r, del: true });
       if (paidBill) undoItems.push({ t: "rules", r: paidBill });
       saveIsland({ row, before, after, crossed, overPlan, safeBefore, safeAfter: inMonth ? safeToSpend() : null, planBefore, planAfter: inMonth ? planFor(thisMonth()) : null, undoItems });
     });
