@@ -52,7 +52,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.103.0";
+  const VERSION = "3.104.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3422,6 +3422,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.104.0", items: [
+      ["", "Orbit with Money / Investments / Both", "The trend line on the Home card is replaced by orbitView: a 270° ring from the 30-day low to the 30-day high with a marker at today, the percentage in the middle, and 30-day high / low boxes with their dates (static SVG, no animation). A three-way switch picks Money, Investments or Both. Investments history: pfHistRecord stores one value per day in local store pfHist (max 400 days, only when no holding is missing a price); pfSeries carries the last known value forward and the earliest one backward, with a note saying since when it is tracked. Both = money + investments per day. The switch finds its slot from the tapped button (Home is morphed in place). Mode kept in store nwMode. Without investments the card shows the same Orbit for money."],
+    ] },
     { v: "3.103.0", items: [
       ["", "One card for everything you own", "The stacked wallet (Portfolio tab behind Total balance, swap, flip to the back) is gone. With investments the Home card shows Everything you own (money + pfStats().value) in thin type, the money/investments split bar, a Money box (scrub target: .hero-label/.hero-total live inside it, so scrubbing the trend shows that day's money there) that scrolls to Your accounts, an Investments box with all-time change that opens portfolioSheet, to collect / to repay pills, and the money trend. Without investments it is the plain Total balance card. Colour: emerald-sapphire aurora card, gold Portfolio, each account card in its own deep colour with a dotted glow, tinted glass panels; no chip or guilloche."],
       ["", "Speed", "The + button animation (border-radius morph, conic spin, blurred halo) ran forever on every screen and repainted each frame; it now plays once. Ask Gio sheen, Gio sparkle, trend dot pulse, live dot, aurora drift and nudges play 3 times then rest. Card sweeps removed. The Add screen orb no longer spins. backdrop-filter removed where it sat on a plain background (Home panels, Add screen controls)."]
@@ -3792,6 +3795,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.104.0", items: [
+      ["chart", "Where you stand this month", "The line on your Home card is now a ring: it shows where you are today between your lowest and highest point of the last 30 days, with both next to it. Switch it between your money, your investments and both. Your investments' history builds up day by day from now on."],
+    ] },
     { v: "3.103.0", items: [
       ["card", "One card for everything you own", "Home now shows all your money and investments on one card: the total, how it splits, and your money over the last 30 days. Tap Money to see your accounts or Investments to open your portfolio."],
       ["bolt", "Faster and smoother", "Animations that kept running in the background now play once and rest, so the app stays quicker and easier on your battery."]
@@ -4516,49 +4522,129 @@
     trendMemo.k = k; trendMemo.v = v;
     return v;
   }
-  function trendView(tr0, hero) {
+  // Portfolio value, one number per day, kept on this phone so the Home chart can show investments over time.
+  function pfHistRecord(v) {
+    if (!(v > 0)) return;
+    const d = today(), h0 = store.get("pfHist", {}), was = h0 && typeof h0 === "object" ? h0 : {};
+    const r = Math.round(v * 100) / 100;
+    if (was[d] === r) return;
+    const next = { ...was, [d]: r };
+    const keys = Object.keys(next).filter(k => DATE_RE.test(k)).sort();
+    for (const k of keys.slice(0, Math.max(0, keys.length - 400))) delete next[k];
+    store.set("pfHist", next);
+  }
+  function pfSeries(dates, now) {
+    const hist = store.get("pfHist", {}) || {};
+    const keys = Object.keys(hist).filter(k => DATE_RE.test(k) && Number(hist[k]) > 0).sort();
+    let j = -1, first = null;
+    const vals = dates.map((d, i) => {
+      if (i === dates.length - 1) return now;
+      while (j + 1 < keys.length && keys[j + 1] <= d) j++;
+      if (j >= 0) return Number(hist[keys[j]]);
+      return null;
+    });
+    for (let i = 0; i < vals.length; i++) if (vals[i] != null) { first = i; break; }
+    const firstVal = first == null ? now : vals[first];
+    const filled = vals.map(v => v == null ? firstVal : v);
+    return { dates, vals: filled, since: first == null || first === dates.length - 1 ? today() : dates[first], full: first === 0 };
+  }
+  // Orbit: where today sits between the lowest and highest point of the last 30 days (no chart).
+  function orbitView(tr0, opt = {}) {
     const { dates, vals } = tr0, n = vals.length;
-    let lo = Math.min(...vals), hi = Math.max(...vals);
-    if (hi - lo < 1e-6) { lo -= 1; hi += 1; }
-    const W = 300, H = 64, XR = 0.9, y = v => 10 + (1 - (v - lo) / (hi - lo)) * (H - 22);
-    const pts = vals.map((v, i) => [i / (n - 1) * W * XR, y(v)]);
-    let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
-    for (let i = 1; i < n; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], mx = (x0 + x1) / 2; d += ` C${mx.toFixed(1)} ${y0.toFixed(1)} ${mx.toFixed(1)} ${y1.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`; }
+    let iLo = 0, iHi = 0;
+    for (let i = 1; i < n; i++) { if (vals[i] < vals[iLo]) iLo = i; if (vals[i] >= vals[iHi]) iHi = i; }
+    const lo = vals[iLo], hi = vals[iHi], now = vals[n - 1];
+    const flat = hi - lo < 0.5;
+    const pct = flat ? 1 : Math.max(0, Math.min(1, (now - lo) / (hi - lo)));
+    const kind = opt.kind || "m";
+    const R = 52, C = 2 * Math.PI * R, ARC = C * 0.75, SZ = 132, c = SZ / 2;
     const NS = "http://www.w3.org/2000/svg", mk = (t, a) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; };
-    const svg = mk("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", class: "ht-svg", "aria-hidden": "true" });
+    const svg = mk("svg", { viewBox: `0 0 ${SZ} ${SZ}`, class: "ob-svg", "aria-hidden": "true" });
+    const gid = "obG" + kind;
+    const g = mk("linearGradient", { id: gid, x1: "0", y1: "1", x2: "1", y2: "0" });
+    const [c0, c1] = kind === "p" ? ["#ffe3a0", "#d9a440"] : ["#3ee8a5", "#ffd36e"];
+    g.append(mk("stop", { offset: "0", "stop-color": c0 }), mk("stop", { offset: "1", "stop-color": c1 }));
+    const defs = mk("defs", {}); defs.append(g);
+    const rot = `rotate(135 ${c} ${c})`;
+    const len = Math.max(0.001, ARC * pct);
+    const prog = mk("circle", { cx: String(c), cy: String(c), r: String(R), fill: "none", stroke: `url(#${gid})`, "stroke-width": "10", "stroke-linecap": "round", "stroke-dasharray": `${len.toFixed(1)} ${C.toFixed(1)}`, transform: rot, class: "ob-prog" });
+    const ang = (135 + 270 * pct) * Math.PI / 180, mx = c + R * Math.cos(ang), my = c + R * Math.sin(ang);
+    svg.append(defs,
+      mk("circle", { cx: String(c), cy: String(c), r: String(R), fill: "none", class: "ob-track", "stroke-width": "10", "stroke-linecap": "round", "stroke-dasharray": `${ARC.toFixed(1)} ${C.toFixed(1)}`, transform: rot }),
+      prog,
+      mk("circle", { cx: mx.toFixed(1), cy: my.toFixed(1), r: "9", class: "ob-halo" }),
+      mk("circle", { cx: mx.toFixed(1), cy: my.toFixed(1), r: "5.5", class: "ob-mark" }));
+    const when = i => i === n - 1 ? tr("Today") : dayLabel(dates[i]);
+    const box = (label, i, cls) => h("div", { class: "ob-box " + cls }, h("small", null, `${tr(label)} · ${when(i)}`), h("b", { class: "num" }, money(vals[i])));
+    return h("div", { class: "orbit k-" + kind },
+      h("div", { class: "ob-ring" }, svg,
+        h("div", { class: "ob-mid" }, h("strong", { class: "num" }, flat ? "—" : `${Math.round(pct * 100)}%`), h("small", null, flat ? tr("Steady") : pct >= 0.995 ? tr("at your high") : pct <= 0.005 ? tr("at your low") : tr("up from your low")))),
+      h("div", { class: "ob-side" }, box("30-day high", iHi, "hi"), box("30-day low", iLo, "lo")));
+  }
+  // Dot-matrix chart: one column of small dots per day. Older days fade, today glows, dragging lights up a day.
+  // Stacked mode (opt.split) draws money (emerald) under investments (gold) in each column.
+  function trendView(tr0, opt = {}) {
+    const { dates, vals } = tr0, n = vals.length;
+    const SEL = { lab: opt.lab || ".hero-label", tot: opt.tot || ".hero-total", dl: opt.dl || ".hero-delta" };
+    const kind = opt.kind || "m";
+    const W = 360, H = 70, STEP = 12, BW = 8, DOT = 4.2, TOPPAD = 6;
+    const cols = Math.min(n, Math.floor(W / STEP));
+    const off = n - cols;
+    const v = vals.slice(off), dd = dates.slice(off);
+    const x0 = W - cols * STEP + (STEP - BW) / 2;
+    let lo = Math.min(...v), hi = Math.max(...v);
+    if (hi - lo < 1e-6) { lo -= Math.max(1, Math.abs(hi) * .02); hi += Math.max(1, Math.abs(hi) * .02); }
+    const base = lo - (hi - lo) * 0.7;
+    const hOf = x => Math.max(DOT * 2, Math.round(((x - base) / (hi - base)) * (H - TOPPAD) / DOT) * DOT);
+    const NS = "http://www.w3.org/2000/svg", mk = (t, a) => { const e = document.createElementNS(NS, t); for (const [k, val] of Object.entries(a)) e.setAttribute(k, val); return e; };
+    const svg = mk("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "xMaxYMax meet", class: "ht-svg dots", "aria-hidden": "true" });
     const defs = mk("defs", {});
-    const g = mk("linearGradient", { id: "htFill", x1: "0", y1: "0", x2: "0", y2: "1" });
-    g.append(mk("stop", { offset: "0", "stop-color": "#f5c451", "stop-opacity": ".32" }), mk("stop", { offset: "1", "stop-color": "#f5c451", "stop-opacity": "0" }));
-    const gl = mk("linearGradient", { id: "htLine", x1: "0", y1: "0", x2: "1", y2: "0" });
-    gl.append(mk("stop", { offset: "0", "stop-color": "#3ee8a5" }), mk("stop", { offset: "1", "stop-color": "#f5c451" }));
-    defs.append(g, gl);
-    svg.append(defs, mk("path", { d: d + ` L${W} ${pts[n - 1][1].toFixed(1)} L${W} ${H} L0 ${H} Z`, class: "ht-area", fill: "url(#htFill)" }), mk("path", { d, class: "ht-line", fill: "none", stroke: "url(#htLine)", "stroke-width": "2.4", "stroke-linecap": "round", "vector-effect": "non-scaling-stroke" }));
-    let saved = null;
-    const cur = h("i", { class: "ht-cur" }), dot = h("i", { class: "ht-dot", style: { left: XR * 100 + "%", top: (pts[n - 1][1] / H * 100).toFixed(1) + "%" } });
+    const pat = (id, color) => { const p = mk("pattern", { id, patternUnits: "userSpaceOnUse", x: String(x0), y: String(H % DOT), width: String(STEP), height: String(DOT) }); p.append(mk("circle", { cx: String(BW / 2), cy: String(DOT / 2), r: "1.45", fill: color })); return p; };
+    defs.append(pat("dmM", "#4ff0b0"), pat("dmP", "#ffd36e"));
+    svg.append(defs);
+    const colsG = mk("g", {});
+    const bars = [];
+    for (let i = 0; i < cols; i++) {
+      const x = x0 + i * STEP, ht = hOf(v[i]);
+      const g = mk("g", { class: "dm-col" + (i === cols - 1 ? " now" : ""), style: `opacity:${(0.28 + 0.6 * (i / Math.max(1, cols - 1))).toFixed(2)}` });
+      if (opt.split) {
+        const a = opt.split.a[off + i], b = opt.split.b[off + i];
+        const share = a + b > 0 ? Math.max(0, Math.min(1, a / (a + b))) : 1;
+        const hm = Math.round(ht * share / DOT) * DOT;
+        g.append(mk("rect", { x: String(x), y: String(H - hm), width: String(BW), height: String(hm), fill: "url(#dmM)" }),
+          mk("rect", { x: String(x), y: String(H - ht), width: String(BW), height: String(ht - hm), fill: "url(#dmP)" }));
+      } else g.append(mk("rect", { x: String(x), y: String(H - ht), width: String(BW), height: String(ht), fill: kind === "p" ? "url(#dmP)" : "url(#dmM)" }));
+      g.append(mk("rect", { x: String(x - 1), y: String(H - ht - 3), width: String(BW + 2), height: "2", rx: "1", class: "dm-cap", fill: kind === "p" ? "#ffe3a0" : opt.split ? "#ffe3a0" : "#b6ffe0" }));
+      bars.push(g); colsG.append(g);
+    }
+    svg.append(colsG);
+    let saved = null, hiCol = null;
     const at = (e, el) => {
-      const r = el.getBoundingClientRect(), i = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width * XR))) * (n - 1));
-      const card = el.closest(".hero"), lab = card.querySelector(".hero-label"), tot = card.querySelector(".hero-total"), dl = card.querySelector(".hero-delta");
+      const r = el.getBoundingClientRect(), sc = Math.min(r.width / W, r.height / H), left = r.right - W * sc;
+      const i = Math.max(0, Math.min(cols - 1, Math.floor(((e.clientX - left) / sc - (x0 - (STEP - BW) / 2)) / STEP)));
+      const card = el.closest(".hero"), lab = card.querySelector(SEL.lab), tot = card.querySelector(SEL.tot), dl = card.querySelector(SEL.dl);
+      if (!lab || !tot) return;
       if (!saved) saved = { lab: lab.textContent, tot: tot.textContent, dl: dl ? dl.style.visibility : "" };
-      lab.textContent = i === n - 1 ? tr("Today") : dayLabel(dates[i]);
-      tot.textContent = money(vals[i]);
+      lab.textContent = i === cols - 1 ? tr("Today") : dayLabel(dd[i]);
+      tot.textContent = money(v[i]);
       if (dl) dl.style.visibility = "hidden";
-      el.style.setProperty("--cx", (i / (n - 1) * XR * 100).toFixed(2) + "%");
-      el.style.setProperty("--cy", (pts[i][1] / H * 100).toFixed(1) + "%");
+      if (hiCol !== i) { if (hiCol != null) bars[hiCol].classList.remove("hi"); bars[i].classList.add("hi"); hiCol = i; }
       el.classList.add("scrub");
     };
     const end = el => {
       if (!saved) return;
       const card = el.closest(".hero");
-      if (card) { card.querySelector(".hero-label").textContent = saved.lab; card.querySelector(".hero-total").textContent = saved.tot; const dl = card.querySelector(".hero-delta"); if (dl) dl.style.visibility = saved.dl; }
+      if (card) { const lab = card.querySelector(SEL.lab), tot = card.querySelector(SEL.tot), dl = card.querySelector(SEL.dl); if (lab) lab.textContent = saved.lab; if (tot) tot.textContent = saved.tot; if (dl) dl.style.visibility = saved.dl; }
       saved = null;
+      if (hiCol != null) { bars[hiCol].classList.remove("hi"); hiCol = null; }
       el.classList.remove("scrub");
     };
-    return h("div", { class: "hero-trend", on: {
+    return h("div", { class: "hero-trend dm k-" + (opt.split ? "b" : kind), on: {
       pointerdown(e) { if (S.hidden) return; this.__down = e.clientX; },
       pointermove(e) { if (S.hidden || this.__down == null) return; if (saved || Math.abs(e.clientX - this.__down) > 4) at(e, this); },
-      pointerup(e) { if (this.__down != null && !saved && !S.hidden) { at(e, this); setTimeout(() => end(this), 1400); } else end(this); this.__down = null; },
+      pointerup(e) { if (this.__down != null && !saved && !S.hidden) { at(e, this); clearTimeout(this.__endT); this.__endT = setTimeout(() => end(this), 1400); } else end(this); this.__down = null; },
       pointercancel() { end(this); this.__down = null; },
-      pointerleave() { end(this); this.__down = null; } } }, svg, cur, dot);
+      pointerleave() { end(this); this.__down = null; } } }, svg);
   }
   function flipCard(el) {
     if (!el || el.__flipping) return;
@@ -4950,7 +5036,7 @@
         h("p", { class: "hero-total num" }, money(total)),
         deltaEl,
         h("div", { class: "hero-hold" }, holdChips.map(([c, v]) => h("span", { class: "num", title: curInfo(c).name }, fmt(v, c, { compact: true }))), owedPills),
-        trend.moved ? trendView(trend) : null);
+        orbitView(trend));
     } else {
       const share = worth > 0 ? Math.max(0, Math.min(1, total / worth)) : 0.5;
       const pct = pf.cost ? pf.gain / pf.cost * 100 : null;
@@ -4963,17 +5049,43 @@
         deltaEl,
         total > 0 || pfVal > 0 ? h("div", { class: "nw-split", "aria-hidden": "true" }, h("span", { class: "nw-m", style: { flex: String(share) } }), h("span", { class: "nw-p", style: { flex: String(1 - share) } })) : null,
         h("div", { class: "nw-legend" },
-          h("button", { type: "button", class: "nw-box", on: { click: toAccounts } },
+          h("button", { type: "button", class: "nw-box m", on: { click: toAccounts } },
             h("small", null, h("i", { class: "nw-dot m" }), h("span", { class: "hero-label" }, "Money")),
             h("b", { class: "hero-total num" }, money(total)),
             h("small", { class: "nw-sub num" }, holdChips.length > 1 ? holdChips.map(([c, v]) => fmt(v, c, { compact: true })).join(" · ") : `${rows("accounts").filter(a => !a.archived).length} ${tr("accounts")}`)),
-          h("button", { type: "button", class: "nw-box", on: { click: () => portfolioSheet() } },
-            h("small", null, h("i", { class: "nw-dot p" }), h("span", null, "Investments")),
-            h("b", { class: "num" }, money(pfVal, { whole: true })),
+          h("button", { type: "button", class: "nw-box p", on: { click: () => portfolioSheet() } },
+            h("small", null, h("i", { class: "nw-dot p" }), h("span", { class: "nw-l" }, "Investments")),
+            h("b", { class: "num nw-v" }, money(pfVal, { whole: true })),
             h("small", { class: "nw-sub num " + (pct == null ? "" : pct >= 0 ? "up" : "down") }, pct == null ? `${holdings().length} ${tr(holdings().length === 1 ? "asset" : "assets")}` : `${pct >= 0 ? "▲" : "▼"} ${Math.abs(pct).toFixed(1)}% ${tr("all time")}`))),
         owedPills.some(Boolean) ? h("div", { class: "hero-hold" }, owedPills) : null,
-        trend.moved ? h("p", { class: "nw-cap" }, "Money, last 30 days") : null,
-        trend.moved ? trendView(trend) : null);
+        (() => {
+          if (!pf.missing) pfHistRecord(pfVal);
+          const inv = pfSeries(trend.dates, pfVal);
+          const both = { dates: trend.dates, vals: trend.vals.map((v, i) => v + inv.vals[i]) };
+          const MODES = {
+            m: { t: "Money", series: trend, opt: { lab: ".nw-box.m .hero-label", tot: ".nw-box.m .hero-total" } },
+            p: { t: "Investments", series: inv, opt: { lab: ".nw-box.p .nw-l", tot: ".nw-box.p .nw-v", kind: "p" } },
+            b: { t: "Both", series: both, opt: { lab: ".nw-label", tot: ".nw-total", split: { a: trend.vals, b: inv.vals } } }
+          };
+          let mode = store.get("nwMode", "m"); if (!MODES[mode]) mode = "m";
+          // Home is patched in place on re-render, so the switch always works on the elements that are on screen (found from the tapped button), never on captured ones.
+          const noteFor = k => k !== "m" && !inv.full ? (inv.since === today() ? tr("Your investments' history starts today and fills in day by day.") : `${tr("Investments tracked since")} ${dayLabel(inv.since)}.`) : "";
+          const paint = (card, k) => {
+            const seg = card.querySelector(".nw-seg"), slot = card.querySelector(".nw-chart"), note = card.querySelector(".nw-note");
+            if (!seg || !slot || !note) return;
+            for (const b of seg.children) { const on = b.dataset.m === k; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); }
+            slot.replaceChildren(orbitView(MODES[k].series, MODES[k].opt));
+            note.textContent = noteFor(k); note.hidden = !note.textContent;
+          };
+          const segBtns = ["m", "p", "b"].map(k => h("button", { type: "button", class: "nw-seg-b" + (k === mode ? " on" : ""), role: "tab", "aria-selected": String(k === mode), "data-m": k, on: { click: e => {
+            const card = e.currentTarget.closest(".hero"); if (!card || e.currentTarget.classList.contains("on")) return;
+            store.set("nwMode", k); paint(card, k);
+          } } }, MODES[k].t));
+          const nt = noteFor(mode);
+          return [h("div", { class: "nw-head" }, h("div", { class: "nw-seg", role: "tablist" }, segBtns), h("small", { class: "nw-days" }, "30 days")),
+            h("div", { class: "nw-chart", "data-m": mode }, orbitView(MODES[mode].series, MODES[mode].opt)),
+            h("p", { class: "nw-note", hidden: !nt }, nt)];
+        })());
     }
     const wallet = h("div", { class: "wallet" }, balCard);
 
