@@ -3718,3 +3718,17 @@ html[lang="ar"] .xf-k { font-size: 12px; }
 .look.sal::before { background: linear-gradient(#5fd39a, #2e9e6b); }
 .look.sal .look-ico { background: color-mix(in srgb, #2e9e6b 20%, transparent); color: #2e9e6b; }
 .look.sal .look-main strong { color: var(--ink); }
+
+.chg { display: grid; gap: 8px; padding: 12px; border-radius: 18px; background: var(--card); box-shadow: var(--shadow); }
+.chg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.chg-head strong { font: 700 15px var(--ui); color: var(--ink); }
+.chg-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.chg-k { font: 600 14px var(--ui); color: var(--ink); white-space: nowrap; }
+.chg-in { display: flex; align-items: center; gap: 4px; flex: 0 1 170px; min-width: 0; height: 42px; padding: 0 12px; border-radius: 12px; background: var(--sunk); }
+.chg-cur { font: 700 15px var(--nums); color: var(--muted); }
+.chg-in .input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; box-shadow: none; color: var(--ink); font: 700 17px var(--nums); text-align: right; }
+.chg-to { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chg-to small, .chg-into { font: 600 12.5px var(--ui); color: var(--muted); }
+.chg-sum { margin: 2px 0 0; font: 500 13px var(--ui); color: var(--muted); }
+.chg-sum b { color: var(--ink); font-family: var(--nums); }
+.chg-sum b.neg { color: var(--neg, #e5484d); font-family: var(--ui); }

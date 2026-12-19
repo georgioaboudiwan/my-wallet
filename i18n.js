@@ -1,5 +1,16 @@
 window.WALLET_I18N = {
   words: {
+    "Change back, in dollars and lira": ["Monnaie rendue, en dollars et en livres", "الباقي، بالدولار والليرة"],
+    "Paid with a $100 and got dollars and lira back? Tap the coin next to the date, type what came back in each currency. Only the real cost counts as spent, and the change lands in your cash.": ["Payé avec 100 $ et reçu la monnaie en dollars et en livres ? Touchez la pièce à côté de la date et saisissez ce qui vous a été rendu dans chaque devise. Seul le vrai coût compte comme dépense, et la monnaie va dans votre cash.", "دفعت بـ 100$ واسترجعت الباقي بالدولار والليرة؟ اضغط على القطعة النقدية بجانب التاريخ واكتب ما رجع لك بكل عملة. تُحسب الكلفة الحقيقية فقط كمصروف، ويدخل الباقي إلى نقودك."],
+    "Change back": ["Monnaie rendue", "الباقي"],
+    "Change": ["Monnaie", "الباقي"],
+    "Back in": ["Rendu en", "رجع بـ"],
+    "You spent": ["Vous avez dépensé", "صرفت"],
+    "Type what you paid on the pad first.": ["Saisissez d'abord ce que vous avez payé sur le pavé.", "اكتب أولاً ما دفعته على لوحة الأرقام."],
+    "The change is more than what you paid.": ["La monnaie dépasse ce que vous avez payé.", "الباقي أكثر مما دفعت."],
+    "What came back is added to your cash, only the rest counts as spent.": ["Ce qui vous est rendu s'ajoute à votre cash, seul le reste compte comme dépense.", "ما يرجع لك يُضاف إلى نقودك، والباقي فقط يُحسب كمصروف."],
+    "Change back in USD": ["Monnaie rendue en USD", "الباقي بالدولار"],
+    "Change back in LBP": ["Monnaie rendue en LBP", "الباقي بالليرة"],
     "Where you stand this month": ["Où vous en êtes ce mois-ci", "أين أنت هذا الشهر"],
     "The line on your Home card is now a ring: it shows where you are today between your lowest and highest point of the last 30 days, with both next to it. Switch it between your money, your investments and both. Your investments' history builds up day by day from now on.": ["La courbe de votre carte d'accueil devient un anneau : il montre où vous êtes aujourd'hui entre votre point le plus bas et le plus haut des 30 derniers jours, affichés à côté. Basculez entre votre argent, vos investissements et les deux. L'historique de vos investissements se construit jour après jour à partir de maintenant.", "أصبح الخط في بطاقة الواجهة الرئيسية حلقة: تُظهر أين أنت اليوم بين أدنى وأعلى نقطة خلال آخر 30 يومًا، مع عرضهما بجانبها. بدّل بين أموالك واستثماراتك والاثنين معًا. يُبنى سجل استثماراتك يومًا بعد يوم من الآن."],
     "Steady": ["Stable", "مستقر"],
