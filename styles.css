@@ -3772,9 +3772,9 @@ html[lang="ar"] .xf-k { font-size: 12px; }
 .np-card.in .np-amt { color: var(--pos); }
 .np-st { font-size: 12.5px; color: var(--muted); }
 .np-input { font-size: 18px; font-weight: 650; }
-.np-colors { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; justify-items: center; }
-.np-dot { width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0; background: var(--c); cursor: pointer; box-shadow: 0 0 0 2px var(--card), 0 0 0 3px transparent; transition: transform .15s, box-shadow .2s; }
-.np-dot[aria-pressed="true"] { transform: scale(1.12); box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--c); }
+.np-colors { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px 10px; justify-items: center; padding-top: 4px; }
+.np-dot { width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0; background: var(--c); cursor: pointer; box-shadow: none; transition: transform .15s, box-shadow .2s; }
+.np-dot[aria-pressed="true"] { transform: scale(1.08); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--c); }
 .np-marks { display: flex; gap: 8px; overflow-x: auto; padding: 8px 2px 4px; scrollbar-width: none; }
 .np-marks::-webkit-scrollbar { display: none; }
 .np-mark { flex: none; width: 42px; height: 42px; border-radius: 14px; border: 1px solid var(--line); background: var(--raise); font: 700 20px/1 var(--ui); color: var(--ink); cursor: pointer; transition: transform .15s, border-color .2s, background .2s; }
@@ -3786,7 +3786,7 @@ html[lang="ar"] .xf-k { font-size: 12px; }
 .np-more summary { cursor: pointer; font-weight: 650; font-size: 14px; color: var(--muted); }
 .np-more[open] summary { margin-bottom: 10px; }
 .np-more .field + .field { margin-top: 10px; }
-.np-go { position: sticky; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 2; margin-top: 4px; }
+.np-dock { position: sticky; bottom: 0; z-index: 2; margin: 0 -18px -18px; padding: 22px 18px max(14px, env(safe-area-inset-bottom)); background: linear-gradient(to bottom, transparent, var(--bg) 22px); }
 @property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 @keyframes npSpin { to { --a: 360deg; } }
 @keyframes npSheen { 0%, 55% { background-position: 120% 0; } 100% { background-position: -40% 0; } }
