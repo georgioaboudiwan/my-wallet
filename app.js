@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.113.2";
+  const VERSION = "3.113.3";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -491,7 +491,14 @@
     flushSoon();
   };
   const put = (t, r) => putMany([{ t, r }]);
-  const removeRow = (t, r) => put(t, { ...r, deleted_at: new Date().toISOString() });
+  const removeRow = (t, r) => { put(t, { ...r, deleted_at: new Date().toISOString() }); if (t === "transactions") reopenSalary(r); };
+  function reopenSalary(x) {
+    const m = String(x.id).match(/^(.+)@(\d{4}-\d{2}-\d{2})$/);
+    if (!m) return;
+    const r = S.data.rules.get(m[1]);
+    if (!r || !r.active || r.deleted_at || !isSalaryRule(r) || r.next_on !== nextMonthDay(m[2], r.day)) return;
+    put("rules", { ...r, next_on: m[2] });
+  }
   const saveSettings = patch => put("settings", { id: settingsId(), data: { ...storedSettings(), ...patch } });
 
   const clean = (t, r) => Object.fromEntries(COLS[t].map(c => [c, r[c] ?? DEFAULTS[c] ?? null]));
@@ -3477,6 +3484,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.113.3", items: [
+      ["", "Deleting this month's salary brings the card back", "removeRow on a salary entry (id rule@payday) moves the salary rule's next_on back to that payday when it was advanced by exactly one month, so the Home salary card or payday prompt shows again."]
+    ] },
     { v: "3.113.2", items: [
       ["", "Fix: amounts with a decimal comma and the Home salary card", "parseAmt now reads 5021,89 (decimal comma from iPhone keyboards in some regions) as 5021.89 instead of 502189; 2,500 stays two thousand five hundred. Home re-renders no longer reset the salary card fields (draft kept per rule and payday)."]
     ] },

@@ -265,6 +265,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.113.0 | Salary card on Home before payday (Got paid); Settings → Salary | Consider a Home screenshot with the salary card |
 | 3.113.1 | Home salary card: pick the day and amount right on the card | No listing change |
 | 3.113.2 | Fix: amounts typed with a decimal comma (5021,89); the Home salary card keeps what you type | No listing change |
+| 3.113.3 | Deleting this month's salary brings the salary card back | No listing change |
 
 ## Save for the native app
 
