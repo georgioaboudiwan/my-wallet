@@ -3709,7 +3709,7 @@ html[lang="ar"] .xf-k { font-size: 12px; }
 @media (max-width: 350px) { .ob-ring { width: 108px; height: 108px; } .ob-box b { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { .ob-prog { animation: none; } }
 .ob-prog { animation: none !important; }
-.sal-early { display: grid; gap: 10px; margin-top: 8px; padding: 10px 12px; border-radius: 16px; background: color-mix(in srgb, #2e9e6b 12%, transparent); }
+.sal-early { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 10px 12px; border-radius: 16px; background: color-mix(in srgb, #2e9e6b 12%, transparent); }
 .sal-early-txt { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .sal-early-txt strong { font-size: 15px; font-weight: 800; color: var(--ink); }
 .sal-early-txt small { color: var(--muted); }

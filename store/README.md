@@ -261,6 +261,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.109.2 | New person screen: Add button dock no longer overlaps fields | No listing change |
 | 3.110.0 | Note on the first loan when adding a person; change color and emoji of existing people | No listing change |
 | 3.111.0 | Paid early: pick the day the salary came (Plan) | No listing change |
+| 3.112.0 | Salary sheet: pick the day and change the amount (more or less than usual) | No listing change |
 
 ## Save for the native app
 

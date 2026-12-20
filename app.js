@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.111.0";
+  const VERSION = "3.112.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -827,8 +827,11 @@
   function salaryOther(r) {
     const a = acc(r.account_id);
     const input = h("input", { class: "input num", id: "pay-amt", inputmode: "decimal", value: String(Number(r.amount)), autocomplete: "off" });
+    const hi = today(), lo = r.next_on > hi ? addDays(r.next_on, -EARLY_DAYS) : r.next_on;
+    const dIn = h("input", { class: "input", id: "pay-day", type: "date", value: r.next_on < hi ? r.next_on : hi, min: lo, max: hi });
     const err = h("p", { class: "form-err", role: "alert" });
     const body = h("div", { class: "form" },
+      h("label", { class: "field" }, h("span", null, "Day you got paid"), dIn),
       h("label", { class: "field" }, h("span", null, `How much did you get? (${curSymbol(a.currency)})`), input),
       h("label", { class: "check" }, h("input", { type: "checkbox", id: "pay-keep" }), h("span", null, "Use this amount every month from now on")),
       err,
@@ -836,10 +839,12 @@
     const save = h("button", { type: "button", class: "btn", on: { click: () => {
       const v = parseAmt(input.value);
       if (!v) { err.textContent = tr("Enter an amount above zero."); return; }
+      const on = dIn.value;
+      if (!DATE_RE.test(on) || on < lo || on > hi) { err.textContent = tr("Pick a day between the last 10 days and today."); return; }
       const keep = document.getElementById("pay-keep").checked;
       const rule = keep ? { ...r, amount: roundCur(v, a.currency) } : r;
       closeSheet();
-      confirmSalary(rule, v);
+      confirmSalary(rule, v, on);
     } } }, "Add it");
     openSheet("Your salary", body, save);
   }
@@ -3439,6 +3444,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.112.0", items: [
+      ["", "Salary sheet: day and amount", "salaryOther (Your salary) now has Day you got paid (early: 10 days before payday to today; late: payday to today) next to the editable amount and Use this amount every month. Paid early? opens it instead of the inline date field."]
+    ] },
     { v: "3.111.0", items: [
       ["", "Paid early: pick the day", "Plan → Paid early? now has a date field (from 10 days before payday to today, default today) and Add salary; confirmSalary takes an optional date, validated against today and next_on. Button no longer stretches over the text."]
     ] },
@@ -3836,8 +3844,8 @@
     ] }
   ];
   const CHANGES = [
-    { v: "3.111.0", items: [
-      ["work", "Pick the day your salary came", "Paid early? In Plan, choose the day you got paid, then Add salary."]
+    { v: "3.112.0", items: [
+      ["work", "Salary: your day, your amount", "When you add your salary, pick the day it came and change the amount if it was more or less than usual."]
     ] },
     { v: "3.110.0", items: [
       ["people", "Notes and looks for people", "Add what a loan is for when you add someone. Change anyone's color and emoji in their Details."]
@@ -5933,20 +5941,9 @@
         h("span", { class: "sal-go" }, tr(sr ? "Change" : "Set up"))));
       const early = sr && earlySalary();
       const got = sr && !early && salaryGotEarly(sr);
-      if (early && early.id === sr.id) {
-        const lo = addDays(sr.next_on, -EARLY_DAYS), hi = today();
-        const dIn = h("input", { id: "f-salearly", class: "input", type: "date", value: hi, min: lo, max: hi, "aria-label": tr("Day you got paid") });
-        kids.push(h("div", { class: "sal-early" },
-          h("span", { class: "sal-early-txt" }, h("strong", null, "Paid early?"), h("small", null, `Payday is ${tr(dayLabel(sr.next_on))}`)),
-          h("div", { class: "sal-early-act" },
-            h("label", { class: "sal-early-day" }, h("span", null, "Day you got paid"), dIn),
-            h("button", { type: "button", class: "btn sm", on: { click: () => {
-              const on = dIn.value;
-              if (!DATE_RE.test(on) || on < lo || on > hi) return toast("Pick a day between the last 10 days and today.");
-              track("add", "salary_early");
-              confirmSalary(sr, Number(sr.amount), on);
-            } } }, icon("check", "ico sm"), h("span", null, "Add salary")))));
-      }
+      if (early && early.id === sr.id) kids.push(h("div", { class: "sal-early" },
+        h("span", { class: "sal-early-txt" }, h("strong", null, "Paid early?"), h("small", null, `Payday is ${tr(dayLabel(sr.next_on))}`)),
+        h("button", { type: "button", class: "btn sm", on: { click: () => { track("add", "salary_early"); salaryOther(sr); } } }, icon("check", "ico sm"), h("span", null, "Add salary"))));
       else if (got) kids.push(h("p", { class: "sal-got" }, icon("check", "ico sm"), h("span", null, `${monthName(thisMonth())} salary received · ${tr(dayLabel(got.occurred_on))}`)));
     }
     const changes = Object.entries(st.incomeSteps).sort();
