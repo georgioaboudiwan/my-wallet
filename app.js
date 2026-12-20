@@ -19,6 +19,9 @@
   const ID_RE = /^[A-Za-z0-9_:@.\-]{1,160}$/;
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   const COLORS = ["#2e9e6b", "#3b7dd8", "#7a5cd6", "#d9a521", "#d9622b", "#d6455d", "#c2508f", "#1f9bb0", "#8a9a2b", "#5f6ad1", "#b5793a", "#5b7083"];
+  const P_EMOJI = ["😎", "🦁", "🐻", "🦊", "🐼", "🌸", "⚽", "🎮", "☕", "🍕", "✈️", "💼", "🏠", "👑"];
+  const pColor = (p, i = 0) => COLORS[(Number.isInteger(p.color) && p.color >= 0 && p.color < COLORS.length ? p.color : (p.sort || i)) % COLORS.length];
+  const pMark = p => typeof p.emoji === "string" && P_EMOJI.includes(p.emoji) ? p.emoji : String(p.name || "?").trim().charAt(0).toUpperCase();
   const BUCKET_COLORS = ["#2f74c9", "#c14a87", "#b8892a", "#2e9e6b", "#7a5cd6", "#d9622b", "#1f9bb0", "#5b7083"];
   const BUCKET_ID = /^[a-z0-9_-]{1,40}$/;
   const DEFAULT_BUCKETS = [
@@ -52,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.108.1";
+  const VERSION = "3.109.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -1200,7 +1203,7 @@
     activity: { title: "Activity", draw: viewActivity },
     insights: { title: "Insights", draw: viewInsights },
     plan: { title: "Plan", draw: viewPlan },
-    people: { title: "Split & loans", draw: viewPeople },
+    people: { title: "Shared", draw: viewPeople },
     admin: { title: "Admin", draw: viewAdmin },
     settings: { title: "Settings", draw: viewSettings }
   };
@@ -1261,7 +1264,7 @@
       click: e => { if (pressed) { pressed = false; e.preventDefault(); return; } go("settings"); } } }, h("span", { class: "me-init" }));
     const main = h("main", { class: "view" });
     const tab = (view, label, ic) => h("button", { type: "button", class: "tab", "data-view": view, on: { click: () => go(view) } }, icon(ic), h("span", null, label));
-    const tabs = [tab("home", "Home", "home"), tab("activity", "Activity", "list"), tab("insights", "Insights", "chart"), tab("people", "Split", "people")];
+    const tabs = [tab("home", "Home", "home"), tab("activity", "Activity", "list"), tab("insights", "Insights", "chart"), tab("people", "Shared", "people")];
     tabs[3].append(h("span", { class: "tab-badge", "aria-hidden": "true" }));
     let holdT = null, held = false;
     const add = h("button", { type: "button", class: "tab-add", "aria-label": "Add. Press and hold for more choices", on: {
@@ -3319,7 +3322,7 @@
       [".month-card", "Month plan", "How much of this month's plan is used. Tap it to change your income or your groups."],
       [".quick", "Quick add", "Your most used categories. Tap one to add an expense already filed in that category."],
       [".remind-pill, .remind", "Daily reminder", "A notification every evening so no expense is forgotten."],
-      [".dock .tabs", "Sections", "Home, Activity for every entry, Insights for where your money goes, Split for loans and shared expenses. Tap a tab or slide your finger along the bar."],
+      [".dock .tabs", "Sections", "Home, Activity for every entry, Insights for where your money goes, Shared for loans and shared expenses. Tap a tab or slide your finger along the bar."],
       [".help-btn", "Ask Gio anytime", "Tap Ask Gio to ask questions about your money, or to replay this tour."]
     ],
     activity: [
@@ -3436,6 +3439,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.109.0", items: [
+      ["", "Split renamed Shared, settled shelf, live new-person card", "Tab, screen title, help, tour and toasts say Shared. People with a zero balance leave the grid for a Settled shelf (horizontal row of faded avatars with a gold check, tap opens the person); the People count shows open balances only. New person sheet rebuilt as a live card builder: a card on top (conic ring and tint in the picked color, emoji or first letter, name, amount and To collect / To repay) updates as you type; 12 color dots, 14 emojis plus first letter, direction, currency and amount on one row, WhatsApp and email folded under details. color (index) and emoji are new encrypted people fields (in enc only, no database change); pColor and pMark are used for tiles, orbit, loan rows and the add-screen people strip, falling back to the sort color and initial."]
+    ] },
     { v: "3.108.0", items: [
       ["", "Change back uses the app's number pad", "Change back boxes are buttons now, not inputs, so the phone keyboard never opens. f.chgField picks what the pad types into (amount, same-currency change, other-currency change); the pad is rebuilt for that field's currency (LBP gets 000). Tapping the amount sends the pad back to it. While the panel is open, the category strip, note and suggestions are hidden so the pad stays on screen; closing the panel brings them back. Opening the coin with an amount typed starts on the USD change box."]
     ] },
@@ -3818,6 +3824,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.109.0", items: [
+      ["people", "A new look for Shared", "Split is now called Shared. People you're even with move to a Settled row at the bottom. Adding someone shows their card as you type: pick a color and an emoji."]
+    ] },
     { v: "3.108.0", items: [
       ["coin", "Change back with the number pad", "Tap a change box and type on the same number pad as the amount. Tap the amount to go back to it."]
     ] },
@@ -4347,7 +4356,7 @@
       part("plus", "Add", "The green + adds an expense, income or transfer. Type the amount, pick a category, save."),
       part("list", "Activity", "Every entry, by day. Search, filter, and tap any entry to edit or delete it."),
       part("chart", "Insights", "Where your money went, your plan and budgets, goals and net worth."),
-      part("people", "Split", "Loans with people and shared groups for trips, the house or any bill you split."),
+      part("people", "Shared", "Loans with people and shared groups for trips, the house or any bill you split."),
       part("eye", "Eye", "Hides every amount on screen."),
       part("sync", "Sync", "Everything saves and updates by itself. This icon only shows up when you're offline or something is waiting to be saved."),
       part("gear", "Settings", "Accounts, categories, reminders, language, security and backups.")),
@@ -5134,7 +5143,7 @@
         h("button", { type: "button", class: "split-teaser-x", "aria-label": "Hide", on: { click: () => { store.set("splitTeaserOff", true); render(); } } }, icon("close", "ico sm")),
         h("span", { class: "split-badge" }, icon("people", "ico sm")),
         h("div", null, h("strong", null, "Share costs with friends"), h("small", null, "Split a dinner, the rent or a trip, or track money you lent. Everyone sees who owes whom.")),
-        h("button", { type: "button", class: "btn sm", on: { click: splitChooser } }, "Try Split")));
+        h("button", { type: "button", class: "btn sm", on: { click: splitChooser } }, "Open Shared")));
     }
 
     const spentToday = s.days.get(today()) || 0;
@@ -6601,7 +6610,7 @@
       await loadLinked();
       go("people");
       setTimeout(() => personSheet(S.data.people.get(person.id) || person), 350);
-      toast(`Your loan with ${from} is now in Split.`);
+      toast(`Your loan with ${from} is now in Shared.`);
     } catch { toast("Couldn't add the loan. Open the link again.", "error"); }
   }
   function unlinkMember(p) {
@@ -6772,7 +6781,7 @@
         if (g.joined && me && (me.name === "You" || me.name === "Member") && settings().name) setGroupProfile(g.id);
       }
       if (!quiet && news) toast(news === 1 ? "There's a new entry in a shared group." : `There are ${news} new entries in your shared groups.`);
-      if (!quiet && invites) toast("You've been invited to a shared group. Open Split to answer.");
+      if (!quiet && invites) toast("You've been invited to a shared group. Open Shared to answer.");
       ver++;
       scheduleRender();
       cleanGroupMoney();
@@ -6875,7 +6884,7 @@
         const since = lastDate(p);
         return h("div", { class: "loan-row" },
           h("button", { type: "button", class: "loan-hit", "aria-label": p.name, on: { click: () => personSheet(p) } }),
-          h("span", { class: "dot", style: { background: COLORS[(p.sort || 0) % COLORS.length] } }, p.name.charAt(0).toUpperCase()),
+          h("span", { class: "dot", style: { background: pColor(p) } }, pMark(p)),
           h("span", { class: "row-main" }, h("span", { class: "row-title" }, p.name),
             h("span", { class: "row-sub" + (due && due.late ? " late" : "") }, document.createTextNode([tr(mine ? "To collect" : "To repay"), due ? tr(due.text) : since ? `${tr("since")} ${LANG === "en" ? dayLabel(since).toLowerCase() : dayLabel(since)}` : null].filter(Boolean).join(" · ")))),
           h("span", { class: "row-end " + (mine ? "pos" : "neg") }, fmt(Math.abs(v), p.currency, { whole: true })),
@@ -7846,21 +7855,28 @@
     if (fresh) { out.append(splitIntro(true)); return out; }
     const total = owed - owe, span = owed + owe || 1;
     const top = people.filter(p => Math.abs(net.get(p.id)) > 0.004).sort((p, q) => Math.abs(net.get(q.id)) - Math.abs(net.get(p.id))).slice(0, 5);
-    const ava = (name, i, cls = "") => h("span", { class: "sp-ava " + cls, style: { "--c": COLORS[i % COLORS.length] } }, String(name || "?").trim().charAt(0).toUpperCase());
+    const ava = (p, i, cls = "") => h("span", { class: "sp-ava " + cls + (P_EMOJI.includes(p.emoji) ? " emo" : ""), style: { "--c": pColor(p, i) } }, pMark(p));
     const act = (ic, label, fn, cls = "") => h("button", { type: "button", class: "sp-act " + cls, on: { click: fn } }, h("span", { class: "sp-act-ico" }, icon(ic, "ico sm")), h("span", null, label));
-    const orb = people.filter(p => Math.abs(net.get(p.id)) > 0.004).sort((p, q) => Math.abs(net.get(q.id)) - Math.abs(net.get(p.id))).slice(0, 9).map(p => ({ n: p.name, i: String(p.name || "?").trim().charAt(0).toUpperCase(), v: Math.round(net.get(p.id) * 100) / 100, m: money(Math.abs(net.get(p.id)), { whole: true }) }));
+    const orb = people.filter(p => Math.abs(net.get(p.id)) > 0.004).sort((p, q) => Math.abs(net.get(q.id)) - Math.abs(net.get(p.id))).slice(0, 9).map(p => ({ n: p.name, i: pMark(p), v: Math.round(net.get(p.id) * 100) / 100, m: money(Math.abs(net.get(p.id)), { whole: true }) }));
     out.append(splitAura(owed, owe, total, orb, act));
     out.append(groupsCard());
-    const grid = h("div", { class: "sp-grid" }, people.map((p, i) => {
-      const v = bal.get(p.id) || 0, n = net.get(p.id) || 0, d = theyOwe(p, v) ? dueInfo(p) : null;
-      const share = Math.min(1, Math.abs(n) / Math.max(1, ...people.map(q => Math.abs(net.get(q.id) || 0))));
-      return h("button", { type: "button", class: "sp-person" + (n > 0.004 ? " in" : n < -0.004 ? " out" : " even"), style: { "--p": (share * 100).toFixed(1) + "%" }, on: { click: () => personSheet(p) } },
-        h("span", { class: "sp-ring" }, ava(p.name, p.sort || i)),
+    const isEven = p => Math.abs(bal.get(p.id) || 0) < 0.005;
+    const open = people.filter(p => !isEven(p)), even = people.filter(isEven);
+    const maxN = Math.max(1, ...open.map(q => Math.abs(net.get(q.id) || 0)));
+    const grid = h("div", { class: "sp-grid" }, open.map(p => {
+      const i = people.indexOf(p), v = bal.get(p.id) || 0, n = net.get(p.id) || 0, d = theyOwe(p, v) ? dueInfo(p) : null;
+      return h("button", { type: "button", class: "sp-person" + (n > 0 ? " in" : " out"), style: { "--p": (Math.min(1, Math.abs(n) / maxN) * 100).toFixed(1) + "%" }, on: { click: () => personSheet(p) } },
+        h("span", { class: "sp-ring" }, ava(p, i)),
         h("span", { class: "sp-name" }, p.name),
-        h("b", { class: "sp-amt num" }, Math.abs(v) < 0.005 ? tr("Settled") : fmt(Math.abs(v), p.currency, { compact: true })),
+        h("b", { class: "sp-amt num" }, fmt(Math.abs(v), p.currency, { compact: true })),
         h("small", { class: "sp-st" + (d && d.late ? " late" : "") }, d && d.late ? tr("Late") : tr(statusText(p, v))));
     }), h("button", { type: "button", class: "sp-person add", on: { click: () => personSheet(null) } }, h("span", { class: "sp-ring" }, h("span", { class: "sp-ava plus" }, icon("plus", "ico sm"))), h("span", { class: "sp-name" }, "Add person"), h("small", { class: "sp-st" }, "Lend or borrow")));
-    out.append(h("section", { class: "sp-sec", id: "sp-people" }, h("div", { class: "sp-sec-head" }, h("h2", null, "People"), h("span", { class: "hint num" }, people.length ? String(people.length) : "")), grid));
+    out.append(h("section", { class: "sp-sec", id: "sp-people" }, h("div", { class: "sp-sec-head" }, h("h2", null, "People"), h("span", { class: "hint num" }, open.length ? String(open.length) : "")), grid));
+    if (even.length) out.append(h("section", { class: "sp-sec sp-shelf", id: "sp-settled" },
+      h("div", { class: "sp-sec-head" }, h("h2", null, "Settled"), h("span", { class: "hint" }, `${even.length} · ${tr("All square")}`)),
+      h("div", { class: "sp-shelf-row" }, even.map(p => h("button", { type: "button", class: "sp-shelf-p", "aria-label": `${p.name}, ${tr("Settled")}`, on: { click: () => personSheet(p) } },
+        h("span", { class: "sp-shelf-ava" }, ava(p, people.indexOf(p)), h("span", { class: "sp-shelf-ok" }, icon("check", "ico sm"))),
+        h("span", { class: "sp-shelf-name" }, document.createTextNode(p.name)))))));
     out.append(h("p", { class: "hint sp-foot" }, "Each person can get a private link that shows only their own balance and history. They don't need an account."));
     return out;
   }
@@ -8189,21 +8205,53 @@
   }
 
   function newPersonSheet() {
-    const f = { name: "", direction: "owes_me", currency: mainCur(), amount: "", phone: "", email: "" };
-    const body = h("form", { class: "form", novalidate: true });
+    const next = Math.max(-1, ...rows("people").map(r => r.sort || 0)) + 1;
+    const f = { name: "", direction: "owes_me", currency: mainCur(), amount: "", phone: "", email: "", color: next % COLORS.length || 1, emoji: null };
+    const body = h("form", { class: "form np", novalidate: true });
     const err = h("p", { class: "form-err", role: "alert" });
-    const draw = () => {
-      keepFocus(() => body.replaceChildren(
-        h("label", { class: "field" }, h("span", null, "Name"), h("input", { id: "f-nname", class: "input", maxlength: "40", autocomplete: "off", value: f.name, on: { input: e => { f.name = e.target.value; } } })),
-        h("div", { class: "field" }, h("span", { class: "label" }, "Who owes who"), seg([["owes_me", "They owe me"], ["i_owe", "I owe them"]], f.direction, k => { f.direction = k; draw(); }, "Direction")),
-        h("div", { class: "field" }, h("span", { class: "label" }, "Currency"), curSelect("f-ncur", f.currency, k => { f.currency = k; draw(); })),
-        h("label", { class: "field" }, h("span", null, `Amount owed now (${curSymbol(f.currency)})`), h("input", { id: "f-namt", class: "input num", inputmode: "decimal", autocomplete: "off", placeholder: "0", value: f.amount, on: { input: e => { f.amount = e.target.value; } } })),
-        h("label", { class: "field" }, h("span", null, "WhatsApp number (optional)"), h("input", { id: "f-nphone", class: "input", type: "tel", autocomplete: "off", placeholder: "70 123 456", value: f.phone, on: { input: e => { f.phone = e.target.value; } } })),
-        h("label", { class: "field" }, h("span", null, "Email (optional)"), h("input", { id: "f-nemail", class: "input", type: "email", inputmode: "email", autocomplete: "off", autocapitalize: "none", placeholder: "name@example.com", value: f.email, on: { input: e => { f.email = e.target.value; } } }),
-          h("small", { class: "hint" }, "If you add it, they get a request to share this loan with you in their app.")),
-        err,
-        h("button", { type: "submit", class: "btn" }, "Add person")));
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const bump = el => { if (reduce) return; el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); };
+    const cAva = h("span", { class: "sp-ava np-ava" });
+    const cName = h("strong", { class: "np-name" });
+    const cAmt = h("b", { class: "np-amt num" });
+    const cSt = h("small", { class: "np-st" });
+    const card = h("div", { class: "np-card", "aria-hidden": "true" }, h("span", { class: "np-sheen" }), h("span", { class: "np-ring" }, cAva), cName, cAmt, cSt);
+    const amt = () => { const v = f.amount.trim() ? parseAmt(f.amount) : 0; return v && v > 0 ? v : 0; };
+    const paint = () => {
+      const name = f.name.trim();
+      card.style.setProperty("--c", COLORS[f.color]);
+      card.classList.toggle("in", f.direction === "owes_me");
+      card.classList.toggle("blank", !name);
+      cAva.textContent = f.emoji || (name ? name.charAt(0).toUpperCase() : "?");
+      cName.textContent = name || tr("Their name");
+      const v = amt();
+      cAmt.textContent = v ? fmt(v, f.currency, { compact: true }) : fmt(0, f.currency, { whole: true });
+      cSt.textContent = tr(!v ? "Nothing yet" : f.direction === "owes_me" ? "To collect" : "To repay");
+      submit.replaceChildren(document.createTextNode(name ? `${tr("Add")} ${name}` : tr("Add person")));
     };
+    const pressed = (wrap, btn) => { for (const b of wrap.children) b.setAttribute("aria-pressed", String(b === btn)); };
+    const colors = h("div", { class: "np-colors", role: "group", "aria-label": tr("Color") }, COLORS.map((c, i) => h("button", { type: "button", class: "np-dot", style: { "--c": c }, "aria-label": `${tr("Color")} ${i + 1}`, "aria-pressed": String(i === f.color), on: { click: e => { f.color = i; pressed(colors, e.currentTarget); paint(); bump(card); } } })));
+    const marks = h("div", { class: "np-marks", role: "group", "aria-label": tr("Avatar") },
+      h("button", { type: "button", class: "np-mark letter", "aria-label": tr("First letter"), "aria-pressed": "true", on: { click: e => { f.emoji = null; pressed(marks, e.currentTarget); paint(); bump(cAva); } } }, "Aa"),
+      P_EMOJI.map(m => h("button", { type: "button", class: "np-mark", "aria-label": m, "aria-pressed": "false", on: { click: e => { f.emoji = m; pressed(marks, e.currentTarget); paint(); bump(cAva); } } }, document.createTextNode(m))));
+    const dirBox = h("div");
+    const curBox = h("div", { class: "np-cur" });
+    const drawDir = () => dirBox.replaceChildren(seg([["owes_me", "They owe me"], ["i_owe", "I owe them"]], f.direction, k => { f.direction = k; drawDir(); paint(); bump(card); }, "Direction"));
+    const drawCur = () => curBox.replaceChildren(curSelect("f-ncur", f.currency, k => { f.currency = k; drawCur(); paint(); }));
+    drawDir(); drawCur();
+    const submit = h("button", { type: "submit", class: "btn np-go" });
+    body.append(
+      h("div", { class: "np-stage" }, card),
+      h("label", { class: "field" }, h("span", null, "Name"), h("input", { id: "f-nname", class: "input np-input", maxlength: "40", autocomplete: "off", enterkeyhint: "next", placeholder: tr("Their name"), on: { input: e => { const was = !f.name.trim(); f.name = e.target.value; paint(); if (was && f.name.trim()) bump(card); } } })),
+      h("div", { class: "field" }, h("span", { class: "label" }, "Look"), colors, marks),
+      h("div", { class: "field" }, h("span", { class: "label" }, "Who owes who"), dirBox),
+      h("div", { class: "field" }, h("span", { class: "label" }, "Amount owed now"), h("div", { class: "np-money" }, curBox, h("input", { id: "f-namt", class: "input num", inputmode: "decimal", autocomplete: "off", placeholder: "0", "aria-label": tr("Amount owed now"), on: { input: e => { f.amount = e.target.value; paint(); } } }))),
+      h("details", { class: "np-more" }, h("summary", null, "WhatsApp and email (optional)"),
+        h("label", { class: "field" }, h("span", null, "WhatsApp number (optional)"), h("input", { id: "f-nphone", class: "input", type: "tel", autocomplete: "off", placeholder: "70 123 456", on: { input: e => { f.phone = e.target.value; } } })),
+        h("label", { class: "field" }, h("span", null, "Email (optional)"), h("input", { id: "f-nemail", class: "input", type: "email", inputmode: "email", autocomplete: "off", autocapitalize: "none", placeholder: "name@example.com", on: { input: e => { f.email = e.target.value; } } }),
+          h("small", { class: "hint" }, "If you add it, they get a request to share this loan with you in their app."))),
+      err, submit);
+    paint();
     body.addEventListener("submit", ev => {
       ev.preventDefault();
       const name = f.name.trim().replace(/\s+/g, " ");
@@ -8215,15 +8263,14 @@
       if (phone && !PHONE_RE.test(phone)) { fail(err, "Enter the number with its country code, like +44 7700 900123."); return; }
       const email = f.email.trim().toLowerCase();
       if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { fail(err, "Enter a valid email, or leave it empty."); return; }
-      const person = { id: newId(), name, direction: f.direction, currency: f.currency, phone, share_token: null, sort: Math.max(-1, ...rows("people").map(r => r.sort || 0)) + 1 };
+      const person = { id: newId(), name, direction: f.direction, currency: f.currency, phone, share_token: null, sort: next, color: f.color, emoji: f.emoji };
       const items = [{ t: "people", r: person }];
       if (start) items.push({ t: "loan_entries", r: { id: newId(), person_id: person.id, amount: roundCur(start, f.currency), note: "Starting balance", occurred_on: today(), created_at: new Date().toISOString() } });
       putMany(items);
       if (email && navigator.onLine) { closeSheet(); toast("Sending the request…"); personToGroup(S.data.people.get(person.id), email); return; }
       personSheet(S.data.people.get(person.id));
     });
-    draw();
-    openSheet("Add person", body);
+    openSheet("New person", body);
   }
 
   async function renderShared(token) {
@@ -8360,7 +8407,7 @@
     } catch { USAGE.error = true; }
   }
   const DEVICE_NAMES = { iphone: "iPhone", ipad: "iPad", android: "Android", mac: "Mac", windows: "Windows", linux: "Linux", other: "Other" };
-  const SCREENS = { home: "Home", activity: "Activity", insights: "Insights", people: "Split", settings: "Settings", plan: "Plan", admin: "Admin" };
+  const SCREENS = { home: "Home", activity: "Activity", insights: "Insights", people: "Shared", settings: "Settings", plan: "Plan", admin: "Admin" };
   const THINGS = { expense: "an expense", income: "income", transfer: "a transfer", loan_out: "money lent", loan_in: "money borrowed", entry: "an entry", person: "a person", loan: "a loan entry", account: "an account", category: "a category", repeat: "a repeating entry" };
   function featureLabel(e, d) {
     if (e === "view") return `Opened ${SCREENS[d] || d}`;
@@ -9110,7 +9157,7 @@
     const ORB_KIND = { expense: "#ff8a73", income: "#34d399", transfer: "#f5c451", loan: "#7aa7ff" };
     const selOrb = () => {
       if ((f.kind === "expense" || f.kind === "income") && f.category && cat(f.category)) return cat(f.category).color;
-      if (f.kind === "loan" && loanPerson()) { const p = loanPerson(), i = rows("people").indexOf(p); return COLORS[(p.sort || Math.max(0, i)) % COLORS.length]; }
+      if (f.kind === "loan" && loanPerson()) { const p = loanPerson(), i = rows("people").indexOf(p); return pColor(p, Math.max(0, i)); }
       return ORB_KIND[f.kind] || ORB_KIND.expense;
     };
     let lastAmt = null;
@@ -9315,7 +9362,7 @@
       } else if (isLoan) {
         const lb = loanBalances();
         const people = rows("people").filter(p => !(linkOf(p) && (LINKED.get(p.id) || {}).viewOnly)).sort((p, q) => Math.abs(toMain(lb.get(q.id) || 0, q.currency)) - Math.abs(toMain(lb.get(p.id) || 0, p.currency)) || bySort(p, q));
-        strip = stripBox(people.map((p, i) => h("button", { type: "button", class: "tx-cat" + (p.id === f.person ? " on" : ""), style: { "--c": COLORS[(p.sort || i) % COLORS.length] }, "aria-pressed": String(p.id === f.person), on: { click: () => { f.person = p.id; const la = loanAccount(p); if (la) f.account = la; attn = false; f.adding = false; err.textContent = ""; draw(); pulse(); } } },
+        strip = stripBox(people.map((p, i) => h("button", { type: "button", class: "tx-cat" + (p.id === f.person ? " on" : ""), style: { "--c": pColor(p, i) }, "aria-pressed": String(p.id === f.person), on: { click: () => { f.person = p.id; const la = loanAccount(p); if (la) f.account = la; attn = false; f.adding = false; err.textContent = ""; draw(); pulse(); } } },
           h("span", { class: "tx-cat-ico letter" }, p.name.charAt(0).toUpperCase()), h("span", { class: "tx-cat-name" }, p.name))),
           h("button", { type: "button", class: "tx-cat all" + (f.adding ? " on" : ""), "aria-expanded": String(!!f.adding), on: { click: () => { f.adding = !f.adding; err.textContent = ""; draw(); if (f.adding) { const n = document.getElementById("f-newp"); if (n) n.focus(); } } } },
             h("span", { class: "tx-cat-ico" }, icon("plus", "ico sm")), h("span", { class: "tx-cat-name" }, "New")));
@@ -10155,7 +10202,7 @@
     transactions: { amount: 1, to_amount: null, rate: 1, note: null },
     rules: { amount: 1, note: null },
     settings: { data: {} },
-    people: { name: "•", phone: null },
+    people: { name: "•", phone: null, color: null, emoji: null },
     loan_entries: { amount: 1, note: null, pays: null }
   };
   const shareKeys = new Map();

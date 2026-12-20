@@ -828,7 +828,7 @@ Object.assign(window.WALLET_I18N.words, {
 window.WALLET_I18N.patterns.push(
   ["^Connected to (.+)'s account$", "Connecté au compte de $1", "متصل بحساب $1"],
   ["^(.+)'s account is disconnected\\.$", "Le compte de $1 est déconnecté.", "تم فصل حساب $1."],
-  ["^Your loan with (.+) is now in Split\\.$", "Votre prêt avec $1 est maintenant dans Personnes.", "قرضك مع $1 أصبح الآن في الأشخاص."],
+  ["^Your loan with (.+) is now in Shared\\.$", "Votre prêt avec $1 est maintenant dans Partagé.", "قرضك مع $1 أصبح الآن في المشترك."],
   ["^(.+) added an entry to your shared loan\\.$", "$1 a ajouté une opération à votre prêt partagé.", "أضاف $1 قيدًا إلى قرضكما المشترك."],
   ["^(.+) added (\\d+) entries to your shared loan\\.$", "$1 a ajouté $2 opérations à votre prêt partagé.", "أضاف $1 $2 قيود إلى قرضكما المشترك."],
   ["^(.+) · sending to (.+)$", "$1 · envoi à $2", "$1 · يُرسل إلى $2"]
@@ -906,7 +906,7 @@ Object.assign(window.WALLET_I18N.words, {
   "Couldn't join the group. Open the link again.": ["Impossible de rejoindre le groupe. Rouvrez le lien.", "تعذّر الانضمام. افتح الرابط مجددًا."],
   "You joined the group.": ["Vous avez rejoint le groupe.", "انضممت إلى المجموعة."],
   "There's a new entry in a shared group.": ["Il y a une nouvelle opération dans un groupe partagé.", "يوجد قيد جديد في مجموعة مشتركة."],
-  "You've been invited to a shared group. Open Split to answer.": ["Vous avez été invité à un groupe partagé. Ouvrez Personnes pour répondre.", "تمت دعوتك إلى مجموعة مشتركة. افتح الأشخاص للرد."],
+  "You've been invited to a shared group. Open Shared to answer.": ["Vous avez été invité à un groupe partagé. Ouvrez Personnes pour répondre.", "تمت دعوتك إلى مجموعة مشتركة. افتح الأشخاص للرد."],
   "Couldn't answer. Try again.": ["Impossible de répondre. Réessayez.", "تعذّر الرد. حاول مجددًا."],
   "Couldn't do that. Try again.": ["Impossible. Réessayez.", "تعذّر ذلك. حاول مجددًا."],
   "Date": ["Date", "التاريخ"],
@@ -1007,10 +1007,10 @@ Object.assign(window.WALLET_I18N.words, {
   "Split & loans": ["Partage et prêts", "التقسيم والقروض"],
   "Split": ["Partage", "التقسيم"],
   "Loans with people and shared groups for trips, the house or any bill you split.": ["Prêts avec des personnes et groupes partagés pour un voyage, la maison ou toute facture à partager.", "قروض مع الأشخاص ومجموعات مشتركة للرحلات أو البيت أو أي فاتورة تقسّمها."],
-  "You've been invited to a shared group. Open Split to answer.": ["Vous avez été invité à un groupe partagé. Ouvrez Partage pour répondre.", "تمت دعوتك إلى مجموعة مشتركة. افتح التقسيم للرد."],
-  "Home, Activity for every entry, Insights for where your money goes, Split for loans and shared expenses. Tap a tab or slide your finger along the bar.": ["Accueil, Activité pour chaque opération, Analyses pour savoir où va votre argent, Partage pour les prêts et dépenses partagées. Touchez un onglet ou glissez le doigt sur la barre.", "الرئيسية، النشاط لكل قيد، التحليلات لمعرفة أين يذهب مالك، التقسيم للقروض والمصاريف المشتركة. اضغط على تبويب أو مرّر إصبعك على الشريط."]
+  "You've been invited to a shared group. Open Shared to answer.": ["Vous avez été invité à un groupe partagé. Ouvrez Partage pour répondre.", "تمت دعوتك إلى مجموعة مشتركة. افتح التقسيم للرد."],
+  "Home, Activity for every entry, Insights for where your money goes, Shared for loans and shared expenses. Tap a tab or slide your finger along the bar.": ["Accueil, Activité pour chaque opération, Analyses pour savoir où va votre argent, Partagé pour les prêts et dépenses partagées. Touchez un onglet ou glissez le doigt sur la barre.", "الرئيسية، النشاط لكل قيد، التحليلات لمعرفة أين يذهب مالك، المشترك للقروض والمصاريف المشتركة. اضغط على تبويب أو مرّر إصبعك على الشريط."]
 });
-window.WALLET_I18N.patterns.push(["^Your loan with (.+) is now in Split\\.$", "Votre prêt avec $1 est maintenant dans Partage.", "قرضك مع $1 أصبح الآن في التقسيم."]);
+window.WALLET_I18N.patterns.push(["^Your loan with (.+) is now in Shared\\.$", "Votre prêt avec $1 est maintenant dans Partagé.", "قرضك مع $1 أصبح الآن في المشترك."]);
 Object.assign(window.WALLET_I18N.words, {
   "Turn back into a loan": ["Refaire un prêt", "أعده قرضًا"],
   "Couldn't turn it into a loan. Nothing was changed. Try again.": ["Impossible d'en refaire un prêt. Rien n'a changé. Réessayez.", "تعذّر تحويله إلى قرض. لم يتغير شيء. حاول مجددًا."]
@@ -2185,3 +2185,17 @@ window.WALLET_I18N.patterns.push(
   ["^Counted as your (.+) salary$", "Compté comme salaire de $1", "احتُسب كراتب $1"],
   ["^(.+) salary received · (.+)$", "Salaire de $1 reçu · $2", "وصل راتب $1 · $2"]
 );
+window.WALLET_I18N.words["You've been invited to a shared group. Open Shared to answer."] = ["Vous avez été invité à un groupe partagé. Ouvrez Partagé pour répondre.", "تمت دعوتك إلى مجموعة مشتركة. افتح المشترك للرد."];
+Object.assign(window.WALLET_I18N.words, {
+  "All square": ["Tout est réglé", "لا ديون"],
+  "Nothing yet": ["Rien pour l'instant", "لا شيء بعد"],
+  "Avatar": ["Avatar", "الصورة"],
+  "First letter": ["Première lettre", "الحرف الأول"],
+  "Look": ["Apparence", "الشكل"],
+  "Amount owed now": ["Montant dû maintenant", "المبلغ المستحق الآن"],
+  "WhatsApp and email (optional)": ["WhatsApp et e-mail (facultatif)", "واتساب والبريد (اختياري)"],
+  "New person": ["Nouvelle personne", "شخص جديد"],
+  "Open Shared": ["Ouvrir Partagé", "افتح المشترك"],
+  "A new look for Shared": ["Un nouveau look pour Partagé", "شكل جديد للمشترك"],
+  "Split is now called Shared. People you're even with move to a Settled row at the bottom. Adding someone shows their card as you type: pick a color and an emoji.": ["Partage s'appelle désormais Partagé. Les personnes avec qui vous êtes quittes passent dans une rangée Réglé en bas. En ajoutant quelqu'un, sa carte se construit pendant que vous tapez : choisissez une couleur et un emoji.", "صار اسم التقسيم المشترك. الأشخاص الذين لا ديون بينكم ينتقلون إلى صف مُسدَّد في الأسفل. عند إضافة شخص تظهر بطاقته وأنت تكتب: اختر لونًا ورمزًا تعبيريًا."]
+});
