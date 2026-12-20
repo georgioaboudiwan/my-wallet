@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.113.1";
+  const VERSION = "3.113.2";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -360,8 +360,9 @@
     return (neg ? "−" : "") + withSymbol(cur, num);
   };
   const money = (n, opts) => fmt(n, mainCur(), opts);
+  const decComma = raw => { const t = String(raw || "").trim(); return /^[^\d]*\d+,\d{1,2}$/.test(t.replace(/\s/g, "")) ? t.replace(",", ".") : t; };
   const parseAmt = raw => {
-    const s = String(raw || "").replace(/[,\s]/g, "").replace(/^[^\d.]+/, "");
+    const s = decComma(raw).replace(/[,\s]/g, "").replace(/^[^\d.]+/, "");
     if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
     const v = Number(s);
     return v > 0 && v < 1e13 ? v : null;
@@ -936,10 +937,13 @@
       h("button", { type: "button", class: "btn sm", on: { click: salarySheet } }, "Set it up"));
   }
 
+  const payDraft = {};
   function payForm(r, a) {
     const hi = today(), lo = r.next_on > hi ? addDays(r.next_on, -EARLY_DAYS) : r.next_on;
-    const dIn = h("input", { class: "input", id: "home-payday", type: "date", value: r.next_on < hi ? r.next_on : hi, min: lo, max: hi });
-    const aIn = h("input", { class: "input num", id: "home-payamt", inputmode: "decimal", autocomplete: "off", value: String(Number(r.amount)) });
+    const key = `${r.id}@${r.next_on}`;
+    const d = payDraft[key] || (payDraft[key] = { on: r.next_on < hi ? r.next_on : hi, amt: String(Number(r.amount)) });
+    const dIn = h("input", { class: "input", id: "home-payday", type: "date", value: d.on, min: lo, max: hi, on: { input: e => { d.on = e.target.value; }, change: e => { d.on = e.target.value; } } });
+    const aIn = h("input", { class: "input num", id: "home-payamt", inputmode: "decimal", autocomplete: "off", value: d.amt, on: { input: e => { d.amt = e.target.value; } } });
     const err = h("p", { class: "form-err", role: "alert" });
     return h("div", { class: "pay-form" },
       h("label", { class: "pay-f" }, h("span", null, "Day you got paid"), dIn),
@@ -950,6 +954,7 @@
         if (!v) { err.textContent = tr("Enter an amount above zero."); return; }
         if (!DATE_RE.test(on) || on < lo || on > hi) { err.textContent = tr("Pick a day between the last 10 days and today."); return; }
         track("add", "salary_home");
+        delete payDraft[key];
         confirmSalary(r, v, on);
       } } }, icon("check", "ico sm"), h("span", null, "Got paid")));
   }
@@ -3472,6 +3477,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.113.2", items: [
+      ["", "Fix: amounts with a decimal comma and the Home salary card", "parseAmt now reads 5021,89 (decimal comma from iPhone keyboards in some regions) as 5021.89 instead of 502189; 2,500 stays two thousand five hundred. Home re-renders no longer reset the salary card fields (draft kept per rule and payday)."]
+    ] },
     { v: "3.113.1", items: [
       ["", "Home salary card: day and amount inline", "The Salary · due card has the day and amount fields right on Home (payForm), then Got paid calls confirmSalary with both."]
     ] },
