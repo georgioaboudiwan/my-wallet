@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.110.0";
+  const VERSION = "3.110.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3439,6 +3439,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.110.1", items: [
+      ["", "Fix: Got it today button covered the Paid early text", "The button inherited .btn width: 100% inside the flex row; now width auto, small size, no wrap."]
+    ] },
     { v: "3.110.0", items: [
       ["", "Note on the first loan, look editable", "New person sheet has What for (optional), saved as the starting loan entry's note (falls back to Starting balance). Person sheet Details now has the color and emoji picker (lookPicker shared with the new person sheet); Save details writes color and emoji (encrypted)."]
     ] },

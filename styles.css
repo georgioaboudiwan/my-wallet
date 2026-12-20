@@ -3713,7 +3713,7 @@ html[lang="ar"] .xf-k { font-size: 12px; }
 .sal-early-txt { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .sal-early-txt strong { font-size: 15px; font-weight: 800; color: var(--ink); }
 .sal-early-txt small { color: var(--muted); }
-.sal-early .btn { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.sal-early .btn { flex: none; width: auto; min-height: 40px; padding: 8px 14px; font-size: 14.5px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .sal-got { display: flex; align-items: center; gap: 8px; margin: 8px 2px 0; font-size: 14px; font-weight: 600; color: #2e9e6b; }
 .look.sal::before { background: linear-gradient(#5fd39a, #2e9e6b); }
 .look.sal .look-ico { background: color-mix(in srgb, #2e9e6b 20%, transparent); color: #2e9e6b; }

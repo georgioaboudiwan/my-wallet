@@ -260,6 +260,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.109.1 | New person screen: even color grid, Add button stays visible | No listing change |
 | 3.109.2 | New person screen: Add button dock no longer overlaps fields | No listing change |
 | 3.110.0 | Note on the first loan when adding a person; change color and emoji of existing people | No listing change |
+| 3.110.1 | Fix: Got it today button no longer covers the Paid early text in Plan | No listing change |
 
 ## Save for the native app
 
