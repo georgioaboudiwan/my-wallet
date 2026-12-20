@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.112.0";
+  const VERSION = "3.113.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -938,7 +938,18 @@
 
   function paydayCard() {
     const r = dueSalary();
-    if (!r) return null;
+    if (!r) {
+      const e = earlySalary();
+      if (!e) return null;
+      const ea = acc(e.account_id), ec = cat(e.category_id);
+      return h("section", { class: "payday soon" },
+        h("span", { class: "payday-ico" }, icon(ec ? catIconName(ec) || "work" : "work")),
+        h("div", { class: "payday-main" },
+          h("strong", null, `${tr("Salary")} · ${tr("due")} ${tr(dayLabel(e.next_on))}`),
+          h("small", null, `${fmt(Number(e.amount), e.currency || ea.currency, { show: true })} → ${ea.name}`)),
+        h("div", { class: "payday-acts" },
+          h("button", { type: "button", class: "btn sm", on: { click: () => { track("add", "salary_home"); salaryOther(e); } } }, icon("check", "ico sm"), h("span", null, "Got paid"))));
+    }
     const a = acc(r.account_id), c = cat(r.category_id);
     const late = r.next_on < today();
     return h("section", { class: "payday" },
@@ -3444,6 +3455,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.113.0", items: [
+      ["", "Salary on Home and in Settings", "paydayCard: when no salary is due but earlySalary() finds one within 10 days, Home shows Salary · due <day> with Got paid (opens salaryOther: day + amount). Settings → Money has a Salary row (opens salarySheet; value shows the amount or Off)."]
+    ] },
     { v: "3.112.0", items: [
       ["", "Salary sheet: day and amount", "salaryOther (Your salary) now has Day you got paid (early: 10 days before payday to today; late: payday to today) next to the editable amount and Use this amount every month. Paid early? opens it instead of the inline date field."]
     ] },
@@ -3844,8 +3858,8 @@
     ] }
   ];
   const CHANGES = [
-    { v: "3.112.0", items: [
-      ["work", "Salary: your day, your amount", "When you add your salary, pick the day it came and change the amount if it was more or less than usual."]
+    { v: "3.113.0", items: [
+      ["work", "Salary, easier to reach", "In the days before payday, Home shows your salary with Got paid: pick the day and the amount, more or less than usual. Set it up in Settings → Salary."]
     ] },
     { v: "3.110.0", items: [
       ["people", "Notes and looks for people", "Add what a loan is for when you add someone. Change anyone's color and emoji in their Details."]
@@ -6230,6 +6244,7 @@
       { id: "accounts", t: "Accounts", ic: "bank", c: "#3b74d0", keys: ["Accounts"], v: count(rows("accounts").filter(o => !o.archived).length), sec: "Money" },
       { id: "categories", t: "Categories", ic: "tag", c: "#c14a87", keys: ["Notes", "Spending categories", "Income categories"], v: count(rows("categories").length), sec: "Money" },
       { id: "invest", t: "Investments", ic: "coin", c: "#c99a1c", fn: portfolioSheet, v: holdings().length ? String(holdings().length) : "", sec: "Money" },
+      { id: "salary", t: "Salary", ic: "work", c: "#2e9e6b", fn: salarySheet, v: (() => { const r = rows("rules").find(x => x.active && isSalaryRule(x)); return r && acc(r.account_id) ? fmt(Number(r.amount), r.currency || acc(r.account_id).currency, { whole: true }) : tr("Off"); })(), sec: "Money" },
       { id: "repeat", t: "Repeating and bills", ic: "repeat", c: "#7a5cd6", keys: ["Every month"], v: count(rows("rules").length), sec: "Money" },
       { id: "currency", t: "Currency and rates", ic: "coin", c: "#d4a23c", keys: ["Currency"], v: mainCur(), sec: "Money" },
       { id: "appearance", t: "Appearance", ic: "sun", c: "#2f74c9", keys: ["Appearance"], v: tr(theme === "light" ? "Light" : theme === "dark" ? "Dark" : "Automatic"), sec: "App" },

@@ -2213,6 +2213,8 @@ Object.assign(window.WALLET_I18N.words, {
   "Paid early? In Plan, choose the day you got paid, then Add salary.": ["Payé en avance ? Dans Plan, choisissez le jour, puis Ajouter le salaire.", "قبضت باكرًا؟ في الخطة اختر يوم القبض ثم أضف الراتب."]
 });
 Object.assign(window.WALLET_I18N.words, {
-  "Salary: your day, your amount": ["Salaire : votre jour, votre montant", "الراتب: يومك ومبلغك"],
-  "When you add your salary, pick the day it came and change the amount if it was more or less than usual.": ["En ajoutant votre salaire, choisissez le jour et changez le montant s'il était différent.", "عند إضافة راتبك اختر يوم وصوله وغيّر المبلغ إذا كان أكثر أو أقل من المعتاد."]
+  "Salary, easier to reach": ["Salaire, plus facile d'accès", "الراتب أقرب إليك"],
+  "In the days before payday, Home shows your salary with Got paid: pick the day and the amount, more or less than usual. Set it up in Settings → Salary.": ["Les jours avant la paie, l'Accueil affiche votre salaire avec Payé : choisissez le jour et le montant, plus ou moins que d'habitude. Réglez-le dans Réglages → Salaire.", "في الأيام قبل يوم القبض تعرض الرئيسية راتبك مع زر قبضت: اختر اليوم والمبلغ، أكثر أو أقل من المعتاد. اضبطه من الإعدادات ← الراتب."],
+  "Got paid": ["Payé", "قبضت"],
+  "due": ["prévu", "مستحق"]
 });
