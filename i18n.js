@@ -2205,3 +2205,10 @@ Object.assign(window.WALLET_I18N.words, {
   "Notes and looks for people": ["Notes et apparence des personnes", "ملاحظات وشكل الأشخاص"],
   "Add what a loan is for when you add someone. Change anyone's color and emoji in their Details.": ["Indiquez à quoi sert un prêt quand vous ajoutez quelqu'un. Changez la couleur et l'emoji de chacun dans ses Détails.", "أضف سبب القرض عند إضافة شخص. غيّر لون أي شخص ورمزه من التفاصيل."]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "Day you got paid": ["Jour où vous avez été payé", "يوم استلام الراتب"],
+  "Add salary": ["Ajouter le salaire", "أضف الراتب"],
+  "Pick a day between the last 10 days and today.": ["Choisissez un jour entre les 10 derniers jours et aujourd'hui.", "اختر يومًا بين آخر 10 أيام واليوم."],
+  "Pick the day your salary came": ["Choisissez le jour de votre salaire", "اختر يوم وصول راتبك"],
+  "Paid early? In Plan, choose the day you got paid, then Add salary.": ["Payé en avance ? Dans Plan, choisissez le jour, puis Ajouter le salaire.", "قبضت باكرًا؟ في الخطة اختر يوم القبض ثم أضف الراتب."]
+});
