@@ -258,6 +258,8 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.101.3 | Investment prices are cached on the server again, so they load faster and survive a provider outage | No listing change |
 | 3.109.0 | Split tab renamed Shared; settled people in a Settled row; new person screen with a live card (color and emoji) | Regenerate the Split screenshot (now Shared) |
 | 3.109.1 | New person screen: even color grid, Add button stays visible | No listing change |
+| 3.109.2 | New person screen: Add button dock no longer overlaps fields | No listing change |
+| 3.110.0 | Note on the first loan when adding a person; change color and emoji of existing people | No listing change |
 
 ## Save for the native app
 

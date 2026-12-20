@@ -2199,3 +2199,9 @@ Object.assign(window.WALLET_I18N.words, {
   "A new look for Shared": ["Un nouveau look pour Partagé", "شكل جديد للمشترك"],
   "Split is now called Shared. People you're even with move to a Settled row at the bottom. Adding someone shows their card as you type: pick a color and an emoji.": ["Partage s'appelle désormais Partagé. Les personnes avec qui vous êtes quittes passent dans une rangée Réglé en bas. En ajoutant quelqu'un, sa carte se construit pendant que vous tapez : choisissez une couleur et un emoji.", "صار اسم التقسيم المشترك. الأشخاص الذين لا ديون بينكم ينتقلون إلى صف مُسدَّد في الأسفل. عند إضافة شخص تظهر بطاقته وأنت تكتب: اختر لونًا ورمزًا تعبيريًا."]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "What for (optional)": ["Pour quoi (facultatif)", "لماذا (اختياري)"],
+  "Dinner, rent, a trip…": ["Dîner, loyer, voyage…", "عشاء، إيجار، رحلة…"],
+  "Notes and looks for people": ["Notes et apparence des personnes", "ملاحظات وشكل الأشخاص"],
+  "Add what a loan is for when you add someone. Change anyone's color and emoji in their Details.": ["Indiquez à quoi sert un prêt quand vous ajoutez quelqu'un. Changez la couleur et l'emoji de chacun dans ses Détails.", "أضف سبب القرض عند إضافة شخص. غيّر لون أي شخص ورمزه من التفاصيل."]
+});

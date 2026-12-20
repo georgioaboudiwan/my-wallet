@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.109.2";
+  const VERSION = "3.110.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3439,6 +3439,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.110.0", items: [
+      ["", "Note on the first loan, look editable", "New person sheet has What for (optional), saved as the starting loan entry's note (falls back to Starting balance). Person sheet Details now has the color and emoji picker (lookPicker shared with the new person sheet); Save details writes color and emoji (encrypted)."]
+    ] },
     { v: "3.109.2", items: [
       ["", "New person: Add button dock", "The sticky Add button now sits in a dock with a fade to the sheet color, so fields scroll under it cleanly instead of showing through. Color dot rings use the sheet color."]
     ] },
@@ -3830,6 +3833,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.110.0", items: [
+      ["people", "Notes and looks for people", "Add what a loan is for when you add someone. Change anyone's color and emoji in their Details."]
+    ] },
     { v: "3.109.0", items: [
       ["people", "A new look for Shared", "Split is now called Shared. People you're even with move to a Settled row at the bottom. Adding someone shows their card as you type: pick a color and an emoji."]
     ] },
@@ -8003,7 +8009,7 @@
   function personSheet(p, notice) {
     if (!p) return newPersonSheet();
     const body = h("div", { class: "form" });
-    const f = { phone: p.phone || "", name: p.name, due: dueOf(p) || "" };
+    const f = { phone: p.phone || "", name: p.name, due: dueOf(p) || "", color: Number.isInteger(p.color) && p.color >= 0 && p.color < COLORS.length ? p.color : (p.sort || 0) % COLORS.length, emoji: P_EMOJI.includes(p.emoji) ? p.emoji : null };
     let armed = null;
     const openAmount = mode => {
       const balance = loanBalances().get(p.id) || 0;
@@ -8182,6 +8188,7 @@
       kids.push(h("section", { class: "card" },
         h("div", { class: "card-head" }, h("h2", null, "Details")),
         h("label", { class: "field" }, h("span", null, "Name"), nameIn),
+        h("div", { class: "field" }, h("span", { class: "label" }, "Look"), lookPicker(f, () => { })),
         h("label", { class: "field" }, h("span", null, "WhatsApp number"), phoneIn),
         h("label", { class: "field" }, h("span", null, "Due date (optional)"), h("input", { id: "f-pdue", class: "input", type: "date", value: f.due, on: { input: e => { f.due = e.target.value; } } })),
         h("button", { type: "button", class: "btn alt", on: { click: () => {
@@ -8189,7 +8196,7 @@
           if (!name || name.length > 40) return toast("Enter a name.");
           const phone = f.phone.trim() ? cleanPhone(f.phone) : null;
           if (phone && !PHONE_RE.test(phone)) return toast("Enter the number with its country code, like +44 7700 900123.");
-          put("people", { ...p, name, phone });
+          put("people", { ...p, name, phone, color: f.color, emoji: f.emoji });
           const due = { ...settings().loanDue };
           if (DATE_RE.test(f.due)) due[p.id] = f.due; else delete due[p.id];
           saveSettings({ loanDue: due });
@@ -8210,9 +8217,18 @@
     openSheet(p.name, body);
   }
 
+  function lookPicker(f, onChange) {
+    const pressed = (wrap, btn) => { for (const b of wrap.children) b.setAttribute("aria-pressed", String(b === btn)); };
+    const colors = h("div", { class: "np-colors", role: "group", "aria-label": tr("Color") }, COLORS.map((c, i) => h("button", { type: "button", class: "np-dot", style: { "--c": c }, "aria-label": `${tr("Color")} ${i + 1}`, "aria-pressed": String(i === f.color), on: { click: e => { f.color = i; pressed(colors, e.currentTarget); onChange("color"); } } })));
+    const marks = h("div", { class: "np-marks", role: "group", "aria-label": tr("Avatar") },
+      h("button", { type: "button", class: "np-mark letter", "aria-label": tr("First letter"), "aria-pressed": String(!f.emoji), on: { click: e => { f.emoji = null; pressed(marks, e.currentTarget); onChange("emoji"); } } }, "Aa"),
+      P_EMOJI.map(m => h("button", { type: "button", class: "np-mark", "aria-label": m, "aria-pressed": String(f.emoji === m), on: { click: e => { f.emoji = m; pressed(marks, e.currentTarget); onChange("emoji"); } } }, document.createTextNode(m))));
+    return [colors, marks];
+  }
+
   function newPersonSheet() {
     const next = Math.max(-1, ...rows("people").map(r => r.sort || 0)) + 1;
-    const f = { name: "", direction: "owes_me", currency: mainCur(), amount: "", phone: "", email: "", color: next % COLORS.length || 1, emoji: null };
+    const f = { name: "", direction: "owes_me", currency: mainCur(), amount: "", note: "", phone: "", email: "", color: next % COLORS.length || 1, emoji: null };
     const body = h("form", { class: "form np", novalidate: true });
     const err = h("p", { class: "form-err", role: "alert" });
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -8235,11 +8251,7 @@
       cSt.textContent = tr(!v ? "Nothing yet" : f.direction === "owes_me" ? "To collect" : "To repay");
       submit.replaceChildren(document.createTextNode(name ? `${tr("Add")} ${name}` : tr("Add person")));
     };
-    const pressed = (wrap, btn) => { for (const b of wrap.children) b.setAttribute("aria-pressed", String(b === btn)); };
-    const colors = h("div", { class: "np-colors", role: "group", "aria-label": tr("Color") }, COLORS.map((c, i) => h("button", { type: "button", class: "np-dot", style: { "--c": c }, "aria-label": `${tr("Color")} ${i + 1}`, "aria-pressed": String(i === f.color), on: { click: e => { f.color = i; pressed(colors, e.currentTarget); paint(); bump(card); } } })));
-    const marks = h("div", { class: "np-marks", role: "group", "aria-label": tr("Avatar") },
-      h("button", { type: "button", class: "np-mark letter", "aria-label": tr("First letter"), "aria-pressed": "true", on: { click: e => { f.emoji = null; pressed(marks, e.currentTarget); paint(); bump(cAva); } } }, "Aa"),
-      P_EMOJI.map(m => h("button", { type: "button", class: "np-mark", "aria-label": m, "aria-pressed": "false", on: { click: e => { f.emoji = m; pressed(marks, e.currentTarget); paint(); bump(cAva); } } }, document.createTextNode(m))));
+    const [colors, marks] = lookPicker(f, which => { paint(); bump(which === "color" ? card : cAva); });
     const dirBox = h("div");
     const curBox = h("div", { class: "np-cur" });
     const drawDir = () => dirBox.replaceChildren(seg([["owes_me", "They owe me"], ["i_owe", "I owe them"]], f.direction, k => { f.direction = k; drawDir(); paint(); bump(card); }, "Direction"));
@@ -8252,6 +8264,7 @@
       h("div", { class: "field" }, h("span", { class: "label" }, "Look"), colors, marks),
       h("div", { class: "field" }, h("span", { class: "label" }, "Who owes who"), dirBox),
       h("div", { class: "field" }, h("span", { class: "label" }, "Amount owed now"), h("div", { class: "np-money" }, curBox, h("input", { id: "f-namt", class: "input num", inputmode: "decimal", autocomplete: "off", placeholder: "0", "aria-label": tr("Amount owed now"), on: { input: e => { f.amount = e.target.value; paint(); } } }))),
+      h("label", { class: "field" }, h("span", null, "What for (optional)"), h("input", { id: "f-nnote", class: "input", maxlength: "200", autocomplete: "off", placeholder: tr("Dinner, rent, a trip…"), on: { input: e => { f.note = e.target.value; } } })),
       h("details", { class: "np-more" }, h("summary", null, "WhatsApp and email (optional)"),
         h("label", { class: "field" }, h("span", null, "WhatsApp number (optional)"), h("input", { id: "f-nphone", class: "input", type: "tel", autocomplete: "off", placeholder: "70 123 456", on: { input: e => { f.phone = e.target.value; } } })),
         h("label", { class: "field" }, h("span", null, "Email (optional)"), h("input", { id: "f-nemail", class: "input", type: "email", inputmode: "email", autocomplete: "off", autocapitalize: "none", placeholder: "name@example.com", on: { input: e => { f.email = e.target.value; } } }),
@@ -8271,7 +8284,7 @@
       if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { fail(err, "Enter a valid email, or leave it empty."); return; }
       const person = { id: newId(), name, direction: f.direction, currency: f.currency, phone, share_token: null, sort: next, color: f.color, emoji: f.emoji };
       const items = [{ t: "people", r: person }];
-      if (start) items.push({ t: "loan_entries", r: { id: newId(), person_id: person.id, amount: roundCur(start, f.currency), note: "Starting balance", occurred_on: today(), created_at: new Date().toISOString() } });
+      if (start) items.push({ t: "loan_entries", r: { id: newId(), person_id: person.id, amount: roundCur(start, f.currency), note: f.note.trim().slice(0, 200) || "Starting balance", occurred_on: today(), created_at: new Date().toISOString() } });
       putMany(items);
       if (email && navigator.onLine) { closeSheet(); toast("Sending the request…"); personToGroup(S.data.people.get(person.id), email); return; }
       personSheet(S.data.people.get(person.id));
