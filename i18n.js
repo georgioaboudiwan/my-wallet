@@ -2218,3 +2218,7 @@ Object.assign(window.WALLET_I18N.words, {
   "Got paid": ["Payé", "قبضت"],
   "due": ["prévu", "مستحق"]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "salary received": ["salaire reçu", "تم استلام الراتب"],
+  "on": ["le", "في"]
+});

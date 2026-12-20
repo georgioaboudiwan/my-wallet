@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.113.3";
+  const VERSION = "3.113.4";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3484,6 +3484,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.113.4", items: [
+      ["", "Plan salary row shows the month's salary once received", "When an income entry from the salary rule exists in the viewed month, the row reads <Month>: salary received, with the real amount, the day and the next payday, instead of the rule's default amount."]
+    ] },
     { v: "3.113.3", items: [
       ["", "Deleting this month's salary brings the card back", "removeRow on a salary entry (id rule@payday) moves the salary rule's next_on back to that payday when it was advanced by exactly one month, so the Home salary card or payday prompt shows again."]
     ] },
@@ -5986,10 +5989,11 @@
     {
       const sr = rows("rules").find(r => r.active && isSalaryRule(r));
       const sa = sr && acc(sr.account_id);
-      kids.push(h("button", { type: "button", class: "sal-row", on: { click: salarySheet } },
-        h("span", { class: "payday-ico sm" }, icon("work", "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, sr ? "Salary added on payday" : "Add my salary to my account every month"),
-          h("span", { class: "row-sub wrap" }, sr && sa ? `${fmt(Number(sr.amount), sr.currency, { show: true })} → ${sa.name} · ${tr("day")} ${sr.day}` : "We ask you on payday, then add it")),
+      const paid = sr && rows("transactions").filter(t => t.rule_id === sr.id && t.kind === "income" && monthOf(t.occurred_on) === m).sort(byRecent)[0];
+      kids.push(h("button", { type: "button", class: "sal-row" + (paid ? " done" : ""), on: { click: salarySheet } },
+        h("span", { class: "payday-ico sm" }, icon(paid ? "check" : "work", "ico sm")),
+        h("span", { class: "row-main" }, h("span", { class: "row-title" }, paid ? `${tr(monthName(m))}: ${tr("salary received")}` : sr ? "Salary added on payday" : "Add my salary to my account every month"),
+          h("span", { class: "row-sub wrap" }, paid ? `${fmt(Number(paid.amount), paid.currency, { show: true })} ${tr("on")} ${tr(dayLabel(paid.occurred_on))} · ${tr("Next")}: ${tr(dayLabel(sr.next_on))}` : sr && sa ? `${fmt(Number(sr.amount), sr.currency, { show: true })} → ${sa.name} · ${tr("day")} ${sr.day}` : "We ask you on payday, then add it")),
         h("span", { class: "sal-go" }, tr(sr ? "Change" : "Set up"))));
       const early = sr && earlySalary();
       const got = sr && !early && salaryGotEarly(sr);

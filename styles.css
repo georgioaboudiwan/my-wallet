@@ -3803,3 +3803,4 @@ html[lang="ar"] .xf-k { font-size: 12px; }
 .pay-f .input { min-height: 46px; padding: 8px 12px; width: 100%; }
 .pay-form .form-err { grid-column: 1 / -1; margin: 0; }
 .pay-form .pay-go { grid-column: 1 / -1; width: 100%; min-height: 48px; }
+.sal-row.done { border-style: solid; }
