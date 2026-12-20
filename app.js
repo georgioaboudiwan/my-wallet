@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.113.0";
+  const VERSION = "3.113.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -936,6 +936,24 @@
       h("button", { type: "button", class: "btn sm", on: { click: salarySheet } }, "Set it up"));
   }
 
+  function payForm(r, a) {
+    const hi = today(), lo = r.next_on > hi ? addDays(r.next_on, -EARLY_DAYS) : r.next_on;
+    const dIn = h("input", { class: "input", id: "home-payday", type: "date", value: r.next_on < hi ? r.next_on : hi, min: lo, max: hi });
+    const aIn = h("input", { class: "input num", id: "home-payamt", inputmode: "decimal", autocomplete: "off", value: String(Number(r.amount)) });
+    const err = h("p", { class: "form-err", role: "alert" });
+    return h("div", { class: "pay-form" },
+      h("label", { class: "pay-f" }, h("span", null, "Day you got paid"), dIn),
+      h("label", { class: "pay-f" }, h("span", null, `${tr("Amount")} (${curSymbol(a.currency)})`), aIn),
+      err,
+      h("button", { type: "button", class: "btn sm pay-go", on: { click: () => {
+        const v = parseAmt(aIn.value), on = dIn.value;
+        if (!v) { err.textContent = tr("Enter an amount above zero."); return; }
+        if (!DATE_RE.test(on) || on < lo || on > hi) { err.textContent = tr("Pick a day between the last 10 days and today."); return; }
+        track("add", "salary_home");
+        confirmSalary(r, v, on);
+      } } }, icon("check", "ico sm"), h("span", null, "Got paid")));
+  }
+
   function paydayCard() {
     const r = dueSalary();
     if (!r) {
@@ -947,8 +965,7 @@
         h("div", { class: "payday-main" },
           h("strong", null, `${tr("Salary")} · ${tr("due")} ${tr(dayLabel(e.next_on))}`),
           h("small", null, `${fmt(Number(e.amount), e.currency || ea.currency, { show: true })} → ${ea.name}`)),
-        h("div", { class: "payday-acts" },
-          h("button", { type: "button", class: "btn sm", on: { click: () => { track("add", "salary_home"); salaryOther(e); } } }, icon("check", "ico sm"), h("span", null, "Got paid"))));
+        payForm(e, ea));
     }
     const a = acc(r.account_id), c = cat(r.category_id);
     const late = r.next_on < today();
@@ -3455,6 +3472,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.113.1", items: [
+      ["", "Home salary card: day and amount inline", "The Salary · due card has the day and amount fields right on Home (payForm), then Got paid calls confirmSalary with both."]
+    ] },
     { v: "3.113.0", items: [
       ["", "Salary on Home and in Settings", "paydayCard: when no salary is due but earlySalary() finds one within 10 days, Home shows Salary · due <day> with Got paid (opens salaryOther: day + amount). Settings → Money has a Salary row (opens salarySheet; value shows the amount or Off)."]
     ] },

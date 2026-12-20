@@ -263,6 +263,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.111.0 | Paid early: pick the day the salary came (Plan) | No listing change |
 | 3.112.0 | Salary sheet: pick the day and change the amount (more or less than usual) | No listing change |
 | 3.113.0 | Salary card on Home before payday (Got paid); Settings → Salary | Consider a Home screenshot with the salary card |
+| 3.113.1 | Home salary card: pick the day and amount right on the card | No listing change |
 
 ## Save for the native app
 
