@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.109.0";
+  const VERSION = "3.109.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3439,6 +3439,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.109.1", items: [
+      ["", "New person sheet polish", "Color dots in a 6-column grid (two even rows) and the Add button sticks to the bottom of the sheet while scrolling."]
+    ] },
     { v: "3.109.0", items: [
       ["", "Split renamed Shared, settled shelf, live new-person card", "Tab, screen title, help, tour and toasts say Shared. People with a zero balance leave the grid for a Settled shelf (horizontal row of faded avatars with a gold check, tap opens the person); the People count shows open balances only. New person sheet rebuilt as a live card builder: a card on top (conic ring and tint in the picked color, emoji or first letter, name, amount and To collect / To repay) updates as you type; 12 color dots, 14 emojis plus first letter, direction, currency and amount on one row, WhatsApp and email folded under details. color (index) and emoji are new encrypted people fields (in enc only, no database change); pColor and pMark are used for tiles, orbit, loan rows and the add-screen people strip, falling back to the sort color and initial."]
     ] },
