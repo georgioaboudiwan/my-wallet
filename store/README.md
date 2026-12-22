@@ -305,6 +305,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.129.0 | New + button: cards in the screen's color tucked into a wallet pocket in the bottom bar, whose edge fills as the month's budget is spent | Refresh every screenshot that shows the bottom bar |
 | 3.130.0 | Plan screen in the colored design: amount and split on the gold top, a colored tile per group | Refresh the Plan screenshot |
 | 3.131.0 | Calmer top bar (profile and Gio, eye next to the balance, bell only when something is new); Shared recolored without green; + button shadow fix on iPhone | Refresh every screenshot (the top bar changed on all screens) |
+| 3.132.0 | Gio opens as a daily brief in the screen's color; expenses can be added from the chat with Undo | Refresh the Gio screenshot. No privacy change: the brief is worked out on the phone |
 
 ## Save for the native app
 

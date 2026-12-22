@@ -1,5 +1,18 @@
 window.WALLET_I18N = {
   words: {
+    "Good morning": ["Bonjour", "صباح الخير"],
+    "Good afternoon": ["Bon après-midi", "مساء الخير"],
+    "Good evening": ["Bonsoir", "مساء الخير"],
+    "Here's your money today.": ["Voici votre argent aujourd'hui.", "هذه أموالك اليوم."],
+    "What would you like to know?": ["Que voulez-vous savoir ?", "ماذا تريد أن تعرف؟"],
+    "Tap to see where it went": ["Touchez pour voir où c'est parti", "اضغط لترى أين ذهبت"],
+    "How much can I still spend this month?": ["Combien puis-je encore dépenser ce mois-ci ?", "كم يمكنني أن أصرف بعد هذا الشهر؟"],
+    "Why am I over my plan this month?": ["Pourquoi ai-je dépassé mon plan ce mois-ci ?", "لماذا تجاوزت خطتي هذا الشهر؟"],
+    "Who do I owe money to?": ["À qui dois-je de l'argent ?", "لمن أدين بالمال؟"],
+    "Your next bill": ["Votre prochaine facture", "فاتورتك القادمة"],
+    "How the app works": ["Comment marche l'app", "كيف يعمل التطبيق"],
+    "A new Gio": ["Un nouveau Gio", "جيو جديد"],
+    "Gio now opens with your money at a glance: what you can spend, what you spent, who owes you and your next bill. Tap a line to ask about it. Say “coffee 5 dollars” and add it right in the chat.": ["Gio s'ouvre maintenant avec votre argent en un coup d'œil : ce que vous pouvez dépenser, ce que vous avez dépensé, qui vous doit et votre prochaine facture. Touchez une ligne pour poser la question. Dites « café 5 dollars » et ajoutez-le directement dans la discussion.", "يفتح جيو الآن على ملخص أموالك: ما يمكنك صرفه، وما صرفته، ومن يدين لك، وفاتورتك القادمة. اضغط على سطر لتسأل عنه. قل «قهوة 5 دولار» وأضفها مباشرة من المحادثة."],
     "Tap again to replace your budgets": ["Touchez encore pour remplacer vos budgets", "اضغط مرة أخرى لاستبدال ميزانياتك"],
     "The plan now follows the income you log.": ["Le plan suit maintenant vos revenus enregistrés.", "الخطة تتبع الآن الدخل الذي تسجّله."],
     "Enter an amount above zero.": ["Entrez un montant supérieur à zéro.", "أدخل مبلغاً أكبر من صفر."],
@@ -2415,4 +2428,12 @@ window.WALLET_I18N.patterns.unshift(
   ["^(\\S+) now uses (\\S+)\\.$", "$1 utilise maintenant $2.", "$1 يستخدم الآن $2."],
   ["^Use what I logged: (.+)$", "Utiliser ce que j'ai enregistré : $1", "استخدم ما سجّلته: $1"],
   ["^Income logged in (.+)$", "Revenus enregistrés en $1", "الدخل المسجّل في $1"]
+);
+window.WALLET_I18N.patterns.unshift(
+  ["^(\\S+) a day safe to spend$", "$1 par jour à dépenser", "$1 في اليوم متاح للصرف"],
+  ["^(\\S+) spent this month$", "$1 dépensés ce mois-ci", "صُرف $1 هذا الشهر"],
+  ["^Mostly on (.+)$", "Surtout : $1", "الأكثر على $1"],
+  ["^(\\S+) to collect$", "$1 à récupérer", "$1 لتحصيله"],
+  ["^(\\S+) to pay back$", "$1 à rembourser", "$1 لسداده"],
+  ["^(\\S+) due on (.+)$", "$1 à payer le $2", "$1 تستحق في $2"]
 );

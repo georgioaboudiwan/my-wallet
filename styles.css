@@ -2247,30 +2247,11 @@ html.kb .sheet-foot { padding-bottom: 10px; }
 .up-date.soon { background: color-mix(in srgb, #f5a524 18%, var(--card)); }
 .up-date.now { background: color-mix(in srgb, var(--neg) 16%, var(--card)); color: var(--neg); }
 
-.ai-sheet { display: grid; gap: 10px; min-height: 100%; align-content: start; }
-.ai-list { display: grid; gap: 10px; align-content: start; }
-.ai-consent, .ai-hello { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 22px 16px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); }
-.ai-consent p { font-size: 14px; color: var(--muted); line-height: 1.45; }
-.ai-hello small { font-size: 12.5px; color: var(--muted); }
-.ai-sugg { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-.ai-msg { max-width: 86%; padding: 10px 14px; border-radius: 18px; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ai-msg.user { justify-self: end; background: var(--neon-grad); color: #03140e; border-bottom-right-radius: 6px; }
-.ai-msg.assistant { justify-self: start; background: var(--card); color: var(--ink); box-shadow: var(--shadow); border-bottom-left-radius: 6px; }
-.ai-msg.err { background: color-mix(in srgb, var(--neg) 10%, var(--card)); color: var(--neg); }
-.ai-msg.typing { display: inline-flex; gap: 5px; padding: 14px 16px; }
-.ai-msg.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: aiDot 1s infinite ease-in-out; }
-.ai-msg.typing i:nth-child(2) { animation-delay: .15s; } .ai-msg.typing i:nth-child(3) { animation-delay: .3s; }
 @keyframes aiDot { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
-.ai-form { display: flex; align-items: flex-end; gap: 8px; width: 100%; }
-.ai-input { flex: 1; min-width: 0; resize: none; min-height: 46px; max-height: 120px; padding: 12px 16px; border-radius: 23px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font: 16px var(--ui); line-height: 1.35; }
-.ai-input:focus { outline: none; border-color: var(--accent); }
-.ai-send { width: 46px; height: 46px; flex: none; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--neon-grad); color: #03140e; }
-.ai-help { justify-self: center; display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; margin-top: 6px; }
 .ai-cta { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 1px solid rgb(245 196 81 / .35); border-radius: 20px; background: linear-gradient(135deg, rgb(245 196 81 / .12), rgb(52 211 153 / .1)), var(--card); color: var(--ink); text-align: left; font: inherit; box-shadow: var(--shadow); }
 .ai-cta > span:nth-child(2) { flex: 1; display: grid; gap: 2px; }
 .ai-cta strong { font-size: 15.5px; }
 .ai-cta small { font-size: 12.5px; color: var(--muted); }
-.ai-form[hidden] { display: none; }
 
 .top:has(.tool.keys) { gap: 10px; }
 .top:has(.tool.keys) h1 { flex: 0 1 auto; font-size: 25px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2305,7 +2286,6 @@ html[lang="ar"] .rcpt bdi { font-family: var(--ui), "Geeza Pro", "Noto Sans Arab
 .gio { flex: none; display: block; overflow: visible; }
 .ask-gio { width: 32px; height: 32px; filter: drop-shadow(0 2px 6px rgb(15 157 116 / .35)); }
 .gio-sm { width: 26px; height: 26px; }
-.gio-md { width: 40px; height: 40px; filter: drop-shadow(0 3px 8px rgb(15 157 116 / .3)); }
 .gio-lg { width: 58px; height: 58px; filter: drop-shadow(0 6px 16px rgb(15 157 116 / .35)); }
 .gio .gio-spark { transform-box: view-box; transform-origin: 16px 16px; animation: gioSpark 5s ease-in-out infinite; }
 .gio .gio-mini { transform-box: view-box; transform-origin: 24.4px 7.4px; animation: gioMini 5s ease-in-out infinite; }
@@ -2313,7 +2293,6 @@ html[lang="ar"] .rcpt bdi { font-family: var(--ui), "Geeza Pro", "Noto Sans Arab
 .gio-think .gio-mini { animation-duration: 1.2s; }
 @keyframes gioSpark { 0%, 70%, 100% { transform: rotate(0) scale(1); } 80% { transform: rotate(45deg) scale(1.12); } 90% { transform: rotate(90deg) scale(1); } }
 @keyframes gioMini { 0%, 72%, 100% { transform: scale(1); opacity: 1; } 82% { transform: scale(.3); opacity: .4; } 92% { transform: scale(1.2); opacity: 1; } }
-.ai-typing { display: flex; align-items: flex-end; gap: 8px; justify-self: start; }
 .ask-pill { flex: 0 1 132px; min-width: 42px; padding: 0 12px 0 4px; gap: 7px; }
 .ask-tx { font-size: 14px; font-weight: 700; color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .gio .gio-spark, .gio .gio-mini { animation: none; } }
@@ -2336,11 +2315,6 @@ html[lang="ar"] .top:has(.tool.keys) h1 { font-size: 22px; }
 .legal-links a:hover { text-decoration: underline; }
 .login-legal { padding: 14px 16px calc(env(safe-area-inset-bottom, 0px) + 14px); }
 .sheet-legal { margin-top: 14px; }
-.ai-act { display: grid; gap: 6px; min-width: min(280px, 86%); }
-.ai-act-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.ai-act-top b { font-weight: 800; }
-.ai-act small { color: var(--muted); font-size: 13px; }
-.ai-act .btn { margin-top: 4px; }
 .isplit .isplit-new { display: inline-flex; align-items: center; gap: 4px; }
 .isplit .isplit-new .input { width: 130px; min-height: 36px; padding: 6px 12px; border-radius: 999px; font-size: 14px; }
 .isplit-head { display: flex; align-items: center; justify-content: space-between; }
@@ -2393,22 +2367,7 @@ html[lang="ar"] .top:has(.tool.keys) h1 { font-size: 22px; }
 .inbox-empty strong { font-size: 17px; }
 .inbox-empty small { color: var(--muted); font-size: 14px; }
 .inbox-empty .link-btn { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; }
-.gio-sphere { position: relative; width: 176px; height: 176px; display: grid; place-items: center; cursor: grab; margin: -6px auto 0; }
-.gio-sphere canvas.orb { position: absolute; inset: 0; }
-.gio-core { position: relative; width: 46px; height: 46px; filter: drop-shadow(0 6px 16px rgb(15 157 116 / .45)); pointer-events: none; transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
-.gio-sphere.pop .gio-core { animation: gioPop .45s cubic-bezier(.3,1.6,.5,1); }
-@keyframes gioPop { 0% { transform: scale(1); } 40% { transform: scale(1.25) rotate(-8deg); } 100% { transform: scale(1); } }
 .gio-mini-orb { width: 44px; height: 44px; flex: none; display: grid; place-items: center; }
-@media (prefers-reduced-motion: reduce) { .gio-sphere.pop .gio-core { animation: none; } }
-.gio-bar { position: sticky; top: -2px; z-index: 2; display: flex; align-items: center; gap: 10px; margin: -6px -4px 2px; padding: 6px 12px 6px 4px; border-radius: 20px; background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
-.gio-bar[hidden] { display: none; }
-.gio-bar-orb { position: relative; width: 58px; height: 58px; flex: none; display: grid; place-items: center; cursor: grab; }
-.gio-bar-orb canvas.orb { position: absolute; inset: 0; }
-.gio-bar-core { position: relative; width: 24px; height: 24px; pointer-events: none; }
-.gio-bar > span:last-child { display: grid; gap: 1px; min-width: 0; }
-.gio-bar strong { font-size: 15px; }
-.gio-bar small { font-size: 12.5px; color: var(--muted); }
-.gio-bar.busy small { color: var(--accent); }
 .rcpt-share { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px auto 0; font-size: 14px; }
 .sp { gap: 18px; }
 .sp-hero { position: relative; overflow: hidden; isolation: isolate; display: grid; gap: 16px; padding: 22px 20px 18px; border-radius: 28px; color: #f2f8f3; background: var(--space); border: 1px solid var(--space-edge); box-shadow: inset 0 1px 0 rgb(255 241 194 / .12), 0 18px 40px rgb(3 12 9 / .32), 0 0 36px rgb(52 211 153 / .10); }
@@ -4249,3 +4208,67 @@ body:has(.add-fan.open) .pk-plus { transform: rotate(45deg); }
 @media (max-width: 380px) { .top .tool.keys:has(.bell-btn.has-new, .status:not(.quiet)) .ask-short { display: none; } body[data-view] .top .tool.keys:has(.bell-btn.has-new, .status:not(.quiet)) .ask-pill { width: 42px !important; padding: 0 !important; justify-content: center; } body[data-view] .top .top-title h1 { font-size: 20px; } }
 @media (min-width: 900px) { .top .me-btn { display: none; } }
 @media (max-width: 360px) { .aura-cell .eye-in { top: auto; bottom: 9px; } }
+.sheet.gio-sheet { --h1: #3b74d0; --h2: #1d3f8f; --h3: #142a63; --hg: #7fb0ff; }
+.sheet.gio-sheet[data-gv="activity"] { --h1: #7a5cd2; --h2: #5a3fb8; --h3: #33227a; --hg: #c9b5ff; }
+.sheet.gio-sheet[data-gv="insights"] { --h1: #c9621d; --h2: #a94813; --h3: #7a2f0c; --hg: #ffc27a; }
+.sheet.gio-sheet[data-gv="plan"] { --h1: #b58316; --h2: #8a5f0a; --h3: #5e3f05; --hg: #ffe08a; }
+.sheet.gio-sheet[data-gv="people"] { --h1: #cb4579; --h2: #a82f60; --h3: #611838; --hg: #ffb3cf; }
+.sheet.gio-sheet[data-gv="settings"], .sheet.gio-sheet[data-gv="admin"] { --h1: #5f7085; --h2: #44536a; --h3: #27313f; --hg: #d3deea; }
+.gio-sheet .sheet-head h2 { display: flex; align-items: center; gap: 10px; }
+.gio-sheet .sheet-head h2 > span { display: grid; min-width: 0; }
+.gio-sheet .gio-star { display: block; flex: none; width: 30px; height: 30px; fill: #fff; }
+.gio-sheet.busy .gio-star { animation: gioThink 1.3s ease-in-out infinite; }
+@keyframes gioThink { 50% { transform: scale(.72) rotate(45deg); } }
+.gio-state { overflow: hidden; text-overflow: ellipsis; color: rgb(255 255 255 / .9); font-size: 12.5px; font-weight: 600; letter-spacing: 0; }
+.gio-state:empty { display: none; }
+.gio-new { flex: none; min-height: 40px; padding: 0 14px; border: 0; border-radius: 99px; background: rgb(255 255 255 / .18); color: #fff; font: 700 13.5px var(--ui); white-space: nowrap; cursor: pointer; }
+.gio-new[hidden], .ai-form[hidden] { display: none; }
+.ai-list { display: grid; gap: 12px; align-content: start; }
+.ai-list.chat { padding-top: 14px; }
+.gio-sheet .hhead { padding-top: 14px; padding-bottom: 54px; }
+.gio-hi { display: grid; font-size: 27px; font-weight: 800; line-height: 1.2; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.gio-sheet .hhead + * { position: relative; margin-top: -42px; }
+.gio-brief { display: grid; gap: 10px; }
+.gio-line { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 72px; padding: 12px 15px; border: 0; border-radius: 22px; background: var(--card); box-shadow: 0 12px 30px rgb(20 42 99 / .12); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: transform .15s; animation: gioIn .4s var(--ease) both; }
+.gio-line:nth-child(2) { animation-delay: .06s; }
+.gio-line:nth-child(3) { animation-delay: .12s; }
+.gio-line:nth-child(4) { animation-delay: .18s; }
+@keyframes gioIn { from { opacity: 0; transform: translateY(14px); } }
+.gio-line:active { transform: scale(.98); }
+.gio-line .sx-ico { width: 42px; height: 42px; border-radius: 14px; }
+.gio-line .row-title { white-space: normal; font-size: 17px; font-weight: 750; }
+.gio-line > .ico:last-child { flex: none; width: 16px; height: 16px; color: var(--faint); }
+.gio-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.gio-chip { min-height: 44px; padding: 0 16px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--h1) 20%, var(--card)); color: var(--ink); font: 650 14.5px var(--ui); cursor: pointer; }
+.gio-free { color: var(--muted); font-size: 13px; text-align: center; }
+.gio-consent { display: grid; gap: 16px; padding: 18px; }
+.gio-consent p { color: var(--ink); font-size: 15px; line-height: 1.5; }
+.ai-msg { max-width: 86%; padding: 11px 15px; border-radius: 20px; font-size: 15.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-msg.user { justify-self: end; background: var(--h2); color: #fff; border-bottom-right-radius: 6px; }
+.ai-msg.assistant { justify-self: start; background: var(--card); color: var(--ink); box-shadow: var(--shadow); border-bottom-left-radius: 6px; }
+.ai-msg.err { background: color-mix(in srgb, var(--neg) 10%, var(--card)); color: var(--neg); }
+.ai-msg.typing { display: inline-flex; gap: 5px; padding: 15px 17px; }
+.ai-msg.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: aiDot 1s infinite ease-in-out; }
+.ai-msg.typing i:nth-child(2) { animation-delay: .15s; }
+.ai-msg.typing i:nth-child(3) { animation-delay: .3s; }
+.ai-msg.ai-act { display: grid; gap: 13px; width: 100%; max-width: 420px; padding: 14px; white-space: normal; }
+.ai-act-top { display: flex; align-items: center; gap: 12px; }
+.ai-act-main { display: grid; flex: 1; gap: 1px; min-width: 0; }
+.ai-act-main strong { font-size: 16px; font-weight: 750; }
+.ai-act-main small { color: var(--muted); font-size: 13.5px; }
+.ai-act-top b { flex: none; font: 800 20px var(--nums); }
+.ai-act-btns { display: flex; align-items: center; gap: 8px; }
+.ai-b { flex: 1; min-height: 46px; padding: 0 14px; border: 0; border-radius: 15px; background: var(--sunk); color: var(--ink); font: 700 15px var(--ui); cursor: pointer; }
+.ai-b.main { flex: 2; background: var(--h2); color: #fff; }
+.ai-done { display: flex; flex: 2; align-items: center; justify-content: center; gap: 7px; min-height: 46px; color: var(--pos); font-weight: 750; animation: gioIn .3s var(--ease); }
+.ai-form { display: flex; align-items: flex-end; gap: 6px; width: 100%; padding: 5px; border-radius: 28px; background: var(--card); box-shadow: 0 0 0 1.5px var(--line), 0 10px 26px rgb(20 42 99 / .12); transition: box-shadow .2s; }
+.ai-form:focus-within { box-shadow: 0 0 0 2px var(--h1); }
+.ai-input { flex: 1; min-width: 0; min-height: 46px; max-height: 120px; padding: 12px 6px 12px 14px; border: 0; outline: none; resize: none; background: none; color: var(--ink); font: 16px var(--ui); line-height: 1.35; }
+.ai-input::placeholder { color: var(--muted); white-space: nowrap; }
+.ai-send { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--h2); color: #fff; cursor: pointer; }
+.gio-sheet :is(.gio-line, .gio-chip, .ai-b, .gio-new, .ai-send):focus-visible { outline: 3px solid color-mix(in srgb, var(--h1) 60%, #fff); outline-offset: 2px; }
+.gio-tile { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 14px; background: linear-gradient(150deg, #f0913a, #a94813); }
+.gio-tile .gio-star { display: block; width: 24px; height: 24px; fill: #fff; }
+.ai-cta { border: 0; border-radius: 22px; background: var(--card); box-shadow: 0 12px 30px rgb(20 42 99 / .1); }
+@media (max-width: 350px) { .gio-hi { font-size: 23px; } .gio-line { padding: 11px 12px; gap: 11px; } .gio-line .row-title { font-size: 15.5px; } }
+@media (prefers-reduced-motion: reduce) { .gio-line, .ai-done, .gio-sheet.busy .gio-star { animation: none; } }

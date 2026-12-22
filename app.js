@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.131.0";
+  const VERSION = "3.132.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3910,6 +3910,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.132.0", items: [
+      ["", "Gio redesigned as a daily brief", "assistantSheet is a hold-sheet in the color of the screen it opens from. gioBrief() works out up to four lines on the phone (safe to spend, spent, people, next bill), so opening Gio sends nothing and uses no question. The keyboard no longer opens by itself. Expenses Gio understands can be added from the chat with Undo; anything that needs a check (income, loans, missing category or note, likely duplicates, unusual amounts) still opens Review and save. The dotted sphere and the bar orb are removed, and New chat now appears as soon as there is a message."]
+    ] },
     { v: "3.131.0", items: [
       ["", "New top bar", "Phones only: profile button on the left (opens meSheet: Notifications, Settings, Hide amounts, Switch profile; a long press still opens Profiles), title with a short line under it, Gio as a white pill in the screen color. The eye (eyeButton) sits next to the main amount on Home and Shared, and stays in the top bar on Activity, Insights, Plan and when the balance is docked. The bell shows only with unread notifications. Desktop keeps its layout."],
       ["", "Shared recolored", "Same layout without the green: buttons, links and icons use the pink of the screen, tiles and orbit bubbles use each person's color, and people you owe have a dashed ring in the orbit."],
@@ -4438,6 +4441,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.132.0", items: [
+      ["star", "A new Gio", "Gio now opens with your money at a glance: what you can spend, what you spent, who owes you and your next bill. Tap a line to ask about it. Say “coffee 5 dollars” and add it right in the chat."]
+    ] },
     { v: "3.131.0", items: [
       ["user", "A calmer top bar", "Only your profile and Gio stay at the top. The eye sits next to your balance, the bell appears when something is new, and your profile opens notifications, settings and your other profiles."]
     ] },
@@ -4919,12 +4925,6 @@
     return L.join("\n").slice(0, 15800);
   }
   const byName = (list, name, label) => { const n = String(name || "").trim().toLowerCase(); if (!n) return null; return list.find(o => label(o).toLowerCase() === n) || list.find(o => label(o).toLowerCase().includes(n) || n.includes(label(o).toLowerCase())) || null; };
-  function gioSphere() {
-    const c = orb(176, "gio-orb");
-    const wrap = h("div", { class: "gio-sphere", role: "img", "aria-label": "Gio" }, c, gioMark("gio gio-core"));
-    wrap.addEventListener("click", () => { const o = c.__orb; if (!o || performance.now() - ORB_DRAG.at < 400) return; o.vy = 6; wrap.classList.remove("pop"); void wrap.offsetWidth; wrap.classList.add("pop"); orbKick(); });
-    return wrap;
-  }
   function aiPreset(a) {
     const accounts = rows("accounts").filter(o => !o.archived).sort(bySort);
     const cur = a.currency || mainCur();
@@ -4944,49 +4944,94 @@
     const sub = c ? subsOf(c).find(k => owner ? sameName(k.name, want) : said.includes(` ${k.name.toLowerCase()} `)) : null;
     return { kind, amount, account: account ? account.id : null, category: c ? c.id : null, sub: sub ? sub.id : null, note: a.note || "", date };
   }
-  function aiActionCard(a) {
-    const pr = aiPreset(a);
-    const ac = acc(pr.account), c = pr.category ? cat(pr.category) : null;
-    const what = pr.kind === "loan" ? (pr.lmode === "in" ? `${pr.who || tr("Someone")} ${tr("gave me")}` : `${tr("I gave")} ${pr.who || tr("someone")}`) : c ? withSub(c.name, { category_id: c.id, sub: pr.sub }) : tr(pr.kind === "income" ? "Income" : "Expense");
-    const sign = pr.kind === "income" || (pr.kind === "loan" && pr.lmode === "in") ? "+" : "−";
-    return h("div", { class: "ai-msg assistant ai-act" },
-      h("span", { class: "ai-act-top" }, h("strong", null, what), h("b", { class: "num" }, `${sign}${fmt(Number(pr.amount), ac ? ac.currency : (a.currency || mainCur()), { show: true })}`)),
-      h("small", null, [pr.note, ac ? ac.name : null, pr.date === today() ? tr("Today") : pr.date].filter(Boolean).join(" · ")),
-      h("button", { type: "button", class: "btn sm", on: { click: () => { track("add", "gio_add"); closeSheet(); setTimeout(() => txnSheet(null, pr), 320); } } }, icon("check", "ico sm"), "Review and save"));
+  const gioReady = pr => {
+    const a = acc(pr.account), v = parseAmt(pr.amount);
+    return pr.kind === "expense" && a && pr.category && v > 0 && !(noteNeeded(pr.category) && !pr.note.trim()) && !secondLook(pr, a, v);
+  };
+  function gioAdd(mm, pr) {
+    const a = acc(pr.account);
+    const row = { id: newId(), kind: "expense", amount: roundCur(parseAmt(pr.amount), a.currency), currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: null, to_amount: null, category_id: pr.category, sub: pr.sub || null, note: pr.note.trim().slice(0, 200) || null, occurred_on: pr.date, receipt: null, rule_id: null, created_at: new Date().toISOString() };
+    const before = budgetState(pr.category);
+    putMany([{ t: "transactions", r: row }]);
+    mm.row = row;
+    store.set("lastAcc:expense", a.id);
+    track("add", "gio_add");
+    const after = budgetState(pr.category);
+    if (before && after && after.c && after.ratio >= 1 && before.ratio < 1) toast(`${after.c.name} is now over its ${money(after.budget, { whole: true, show: true })} budget.`, "error");
+    else if (before && after && after.left < 0 && before.left >= 0) toast("You're now over this month's plan.", "error");
   }
+  function aiActionCard(mm, redraw) {
+    const a = mm.action, pr = aiPreset(a), row = mm.row;
+    const ac = acc(row ? row.account_id : pr.account), c = pr.category ? cat(pr.category) : null;
+    const what = pr.kind === "loan" ? (pr.lmode === "in" ? `${pr.who || tr("Someone")} ${tr("gave me")}` : `${tr("I gave")} ${pr.who || tr("someone")}`) : c ? withSub(c.name, { category_id: c.id, sub: pr.sub }) : tr(pr.kind === "income" ? "Income" : "Expense");
+    const plus = pr.kind === "income" || (pr.kind === "loan" && pr.lmode === "in");
+    const edit = () => { track("add", "gio_review"); closeSheet(); setTimeout(() => txnSheet(null, pr), 320); };
+    const undo = () => { putMany([{ t: "transactions", r: { ...(S.data.transactions.get(row.id) || row), deleted_at: new Date().toISOString() } }]); mm.row = null; toast("Entry removed."); redraw(); };
+    return h("div", { class: "ai-msg assistant ai-act" },
+      h("div", { class: "ai-act-top" },
+        h("span", { class: "dot", style: { background: c ? c.color : pr.kind === "loan" ? "#a82f60" : plus ? "#0e8257" : "#c23a3a" } }, c ? catGlyph(c, "ico sm") : icon(pr.kind === "loan" ? "people" : plus ? "up" : "down", "ico sm")),
+        h("span", { class: "ai-act-main" }, h("strong", null, what), h("small", null, [pr.note, ac ? ac.name : null, pr.date === today() ? tr("Today") : dayLabel(pr.date)].filter(Boolean).join(" · "))),
+        h("b", { class: "num" }, `${plus ? "+" : "−"}${fmt(Number(pr.amount), ac ? ac.currency : (a.currency || mainCur()), { show: true })}`)),
+      row ? h("div", { class: "ai-act-btns" }, h("span", { class: "ai-done" }, icon("check", "ico sm"), h("span", null, "Added")), h("button", { type: "button", class: "ai-b", on: { click: undo } }, "Undo"))
+        : gioReady(pr) ? h("div", { class: "ai-act-btns" }, h("button", { type: "button", class: "ai-b main", on: { click: () => { if (!mm.row) { gioAdd(mm, pr); redraw(); } } } }, "Add it"), h("button", { type: "button", class: "ai-b", on: { click: edit } }, "Edit"))
+        : h("div", { class: "ai-act-btns" }, h("button", { type: "button", class: "ai-b main", on: { click: edit } }, "Review and save")));
+  }
+  function gioBrief() {
+    const m = thisMonth(), s = monthStats(m), out = [];
+    const safe = safeToSpend();
+    if (safe) out.push(safe.left >= 0
+      ? ["coin", "#0e8257", `${money(safe.perDay, { whole: true })} a day safe to spend`, `${money(safe.left, { whole: true })} left for the next ${safe.daysLeft} days`, "How much can I still spend this month?"]
+      : ["coin", "#c23a3a", `You're ${money(-safe.left, { whole: true })} over plan this month`, "Tap to see where it went", "Why am I over my plan this month?"]);
+    const own = new Set(rows("categories").map(c => c.id));
+    const top = [...s.byCat].filter(e => e[1] > 0 && own.has(e[0])).sort((a, b) => b[1] - a[1])[0];
+    if (s.spent > 0.5) out.push(["card", "#c2571a", `${money(s.spent, { whole: true })} spent this month`, top ? `Mostly on ${tr(cat(top[0]).name)}` : null, "How much did I spend this month?"]);
+    const t = owedTotals();
+    const lb = loanBalances(), who = sign => rows("people").filter(p => sign * netMine(p, lb.get(p.id) || 0) > 0.004);
+    const from = list => list.length === 1 ? list[0].name : list.length ? `${list.length} ${tr("people")}` : tr("Shared groups");
+    if (t.owed > 0.5) out.push(["people", "#a82f60", `${money(t.owed, { whole: true })} to collect`, from(who(1)), "Who owes me money?"]);
+    if (t.owe > 0.5) out.push(["people", "#7a3b6b", `${money(t.owe, { whole: true })} to pay back`, from(who(-1)), "Who do I owe money to?"]);
+    const bill = upcomingRules(30).find(r => r.kind !== "income");
+    if (bill) out.push(["cal", "#5a3fb8", `${S.hidden ? "•••" : fmt(Number(bill.amount), bill.currency, { whole: true })} due on ${tr(dayLabel(bill.next_on))}`, bill.note || (cat(bill.category_id) ? tr(cat(bill.category_id).name) : tr("Your next bill")), "What bills are coming up?"]);
+    return out.slice(0, 4);
+  }
+
   function assistantSheet() {
     track("assistant");
     const list = h("div", { class: "ai-list", "aria-live": "polite" });
-    const barOrb = orb(58, "bar-orb");
-    const barTxt = h("small");
-    const bar = h("div", { class: "gio-bar", hidden: true }, h("span", { class: "gio-bar-orb", on: { click: () => { const o = barOrb.__orb; if (o) { o.vy = 6; orbKick(); } } } }, barOrb, gioMark("gio gio-bar-core")), h("span", null, h("strong", null, "Gio"), barTxt));
+    const state = h("small", { class: "gio-state" });
+    const fresh = h("button", { type: "button", class: "gio-new", hidden: true, on: { click: () => { AI.msgs = []; paint(); } } }, "New chat");
     const input = h("textarea", { id: "ai-q", class: "ai-input", rows: "1", maxlength: "500", placeholder: "Ask, or say “coffee 5 dollars”…", autocomplete: "off", "aria-label": "Your question" });
     const send = h("button", { type: "submit", class: "ai-send", "aria-label": "Send" }, icon("up", "ico sm"));
     const form = h("form", { class: "ai-form", novalidate: true }, input, send);
-    const SUGG = ["How much did I spend this month?", "Add 5 dollars for coffee", "Where can I save money?", "Who owes me money?", "What bills are coming up?"];
     const bubble = (role, text, cls = "") => h("div", { class: `ai-msg ${role} ${cls}` }, document.createTextNode(String(text).replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#+\s*/gm, "")));
+    const chip = (label, fn) => h("button", { type: "button", class: "gio-chip", on: { click: fn } }, label);
+    const guide = () => { closeSheet(); setTimeout(helpSheet, 300); };
     const paint = () => {
-      const kids = [];
-      if (!store.get("aiOk", false)) {
-        kids.push(h("div", { class: "ai-consent" },
-          gioSphere(),
-          h("strong", null, "Meet Gio, your money assistant"),
+      const kids = [], ok = store.get("aiOk", false), chat = ok && (AI.msgs.length || AI.busy);
+      if (!ok) kids.push(
+        h("div", { class: "hhead" }, h("strong", { class: "gio-hi" }, "Meet Gio, your money assistant")),
+        h("div", { class: "hcard gio-consent" },
           h("p", null, "Ask anything about your spending, bills, loans or how the app works, or tell Gio to add an entry. To answer, a short summary of your numbers (this month's totals, the names of your categories, accounts and people, balances and bills) is sent with your question to an AI service. The app doesn't save the chat, and Gio can make mistakes."),
-          h("button", { type: "button", class: "btn", on: { click: () => { store.set("aiOk", true); paint(); input.focus(); } } }, "Got it, let's start")));
-      } else if (!AI.msgs.length) {
-        kids.push(h("div", { class: "ai-hello" }, gioSphere(), h("strong", null, "Hi, I'm Gio. What would you like to know?"), h("small", null, "Free · 30 questions a day")),
-          h("div", { class: "ai-sugg" }, SUGG.map(q => h("button", { type: "button", class: "chip", on: { click: () => ask(tr(q)) } }, q))));
+          h("button", { type: "button", class: "ai-b main", on: { click: () => { store.set("aiOk", true); paint(); } } }, "Got it, let's start")));
+      else if (!chat) {
+        const hr = new Date().getHours(), name = String(settings().name || "").trim().split(/\s+/)[0];
+        const brief = gioBrief();
+        kids.push(
+          h("div", { class: "hhead" }, h("strong", { class: "gio-hi" }, h("span", null, `${tr(hr < 5 || hr >= 18 ? "Good evening" : hr < 12 ? "Good morning" : "Good afternoon")}${name ? `${LANG === "ar" ? "،" : ","} ${name}` : ""}.`), h("span", null, brief.length ? "Here's your money today." : "What would you like to know?"))),
+          h("div", { class: "gio-brief" }, brief.map(([ic, c, t, sub, q]) => h("button", { type: "button", class: "gio-line", on: { click: () => ask(tr(q)) } }, setIco(ic, c), setText(t, sub), icon("fwd", "ico sm")))),
+          h("div", { class: "gio-chips" }, chip("Where can I save money?", () => ask(tr("Where can I save money?"))), chip("Add 5 dollars for coffee", () => ask(tr("Add 5 dollars for coffee"))), chip("How the app works", guide)),
+          h("p", { class: "gio-free" }, "Free · 30 questions a day"));
       }
-      for (const mm of AI.msgs) kids.push(mm.action ? aiActionCard(mm.action) : bubble(mm.role, mm.content, mm.err ? "err" : ""));
+      for (const mm of AI.msgs) kids.push(mm.action ? aiActionCard(mm, paint) : bubble(mm.role, mm.content, mm.err ? "err" : ""));
       if (AI.busy) kids.push(h("div", { class: "ai-msg assistant typing" }, h("i"), h("i"), h("i")));
       list.replaceChildren(...kids);
-      bar.hidden = !AI.msgs.length;
-      barTxt.textContent = tr(AI.busy ? "Thinking…" : "Ask me anything, or tell me what to add");
-      bar.classList.toggle("busy", !!AI.busy);
-      queueFx();
-      requestAnimationFrame(() => { const o = barOrb.__orb; if (o) { o.auto = AI.busy ? 3.4 : 0.5; if (AI.busy) o.vy = 3.4; orbKick(); } });
-      form.hidden = !store.get("aiOk", false);
-      requestAnimationFrame(() => { const sb2 = list.closest(".sheet-body"); if (sb2) sb2.scrollTop = sb2.scrollHeight; });
+      list.classList.toggle("chat", !!chat);
+      fresh.hidden = !AI.msgs.length;
+      state.textContent = AI.busy ? tr("Thinking…") : "";
+      const sheet = list.closest(".sheet");
+      if (sheet) sheet.classList.toggle("busy", !!AI.busy);
+      form.hidden = !ok;
+      requestAnimationFrame(() => { const sb2 = list.closest(".sheet-body"); if (sb2) sb2.scrollTop = chat ? sb2.scrollHeight : 0; });
     };
     const ERR = { not_configured: "Gio isn't switched on yet. Try again later.", limit: "You've used today's 30 free questions. Come back tomorrow.", busy: "Gio is busy right now. Try again in a minute.", auth: "Please sign in again.", offline: "You're offline. Connect to ask a question." };
     const ask = async q => {
@@ -5018,11 +5063,12 @@
     form.addEventListener("submit", e => { e.preventDefault(); ask(input.value); });
     input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(input.value); } });
     input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = Math.min(120, input.scrollHeight) + "px"; });
-    const body = h("div", { class: "ai-sheet" }, bar, list,
-      h("button", { type: "button", class: "link-btn ai-help", on: { click: () => { closeSheet(); setTimeout(helpSheet, 300); } } }, icon("help", "ico sm"), "How the app works and the tour"));
+    const view = document.body.dataset.view || "home";
+    openSheet("Gio", h("div", { class: "form hold-form ai-sheet" }, list), form, { fill: true, cls: "hold-sheet gio-sheet", headBtn: fresh });
+    const sheet = list.closest(".sheet");
+    sheet.dataset.gv = view;
+    sheet.querySelector(".sheet-head h2").replaceChildren(gioStar(), h("span", null, h("span", null, "Gio"), state));
     paint();
-    openSheet("Gio", body, form, { fill: true, headBtn: AI.msgs.length ? h("button", { type: "button", class: "link-btn", on: { click: () => { AI.msgs = []; paint(); } } }, "New chat") : null });
-    if (store.get("aiOk", false)) setTimeout(() => input.focus(), 350);
   }
 
   function helpSheet() {
@@ -6515,7 +6561,7 @@
     if (s.count) more.append(bt("t-sky", `${monthName(m)} summary`, null, tr("Your month in one look"), () => recapSheet(m), h("span", { class: "bt-ico" }, icon("plan", "ico sm"))));
     more.append(bt("t-gold" + (s.count ? "" : " wide"), "Year in review", null, tr("Your year as one receipt"), () => yearSheet(Number(today().slice(0, 4)) - (today().slice(5, 7) === "01" ? 1 : 0)), h("span", { class: "bt-ico" }, icon("star", "ico sm"))));
     out.append(more);
-    out.append(h("button", { type: "button", class: "ai-cta", on: { click: assistantSheet } }, gioMark("gio gio-md"), h("span", null, h("strong", null, "Ask Gio about your money"), h("small", null, "\"Where can I save?\" · \"Who owes me?\"")), icon("fwd", "ico sm")));
+    out.append(h("button", { type: "button", class: "ai-cta", on: { click: assistantSheet } }, h("span", { class: "gio-tile" }, gioStar()), h("span", null, h("strong", null, "Ask Gio about your money"), h("small", null, "\"Where can I save?\" · \"Who owes me?\"")), icon("fwd", "ico sm")));
     const rep = repeatCard();
     if (rep) out.append(rep);
     return out;
