@@ -2276,3 +2276,18 @@ Object.assign(window.WALLET_I18N.words, {
   "Tap again to remove it and its entries": ["Touchez encore pour le retirer avec ses écritures", "اضغط مجددًا لحذفه مع قيوده"],
   "Removed, with its entries.": ["Retiré, avec ses écritures.", "تم الحذف مع قيوده."]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "Just track it": ["Juste le suivre", "تتبّع فقط"]
+});
+Object.assign(window.WALLET_I18N.words, {
+  "fund": ["fonds", "صندوق"],
+  "funds": ["fonds", "صناديق"],
+  "oz": ["oz", "أونصة"],
+  "Land, a watch…": ["Terrain, montre…", "أرض، ساعة…"],
+  "Coin, bar…": ["Pièce, lingot…", "ليرة، سبيكة…"],
+  "A new look for investments": ["Un nouveau look pour les investissements", "شكل جديد للاستثمارات"],
+  "Adding an investment now shows its value big, in the color of what you add, with your accounts and their balances to pick from.": ["Ajouter un investissement affiche maintenant sa valeur en grand, dans la couleur de ce que vous ajoutez, avec vos comptes et leurs soldes au choix.", "إضافة استثمار تعرض الآن قيمته بخط كبير وبلون ما تضيفه، مع حساباتك وأرصدتها للاختيار."]
+});
+Object.assign(window.WALLET_I18N.words, {
+  "Fees included": ["Frais compris", "مع الرسوم"]
+});

@@ -275,6 +275,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.116.1 | Admin-only: loan amounts in Claude's copy use the right sign | No listing change |
 | 3.117.0 | Investments: type the amount sent and the fee is worked out and saved; portfolio shows the gain after fees | No listing change |
 | 3.117.1 | Removing an investment also removes its Invested and fee entries, after a confirm tap | No listing change |
+| 3.118.0 | New colored design for adding investments and the screenshot review | Consider new screenshots of the Portfolio and Add an investment screens |
 
 ## Save for the native app
 

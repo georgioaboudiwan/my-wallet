@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.117.1";
+  const VERSION = "3.118.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -2715,14 +2715,16 @@
     const list = rows("accounts").filter(a => !a.archived).sort(bySort);
     if (!list.length) return [];
     const a = f.from ? acc(f.from) : null;
-    return [h("label", { class: "field" }, h("span", null, "Paid from"),
-      h("select", { class: "input", on: { change: e => { f.from = e.target.value || null; redraw(); } } },
-        h("option", { value: "", selected: !f.from }, "Not from an account"),
-        list.map(o => h("option", { value: o.id, selected: f.from === o.id }, `${o.name} · ${o.currency}`))),
+    const bal = balances();
+    const tile = (id, ic, name, sub) => h("button", { type: "button", class: "from-tile" + ((f.from || null) === id ? " on" : ""), "aria-pressed": String((f.from || null) === id), on: { click: () => { f.from = id; redraw(); } } },
+      icon(ic, "ico sm"), h("span", { class: "ft-name" }, name), h("small", { class: "num" }, sub));
+    const KIND_ICON = { cash: "cash", bank: "bank", card: "card", savings: "piggy", wallet: "phone" };
+    return [h("div", { class: "hold-from" }, h("span", { class: "hlabel" }, "Paid from"),
+      h("div", { class: "from-tiles" }, list.map(o => tile(o.id, KIND_ICON[o.kind] || "cash", o.name, fmt(bal.get(o.id) || 0, o.currency, { compact: true }))), tile(null, "minus", tr("None"), tr("Just track it"))),
       h("small", { class: "hint" }, "Takes what you paid out of that account and counts it as saving in your Plan.")),
-      a ? h("div", { class: "field" }, h("span", { class: "label" }, `${tr("Amount sent")} (${tr("optional")})`),
-        h("div", { class: "row-inputs" }, h("input", { class: "input num", inputmode: "decimal", value: f.sent || "", placeholder: "0", on: { input: e => { f.sent = e.target.value; if (feeNote) feeNote(); } } }), h("span", { class: "input mini-select sent-cur" }, a.currency)),
-        h("small", { class: "hint" }, "What left your account, fees included. The difference is saved as a fee.")) : null].filter(Boolean);
+      a ? h("div", { class: "hcard" }, h("label", { class: "hrow" }, h("i", { class: "hrow-ic", style: { background: "#0a9b6b" } }, icon("bank", "ico sm")),
+        h("span", { class: "hrow-main" }, h("span", { class: "hrow-l" }, "Amount sent"), h("small", null, "Fees included")),
+        h("span", { class: "hrow-ctl" }, h("input", { class: "hrow-in num h-sent", inputmode: "decimal", value: f.sent || "", placeholder: tr("optional"), on: { input: e => { f.sent = e.target.value; if (feeNote) feeNote(); } } }), h("span", { class: "hrow-cur" }, a.currency)))) : null].filter(Boolean);
   }
   function feeItems(accId, fee, cur, note) {
     const a = acc(accId);
@@ -2759,9 +2761,9 @@
     if (!f.costCur) f.costCur = mainCur();
     if (!f.valCur) f.valCur = mainCur();
     f.from = investFrom(x ? x.from : store.get("lastAcc:invest", null));
-    const body = h("form", { class: "form", on: { submit: e => { e.preventDefault(); save(); } } });
+    const body = h("form", { class: "form hold-form", on: { submit: e => { e.preventDefault(); save(); } } });
     const err = h("p", { class: "form-err", role: "alert" });
-    const preview = h("p", { class: "sal-preview" });
+    const hero = h("div", { class: "hhero" });
     f.mode = "qty";
     let removeArmed = false;
     const byAmt = () => f.mode === "amount" && (f.type === "stock" || f.type === "crypto");
@@ -2774,12 +2776,16 @@
       }
       return c;
     };
+    const heroTitle = c => c.type === "stock" ? (c.sym || tr("Stock or ETF")) : c.type === "crypto" ? (CRYPTOS.find(k => k[0] === c.sym) || [, , tr("Crypto")])[2] : c.type === "other" ? (c.name.trim() || tr("Other")) : `${tr(HOLD_META[c.type][2])}${c.type === "gold" ? ` · ${c.karat}K` : ""}`;
     const paint = () => {
       const c = current();
       const v = holdMain(c);
-      preview.hidden = byAmt() ? !(c.cost > 0) : !(c.qty > 0 || c.type === "other");
-      const worth = v != null ? `${tr("Worth now")}: ${money(v)}` : null;
-      preview.replaceChildren(icon("coin", "ico sm"), h("span", null, byAmt() && c.qty > 0 ? `≈ ${holdSub(c)} · ${worth}` : worth || (c.type === "other" ? tr("Enter its value") : navigator.onLine ? tr("Getting the price…") : tr("Prices show when you're online."))));
+      const p = c.type === "other" ? null : priceOf(c);
+      const paidM = c.cost && c.type !== "other" ? convert(c.cost, c.costCur || mainCur(), mainCur()) : null;
+      const sub = [heroTitle(c), p ? `${fmt(p.usd, "USD", { show: true })}${c.type === "gold" || c.type === "silver" ? ` / ${tr("oz")}` : ""}` : null].filter(Boolean).join(" · ");
+      const waiting = v == null && c.type !== "other" && (c.qty > 0 || byAmt() && c.cost > 0);
+      const bits = [c.type !== "other" && c.qty > 0 ? `${byAmt() ? "≈ " : ""}${holdSub(c)}` : null, v != null && paidM && !byAmt() ? `${sgn(v - paidM)}${money(Math.abs(v - paidM), { show: true })}` : null, waiting ? tr(navigator.onLine ? "Getting the price…" : "Prices show when you're online.") : null].filter(Boolean);
+      hero.replaceChildren(h("span", { class: "hhero-sub" }, sub), h("strong", { class: "hhero-big num" }, v != null ? money(v, { show: true }) : paidM ? money(paidM, { show: true }) : "—"), bits.length ? h("span", { class: "hhero-pill num" }, bits.join(" · ")) : null);
     };
     let scanning = false;
     const scanInput = h("input", { type: "file", accept: "image/*", hidden: true, on: { change: async e => {
@@ -2798,39 +2804,41 @@
     } } });
     let priceT = 0;
     const askPrice = () => { clearTimeout(priceT); const k = holdKey(current()); if (k && current().sym !== "" || k && (f.type === "gold" || f.type === "silver")) priceT = setTimeout(() => loadPrices(false, [k]).then(paint), 450); paint(); };
+    const RC = { tick: ["chart", "#3b74d0"], coin: ["chip", "#e8892b"], name: ["tag", "#7a5cd6"], qty: ["list", "#3b74d0"], paid: ["coin", "#12b886"], val: ["gem", "#7a5cd6"], pur: ["star", "#c99a1c"] };
+    const hrow = (k, label, ctl, hint, tag) => h(tag || "label", { class: "hrow" }, h("i", { class: "hrow-ic", style: { background: RC[k][1] } }, icon(RC[k][0], "ico sm")), h("span", { class: "hrow-main" }, h("span", { class: "hrow-l" }, label), hint ? h("small", null, hint) : null), ctl);
+    const ctl = (...k) => h("span", { class: "hrow-ctl" }, ...k);
+    const curMini = (id, value, onPick) => h("select", { id, "aria-label": tr("Currency"), on: { change: e => onPick(e.target.value) } }, [...new Set([...usedCurrencies(), ...Object.keys(CURRENCIES)])].map(c => h("option", { value: c, selected: c === value }, c)));
+    const numIn = (id, key, then) => h("input", { id, class: "hrow-in num", inputmode: "decimal", value: f[key], placeholder: "0", on: { input: e => { f[key] = e.target.value; if (then) then(); } } });
     const draw = () => {
-      const kids = [
+      const sh = body.closest(".sheet");
+      if (sh) sh.dataset.ht = f.type;
+      const kids = [h("div", { class: "hhead" },
         h("div", { class: "hold-types" }, HOLD_TYPES.map(t => h("button", { type: "button", class: "hold-type" + (f.type === t ? " on" : ""), "aria-pressed": String(f.type === t), on: { click: () => { if (x) return; f.type = t; f.sym = t === "crypto" ? "bitcoin" : ""; draw(); askPrice(); } }, disabled: !!x && f.type !== t },
-          h("span", { class: "dot", style: { background: HOLD_META[t][1] } }, icon(HOLD_META[t][0], "ico sm")), h("span", null, HOLD_META[t][2]))))
-      ];
+          h("span", { class: "dot", style: { background: HOLD_META[t][1] } }, icon(HOLD_META[t][0], "ico sm")), h("span", null, HOLD_META[t][2])))),
+        hero)];
       if (f.type === "stock" && !x) kids.push(h("button", { type: "button", class: "is-scan hold-scan" + (scanning ? " busy" : ""), disabled: scanning, on: { click: () => scanInput.click() } },
         h("span", { class: "is-scan-ico" }, icon("cam")),
         h("span", null, h("strong", null, scanning ? "Reading the screenshot…" : "Scan a broker screenshot"), h("small", null, scanning ? "This takes a few seconds" : "Your positions are added in one tap. Read on your phone, never uploaded.")),
         scanning ? h("span", { class: "is-spin" }) : icon("fwd", "ico sm")), scanInput);
-      if (f.type === "crypto") kids.push(h("label", { class: "field" }, h("span", null, "Coin"),
-        h("select", { id: "h-coin", class: "input", on: { change: e => { f.sym = e.target.value; askPrice(); } } }, CRYPTOS.map(([id, t, n]) => h("option", { value: id, selected: f.sym === id }, `${n} · ${t}`)))));
-      if (f.type === "stock") kids.push(h("label", { class: "field" }, h("span", null, "Ticker"),
-        h("input", { id: "h-sym", class: "input", value: f.sym, placeholder: "AAPL, TSLA, VOO…", autocapitalize: "characters", autocomplete: "off", spellcheck: "false", maxlength: "15", on: { input: e => { f.sym = e.target.value.replace(/[^A-Za-z0-9.^=_-]/g, ""); askPrice(); } } }),
-        h("small", { class: "hint" }, "The symbol you see in your broker app. For other markets add the suffix, like SAP.DE or 2222.SR.")));
-      if (f.type === "other") kids.push(
-        h("label", { class: "field" }, h("span", null, "Name"), h("input", { id: "h-name", class: "input", value: f.name, placeholder: "Land, a business share, a watch…", maxlength: "40", on: { input: e => { f.name = e.target.value; } } })),
-        h("div", { class: "field" }, h("span", { class: "label" }, "What it's worth now"), h("div", { class: "row-inputs" }, h("input", { id: "h-val", class: "input num", inputmode: "decimal", value: f.value, placeholder: "0", on: { input: e => { f.value = e.target.value; paint(); } } }), curSelect("h-valcur", f.valCur, k => { f.valCur = k; paint(); }))));
+      if (f.type === "stock" || f.type === "crypto") kids.push(h("div", { class: "seg-row" }, [["qty", f.type === "stock" ? "Number of shares" : "Number of coins"], ["amount", "Amount invested"]].map(([m, l]) => h("button", { type: "button", class: "chip-btn" + (f.mode === m ? " on" : ""), "aria-pressed": String(f.mode === m), on: { click: () => { if (f.mode === m) return; if (m === "qty") { const c = current(); if (c.qty > 0) f.qty = trimNum(c.qty); } f.mode = m; draw(); } } }, l))));
+      const rows = [];
+      if (f.type === "stock") rows.push(hrow("tick", "Ticker", h("input", { id: "h-sym", class: "hrow-in", value: f.sym, placeholder: "VOO", autocapitalize: "characters", autocomplete: "off", spellcheck: "false", maxlength: "15", on: { input: e => { f.sym = e.target.value.replace(/[^A-Za-z0-9.^=_-]/g, ""); askPrice(); } } })));
+      if (f.type === "crypto") rows.push(hrow("coin", "Coin", h("select", { id: "h-coin", class: "hrow-in", on: { change: e => { f.sym = e.target.value; askPrice(); } } }, CRYPTOS.map(([id, t, n]) => h("option", { value: id, selected: f.sym === id }, `${n} · ${t}`)))));
+      if (f.type === "other") rows.push(
+        hrow("name", "Name", h("input", { id: "h-name", class: "hrow-in", value: f.name, placeholder: tr("Land, a watch…"), maxlength: "40", on: { input: e => { f.name = e.target.value; paint(); } } })),
+        hrow("val", "What it's worth now", ctl(numIn("h-val", "value", paint), curMini("h-valcur", f.valCur, k => { f.valCur = k; paint(); }))));
       else {
-        if (f.type === "stock" || f.type === "crypto") kids.push(h("div", { class: "seg-row" }, [["qty", f.type === "stock" ? "Number of shares" : "Number of coins"], ["amount", "Amount invested"]].map(([m, l]) => h("button", { type: "button", class: "chip-btn" + (f.mode === m ? " on" : ""), "aria-pressed": String(f.mode === m), on: { click: () => { if (f.mode === m) return; if (m === "qty") { const c = current(); if (c.qty > 0) f.qty = trimNum(c.qty); } f.mode = m; draw(); } } }, l))));
-        if (byAmt()) kids.push(h("div", { class: "field" }, h("span", { class: "label" }, "How much you invested"),
-          h("div", { class: "row-inputs" }, h("input", { id: "h-amt", class: "input num", inputmode: "decimal", value: f.cost, placeholder: "0", on: { input: e => { f.cost = e.target.value; paint(); } } }), curSelect("h-amtcur", f.costCur, k => { f.costCur = k; paint(); }))),
-          h("small", { class: "hint" }, f.type === "stock" ? "We work out the shares from today's price. For the exact number, use Number of shares." : "We work out the coins from today's price. For the exact number, use Number of coins."));
+        if (byAmt()) rows.push(hrow("paid", "How much you invested", ctl(numIn("h-amt", "cost", paint), curMini("h-amtcur", f.costCur, k => { f.costCur = k; paint(); })), f.type === "stock" ? "We work out the shares from today's price. For the exact number, use Number of shares." : "We work out the coins from today's price. For the exact number, use Number of coins."));
+        else rows.push(hrow("qty", f.type === "stock" ? "Number of shares" : f.type === "crypto" ? "Number of coins" : "How much", ctl(numIn("h-qty", "qty", paint),
+          f.type === "gold" || f.type === "silver" ? h("select", { id: "h-unit", on: { change: e => { f.unit = e.target.value; paint(); } } }, [["g", "grams"], ["oz", "ounces"], ["kg", "kilos"]].map(([u, l]) => h("option", { value: u, selected: f.unit === u }, tr(l)))) : null)));
+        if (f.type === "gold") rows.push(hrow("pur", "Purity", h("span", { class: "hrow-chips" }, [24, 22, 21, 18, 14].map(k => h("button", { type: "button", class: "chip-btn" + (f.karat === k ? " on" : ""), on: { click: () => { f.karat = k; draw(); } } }, `${k}K`))), null, "div"),
+          hrow("name", "Name (optional)", h("input", { id: "h-gname", class: "hrow-in", value: f.name, placeholder: tr("Coin, bar…"), maxlength: "40", on: { input: e => { f.name = e.target.value; paint(); } } })));
+        if (!byAmt()) rows.push(hrow("paid", "You paid", ctl(numIn("h-cost", "cost", paint), curMini("h-costcur", f.costCur, k => { f.costCur = k; paint(); })), tr("optional")));
       }
-      if (!byAmt() && f.type !== "other") kids.push(h("div", { class: "field" }, h("span", { class: "label" }, f.type === "stock" ? "How many shares" : f.type === "crypto" ? "How many coins" : "How much"),
-        h("div", { class: "row-inputs" }, h("input", { id: "h-qty", class: "input num", inputmode: "decimal", value: f.qty, placeholder: "0", on: { input: e => { f.qty = e.target.value; paint(); } } }),
-          f.type === "gold" || f.type === "silver" ? h("select", { id: "h-unit", class: "input mini-select", on: { change: e => { f.unit = e.target.value; paint(); } } }, [["g", "grams"], ["oz", "ounces"], ["kg", "kilos"]].map(([u, l]) => h("option", { value: u, selected: f.unit === u }, tr(l)))) : null)));
-      if (f.type === "gold") kids.push(h("div", { class: "field" }, h("span", { class: "label" }, "Purity"),
-        h("div", { class: "seg-row" }, [24, 22, 21, 18, 14].map(k => h("button", { type: "button", class: "chip-btn" + (f.karat === k ? " on" : ""), on: { click: () => { f.karat = k; draw(); } } }, `${k}K`)))),
-        h("label", { class: "field" }, h("span", null, "Name (optional)"), h("input", { id: "h-gname", class: "input", value: f.name, placeholder: "Gold coin, bracelet, bar…", maxlength: "40", on: { input: e => { f.name = e.target.value; } } })));
-      if (f.type !== "other" && !byAmt()) kids.push(h("div", { class: "field" }, h("span", { class: "label" }, "What you paid in total (optional)"),
-        h("div", { class: "row-inputs" }, h("input", { id: "h-cost", class: "input num", inputmode: "decimal", value: f.cost, placeholder: "0", on: { input: e => { f.cost = e.target.value; } } }), curSelect("h-costcur", f.costCur, k => { f.costCur = k; }))));
+      kids.push(h("div", { class: "hcard" }, rows));
+      if (f.type === "stock") kids.push(h("p", { class: "hint hcard-note" }, "The symbol you see in your broker app. For other markets add the suffix, like SAP.DE or 2222.SR."));
       if (f.type !== "other") kids.push(...paidFromField(f, draw));
-      kids.push(preview, err);
+      kids.push(err);
       if (x) {
         const linked = holdingEntries(x);
         const back = linked.reduce((t, e) => t + txMain(e), 0);
@@ -2878,7 +2886,8 @@
     };
     draw();
     askPrice();
-    openSheet(x ? holdTitle(x) : "Add an investment", body, h("button", { type: "button", class: "btn", on: { click: save } }, x ? "Save" : "Add"), { stack });
+    openSheet(x ? holdTitle(x) : "Add an investment", body, h("button", { type: "button", class: "btn", on: { click: save } }, x ? "Save" : "Add"), { stack, cls: "hold-sheet" });
+    body.closest(".sheet").dataset.ht = f.type;
   }
 
   function brokerSheet(found) {
@@ -2898,12 +2907,19 @@
       if (feeEl.hidden) return;
       feeEl.replaceChildren(icon("coin", "ico sm"), h("span", null, sent >= paid - 0.004 ? `${tr("Fee")}: ${fmt(sent - paid, a.currency, { show: true })}` : tr("The amount sent is less than what you paid.")));
     };
-    const body = h("div", { class: "form" });
+    const body = h("div", { class: "form hold-form" });
     const btn = h("button", { type: "button", class: "btn", on: { click: () => save() } });
     const draw = () => {
+      const sel = found.filter(p => on.has(p.sym));
+      const worth = sel.reduce((t, p) => t + (holdMain({ type: "stock", sym: p.sym, qty: p.qty }) || 0), 0);
+      const paidSel = sel.reduce((t, p) => t + (p.cost || 0), 0);
+      const gainSel = worth - convert(paidSel, "USD", mainCur());
       body.replaceChildren(
-        h("p", null, "Check what was read from your screenshot. Funds you already have are updated."),
-        h("div", { class: "card flush" }, found.map(p => {
+        h("div", { class: "hhead" }, h("div", { class: "hhero" },
+          h("span", { class: "hhero-sub" }, `${sel.length} ${tr(sel.length === 1 ? "fund" : "funds")} · ${tr("Worth now")}`),
+          h("strong", { class: "hhero-big num" }, money(worth, { show: true })),
+          paidSel ? h("span", { class: "hhero-pill num" }, `${tr("paid")} ${fmt(paidSel, "USD", { show: true })} · ${sgn(gainSel)}${money(Math.abs(gainSel), { show: true })}`) : null)),
+        h("div", { class: "hcard" }, found.map(p => {
           const v = holdMain({ type: "stock", sym: p.sym, qty: p.qty });
           return h("label", { class: "row settle-row brk-row" },
             h("input", { type: "checkbox", checked: on.has(p.sym), on: { change: e => { if (e.target.checked) on.add(p.sym); else on.delete(p.sym); draw(); } } }),
@@ -2911,7 +2927,8 @@
               h("span", { class: "row-sub" }, [`${trimNum(p.qty)} ${tr(p.qty === 1 ? "share" : "shares")}`, p.cost ? `${tr("paid")} ${fmt(p.cost, "USD", { show: true })}` : null].filter(Boolean).join(" · "))),
             h("span", { class: "amt num" }, v != null ? money(v) : ""));
         })),
-        h("p", { class: "hint" }, "Amounts paid are read in US dollars. You can edit any of them later."),
+        h("p", { class: "hint hcard-note" }, "Check what was read from your screenshot. Funds you already have are updated."),
+        h("p", { class: "hint hcard-note" }, "Amounts paid are read in US dollars. You can edit any of them later."),
         ...paidFromField(pick, draw, () => paintFee()), feeEl);
       paintFee();
       const n = on.size;
@@ -2964,7 +2981,8 @@
       loadPrices(false);
     };
     draw();
-    openSheet("From your screenshot", body, btn, { stack: true });
+    openSheet("From your screenshot", body, btn, { stack: true, cls: "hold-sheet" });
+    body.closest(".sheet").dataset.ht = "stock";
     loadPrices(false, found.map(p => `stock:${p.sym}`)).then(() => { if (body.isConnected) draw(); });
   }
 
@@ -3776,6 +3794,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.118.0", items: [
+      ["", "Color hero design for investments", "Add an investment and the screenshot review open as hold-sheet: the sheet header and a scrolling hero (types, title with live price, big value, pill with quantity and gain) use a gradient in the color of the type (blue stock, gold, silver, orange crypto, violet other; data-ht on the sheet). Fields are rows in one white card (colored icon, label, right-aligned input, currency as a short code select). Paid from is a grid of account tiles with balances plus None; the chosen tile takes the type color. Amount sent is its own row. openSheet takes opts.cls. Light, dark and Arabic checked."]
+    ] },
     { v: "3.117.1", items: [
       ["", "Removing an investment removes its entries", "Remove now deletes the holding's Invested entries (ids inv-<holding>-*) and its fee entries when no other holding still shares them (holding.feeTx, recorded from now on by add and scan). When there are entries, the first tap arms the button (Tap again to remove it and its entries, with the total) and the second removes."]
     ] },
@@ -4217,6 +4238,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.118.0", items: [
+      ["chart", "A new look for investments", "Adding an investment now shows its value big, in the color of what you add, with your accounts and their balances to pick from."]
+    ] },
     { v: "3.117.0", items: [
       ["chart", "Investment fees, worked out for you", "When you add or scan an investment, type the amount that left your account. The fee is saved on its own, and your portfolio shows your gain after fees."]
     ] },
@@ -9260,7 +9284,7 @@
   function openSheet(title, body, footer, opts = {}) {
     if (opts.stack && liveOverlays().length) liveOverlays().forEach(o => o.classList.add("under"));
     else document.querySelectorAll(".overlay").forEach(o => o.remove());
-    const sheet = h("section", { class: "sheet" + (opts.fill ? " fill" : ""), role: "dialog", "aria-modal": "true", "aria-label": title },
+    const sheet = h("section", { class: "sheet" + (opts.fill ? " fill" : "") + (opts.cls ? " " + opts.cls : ""), role: "dialog", "aria-modal": "true", "aria-label": title },
       h("div", { class: "grab", "aria-hidden": "true" }),
       h("header", { class: "sheet-head" }, h("h2", null, title), opts.headBtn || null, h("button", { type: "button", class: "icon-btn close", "aria-label": "Close", on: { click: dismissSheet } }, icon("close"))),
       h("div", { class: "sheet-body" }, body),
