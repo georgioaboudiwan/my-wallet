@@ -289,6 +289,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.123.0 | New look for lists: each row is its own floating card with the amount in a colored pill | Refresh screenshots of Activity and Home |
 | 3.123.1 | Status bar takes the color of each screen's top, no white strip at launch | No listing change |
 | 3.123.2 | Status bar color updates right away when you switch screens | No listing change |
+| 3.124.0 | New Insights page in colorful tiles; tap a tile for the full chart. Status bar color fix | Refresh the Insights screenshot |
 
 ## Save for the native app
 

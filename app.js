@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.123.2";
+  const VERSION = "3.124.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3704,9 +3704,9 @@
     ],
     insights: [
       [".month", "Pick a month", "Use the arrows to look at another month."],
-      ["main .card.flush .row", "Plan and budgets", "Set your income, divide it into groups and give each category a budget."],
       ["main .tiles", "The month in numbers", "What you spent, what came in, and what is left."],
-      ["main .cat-row", "Where it went", "Your spending by category, biggest first."]
+      ["main .bt-row", "Plan and budgets", "Set your income, divide it into groups and give each category a budget."],
+      ["main .bt-top", "Where it went", "Your spending by category, biggest first."]
     ],
     people: [
       ["main .tiles", "Totals", "What people owe you, and what you owe them."],
@@ -3811,6 +3811,10 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.124.0", items: [
+      ["", "Bento Insights", "Insights is rebuilt as a bento grid: Spent, Came in and Left over as glass chips on the orange top; a plan row; tiles for money flow (split bar by plan group plus kept), per day, biggest expense, last 6 months (mini bars), net worth and top 3 categories. Each tile opens the full chart in a sheet (money flow plus How you divided it, habits, 6 months, net worth, receipt). The spending calendar stays on the page and its day list uses floating rows with amount pills. Month summary and Year in review are tiles; Ask Gio and the repeat card stay. Insights tour steps point at the new tiles."],
+      ["", "Status bar lag", "theme-color tags are swapped again 120 ms and 500 ms after each change, because iPhone kept showing the previous screen color."]
+    ] },
     { v: "3.123.2", items: [
       ["", "Status bar no longer one screen behind", "iPhone applied a theme-color change only on the next change, so the strip showed the previous screen color. The theme-color tags are now replaced with fresh ones instead of having their content edited."]
     ] },
@@ -4294,6 +4298,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.124.0", items: [
+      ["star", "A new Insights page", "Your month now fits on one screen in colorful tiles: money flow, per day, biggest expense, 6 months, net worth and top categories. Tap a tile to see the full chart."]
+    ] },
     { v: "3.123.0", items: [
       ["star", "New look for lists", "Every transaction and loan is now its own card, with the amount in a colored pill, so lists are easier to scan."]
     ] },
@@ -6212,48 +6219,43 @@
     const prevM = shiftMonth(m, -1);
     const prev = monthStats(prevM);
     const pl = planGroups();
-    const out = h("div", { class: "stack" }, monthSwitcher(), h("section", { class: "card flush" }, h("button", { type: "button", class: "row", on: { click: () => go("plan") } },
-      h("span", { class: "dot neutral" }, icon("plan", "ico sm")),
-      h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Your plan and budgets"), h("span", { class: "row-sub" }, pl.map(g => `${g.name} ${g.pct}%`).join(" · "))),
-      icon("fwd"))));
     const left = s.income - s.spent;
     let changeText = null;
     if (prev.spent > 0 && s.spent > 0) {
       const pct = Math.round((s.spent - prev.spent) / prev.spent * 100);
       changeText = pct === 0 ? `Same as ${monthName(prevM)}` : `${Math.abs(pct)}% ${pct > 0 ? "more" : "less"} than ${monthName(prevM)}`;
     }
-    out.append(h("div", { class: "tiles" },
-      h("button", { type: "button", class: "tile tap", on: { click: () => monthKindSheet(m, "expense") } }, h("small", null, "Spent"), h("strong", null, money(s.spent, { whole: true })), s.loanOut ? h("span", { class: "loan-flag" }, `${tr("incl.")} ${money(s.loanOut, { whole: true })} ${tr("loans")}`) : changeText ? h("span", null, changeText) : null, icon("fwd", "ico sm tile-go")),
-      h("button", { type: "button", class: "tile tap", on: { click: () => monthKindSheet(m, "income") } }, h("small", null, "Came in"), h("strong", null, money(s.income, { whole: true })), s.loanIn ? h("span", { class: "loan-flag" }, `${tr("incl.")} ${money(s.loanIn, { whole: true })} ${tr("loans")}`) : null, icon("fwd", "ico sm tile-go")),
-      h("button", { type: "button", class: "tile tap " + (left >= 0 ? "good" : "bad"), on: { click: () => monthKindSheet(m, "both") } }, h("small", null, left >= 0 ? "Left over" : "Overspent"), h("strong", null, money(Math.abs(left), { whole: true })), icon("fwd", "ico sm tile-go"))));
-    if (s.count) out.append(h("button", { type: "button", class: "btn alt", on: { click: () => recapSheet(m) } }, `${monthName(m)} summary`));
-    out.append(h("button", { type: "button", class: "ai-cta", on: { click: assistantSheet } }, gioMark("gio gio-md"), h("span", null, h("strong", null, "Ask Gio about your money"), h("small", null, "\"Where can I save?\" · \"Who owes me?\"")), icon("fwd", "ico sm")));
-    const rep = repeatCard();
-    if (rep) out.append(rep);
-    out.append(h("button", { type: "button", class: "yir-cta", on: { click: () => yearSheet(Number(today().slice(0, 4)) - (today().slice(5, 7) === "01" ? 1 : 0)) } }, h("span", { class: "yir-badge" }, icon("star", "ico sm")), h("span", null, h("strong", null, "Year in review"), h("small", null, "Your year as one receipt: totals, top categories, best month")), icon("fwd", "ico sm")));
+    const out = h("div", { class: "stack bento-page" }, monthSwitcher(), h("div", { class: "tiles ins-sum" },
+      h("button", { type: "button", class: "tile tap", on: { click: () => monthKindSheet(m, "expense") } }, h("small", null, "Spent"), h("strong", null, money(s.spent, { whole: true })), s.loanOut ? h("span", { class: "loan-flag" }, `${tr("incl.")} ${money(s.loanOut, { whole: true })} ${tr("loans")}`) : changeText ? h("span", null, changeText) : null),
+      h("button", { type: "button", class: "tile tap", on: { click: () => monthKindSheet(m, "income") } }, h("small", null, "Came in"), h("strong", null, money(s.income, { whole: true })), s.loanIn ? h("span", { class: "loan-flag" }, `${tr("incl.")} ${money(s.loanIn, { whole: true })} ${tr("loans")}`) : null),
+      h("button", { type: "button", class: "tile tap " + (left >= 0 ? "good" : "bad"), on: { click: () => monthKindSheet(m, "both") } }, h("small", null, left >= 0 ? "Left over" : "Overspent"), h("strong", null, money(Math.abs(left), { whole: true })))));
+    const bt = (cls, label, main, sub, onTap, extra) => h("button", { type: "button", class: "bt " + cls, on: { click: onTap } }, h("small", null, label), main != null ? h("strong", { class: "num" }, main) : null, extra || null, sub ? h("span", null, sub) : null);
+    const grid = h("div", { class: "bento" });
+    grid.append(h("button", { type: "button", class: "bt wide bt-row", on: { click: () => go("plan") } },
+      h("span", { class: "dot neutral" }, icon("plan", "ico sm")),
+      h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Your plan and budgets"), h("span", { class: "row-sub" }, pl.map(g => `${g.name} ${g.pct}%`).join(" · "))),
+      icon("fwd", "ico sm")));
+
+    const groups = planGroups();
+    const total = groups.reduce((t, g) => t + (s.buckets[g.id] || 0), 0);
+    const divided = total > 0 ? h("section", { class: "card" },
+      h("div", { class: "card-head" }, h("h2", null, "How you divided it")),
+      h("div", { class: "split", "aria-hidden": "true" }, groups.filter(g => s.buckets[g.id] > 0).map(g => h("span", { style: { flex: `${s.buckets[g.id]} 1 0`, background: g.color } }))),
+      groups.map(g => h("div", { class: "cat-line" },
+        h("span", { class: "swatch", style: { background: g.color } }),
+        h("span", { class: "name" }, g.name),
+        h("span", { class: "val" }, money(s.buckets[g.id] || 0, { whole: true })),
+        h("span", { class: "pct" }, `${Math.round((s.buckets[g.id] || 0) / total * 100)}%`),
+        h("span", { class: "pct" }, `plan ${g.pct}%`)))) : null;
     const flow = moneyFlow(m, s);
-    if (flow) out.append(flow);
-    const cal = spendCalendar(m, s);
-    if (cal) out.append(cal);
-    const rc = spendReceipt(m, s);
-    out.append(rc || h("section", { class: "card" }, h("p", { class: "empty" }, `No spending in ${monthName(m)}.`)));
-
-
-    const months = [5, 4, 3, 2, 1, 0].map(k => shiftMonth(m, -k));
-    const stats = months.map(mm => [mm, monthStats(mm)]);
-    const max = Math.max(1, ...stats.flatMap(([, x]) => [x.spent, x.income]));
-    const withData = stats.filter(([, x]) => x.spent > 0);
-    const avg = withData.length ? withData.reduce((a, [, x]) => a + x.spent, 0) / withData.length : 0;
-    out.append(h("section", { class: "card" },
-      h("div", { class: "card-head" }, h("h2", null, "Last 6 months"), avg ? h("span", { class: "hint num" }, `Avg spent ${money(avg, { whole: true })}`) : null),
-      h("div", { class: "cols", role: "img", "aria-label": stats.map(([mm, x]) => `${monthName(mm)}: spent ${money(x.spent, { whole: true, show: true })}, came in ${money(x.income, { whole: true, show: true })}`).join(". ") },
-        stats.map(([mm, x]) => h("div", { class: "col" + (mm === m ? " cur" : "") },
-          h("div", { class: "col-bars" }, h("span", { class: "b-in", style: { height: (x.income / max * 100) + "%" } }), h("span", { class: "b-out", style: { height: (x.spent / max * 100) + "%" } })),
-          h("span", { class: "col-label" }, monthShort(mm))))),
-      h("div", { class: "legend" }, h("span", null, h("i", { class: "swatch b-out" }), "Spent"), h("span", null, h("i", { class: "swatch b-in" }), "Came in"))));
-
-    const nw = netWorthCard(m);
-    if (nw) out.append(nw);
+    if (flow || divided) {
+      const base = Math.max(s.income, total, 1);
+      const parts = groups.filter(g => s.buckets[g.id] > 0).map(g => ({ name: g.name, v: s.buckets[g.id], color: g.color }));
+      if (s.income > total) parts.push({ name: tr("Kept"), v: s.income - total, color: "var(--pos)" });
+      grid.append(bt("wide bt-flow", s.income > 0 ? "Money flow" : "How you divided it", null, parts.map(x => `${tr(x.name)} ${Math.round(x.v / base * 100)}%`).join(" · "),
+        () => openSheet(tr(s.income > 0 ? "Money flow" : "How you divided it"), h("div", { class: "stack" }, flow, divided), null, { fill: true }),
+        h("span", { class: "bt-split", "aria-hidden": "true" }, parts.map(x => h("i", { style: { flex: `${x.v} 1 0`, background: x.color } })))));
+    }
 
     const isCur = m === thisMonth();
     const daysSoFar = isCur ? Number(today().slice(8)) : daysInMonth(m);
@@ -6261,27 +6263,65 @@
     for (let d = 1; d <= daysSoFar; d++) if (!s.days.has(`${m}-${pad(d)}`)) noSpend++;
     const big = s.biggest;
     const bigCat = big ? cat(big.category_id) : null;
-    out.append(h("section", { class: "card" },
-      h("div", { class: "card-head" }, h("h2", null, "Habits")),
+    const habits = () => openSheet(tr("Habits"), h("section", { class: "card" },
       h("div", { class: "facts" },
         h("div", { class: "fact" }, h("small", null, "Per day"), h("strong", null, money(s.spent / daysSoFar, { whole: true })), h("span", null, isCur ? "so far this month" : "on average")),
         h("div", { class: "fact" }, h("small", null, "Days with no spending"), h("strong", { class: "num" }, String(noSpend)), h("span", null, `of ${daysSoFar}`)),
         h("div", { class: "fact" }, h("small", null, "Biggest expense"), h("strong", null, big ? money(txMain(big), { whole: true }) : "—"), big ? h("span", null, [bigCat ? bigCat.name : "Uncategorized", big.note].filter(Boolean).join(" · ")) : null),
         h("div", { class: "fact" }, h("small", null, "Expenses logged"), h("strong", { class: "num" }, String(s.count)), h("span", null, s.count ? `avg ${money(s.spent / s.count, { whole: true })}` : "")))));
+    grid.append(bt("t-warm", "Per day", money(s.spent / daysSoFar, { whole: true }), `${noSpend} ${tr(noSpend === 1 ? "no-spend day" : "no-spend days")}`, habits));
+    grid.append(bt("t-rose", "Biggest expense", big ? money(txMain(big), { whole: true }) : "—", big ? (bigCat ? bigCat.name : tr("Uncategorized")) : `${s.count} ${tr("logged")}`, habits));
 
-    const groups = planGroups();
-    const total = groups.reduce((t, g) => t + (s.buckets[g.id] || 0), 0);
-    if (total > 0) {
-      out.append(h("section", { class: "card" },
-        h("div", { class: "card-head" }, h("h2", null, "How you divided it")),
-        h("div", { class: "split", "aria-hidden": "true" }, groups.filter(g => s.buckets[g.id] > 0).map(g => h("span", { style: { flex: `${s.buckets[g.id]} 1 0`, background: g.color } }))),
-        groups.map(g => h("div", { class: "cat-line" },
-          h("span", { class: "swatch", style: { background: g.color } }),
-          h("span", { class: "name" }, g.name),
-          h("span", { class: "val" }, money(s.buckets[g.id] || 0, { whole: true })),
-          h("span", { class: "pct" }, `${Math.round((s.buckets[g.id] || 0) / total * 100)}%`),
-          h("span", { class: "pct" }, `plan ${g.pct}%`)))));
+    const months = [5, 4, 3, 2, 1, 0].map(k => shiftMonth(m, -k));
+    const stats = months.map(mm => [mm, monthStats(mm)]);
+    const max = Math.max(1, ...stats.flatMap(([, x]) => [x.spent, x.income]));
+    const withData = stats.filter(([, x]) => x.spent > 0);
+    const avg = withData.length ? withData.reduce((a, [, x]) => a + x.spent, 0) / withData.length : 0;
+    const sixCard = () => h("section", { class: "card" },
+      h("div", { class: "card-head" }, h("h2", null, "Last 6 months"), avg ? h("span", { class: "hint num" }, `Avg spent ${money(avg, { whole: true })}`) : null),
+      h("div", { class: "cols", role: "img", "aria-label": stats.map(([mm, x]) => `${monthName(mm)}: spent ${money(x.spent, { whole: true, show: true })}, came in ${money(x.income, { whole: true, show: true })}`).join(". ") },
+        stats.map(([mm, x]) => h("div", { class: "col" + (mm === m ? " cur" : "") },
+          h("div", { class: "col-bars" }, h("span", { class: "b-in", style: { height: (x.income / max * 100) + "%" } }), h("span", { class: "b-out", style: { height: (x.spent / max * 100) + "%" } })),
+          h("span", { class: "col-label" }, monthShort(mm))))),
+      h("div", { class: "legend" }, h("span", null, h("i", { class: "swatch b-out" }), "Spent"), h("span", null, h("i", { class: "swatch b-in" }), "Came in")));
+    const smax = Math.max(1, ...stats.map(([, x]) => x.spent));
+    grid.append(bt("t-lilac", "Last 6 months", null, avg ? `${tr("Avg")} ${money(avg, { whole: true })}` : null, () => openSheet(tr("Last 6 months"), sixCard()),
+      h("span", { class: "bt-bars", "aria-hidden": "true" }, stats.map(([mm, x]) => h("i", { class: mm === m ? "cur" : "", style: { height: Math.max(6, x.spent / smax * 100) + "%" } })))));
+
+    const nw = netWorthCard(m);
+    if (nw) {
+      const series = netWorthSeries(m, 6);
+      const diff = series[series.length - 1].total - series[0].total;
+      grid.append(bt("t-mint", "Net worth", money(series[series.length - 1].total, { whole: true }), diff === 0 ? null : `${diff > 0 ? "▲" : "▼"} ${money(Math.abs(diff), { whole: true })}`, () => openSheet(tr("Net worth"), netWorthCard(m))));
+    } else grid.append(bt("t-mint", "Expenses logged", String(s.count), s.count ? `avg ${money(s.spent / s.count, { whole: true })}` : null, habits));
+
+    const rc = spendReceipt(m, s);
+    if (rc) {
+      const cats = [...s.byCat].filter(e => e[1] > 0).sort((p, q) => q[1] - p[1]).slice(0, 3);
+      const top = cats[0][1];
+      grid.append(h("button", { type: "button", class: "bt wide bt-top", on: { click: () => {
+        const r = spendReceipt(m, s);
+        r.addEventListener("click", e => { if (e.target.closest(".rcpt-items button")) closeSheet(); }, true);
+        r.__seen = r.__done = true;
+        openSheet(`${monthName(m)} · ${tr("Receipt")}`, r, null, { fill: true });
+        requestAnimationFrame(() => { r.classList.add("printing"); setTimeout(() => r.classList.add("printed"), 1700); });
+      } } },
+        h("span", { class: "bt-head" }, h("small", null, "Top categories"), h("em", null, tr("Receipt")), icon("fwd", "ico sm")),
+        cats.map(([id, v]) => { const c = cat(id); return h("span", { class: "bt-cat" }, h("span", { class: "bt-cat-name" }, c ? c.name : tr("Uncategorized")), h("b", { class: "num" }, money(v, { whole: true })), h("span", { class: "bt-cat-bar" }, h("i", { style: { width: (v / top * 100) + "%", background: c ? c.color : "#5b7083" } }))); })));
     }
+    out.append(grid);
+
+    const cal = spendCalendar(m, s);
+    if (cal) out.append(cal);
+    if (!rc) out.append(h("section", { class: "card" }, h("p", { class: "empty" }, `No spending in ${monthName(m)}.`)));
+
+    const more = h("div", { class: "bento" });
+    if (s.count) more.append(bt("t-sky", `${monthName(m)} summary`, null, tr("Your month in one look"), () => recapSheet(m), h("span", { class: "bt-ico" }, icon("plan", "ico sm"))));
+    more.append(bt("t-gold" + (s.count ? "" : " wide"), "Year in review", null, tr("Your year as one receipt"), () => yearSheet(Number(today().slice(0, 4)) - (today().slice(5, 7) === "01" ? 1 : 0)), h("span", { class: "bt-ico" }, icon("star", "ico sm"))));
+    out.append(more);
+    out.append(h("button", { type: "button", class: "ai-cta", on: { click: assistantSheet } }, gioMark("gio gio-md"), h("span", null, h("strong", null, "Ask Gio about your money"), h("small", null, "\"Where can I save?\" · \"Who owes me?\"")), icon("fwd", "ico sm")));
+    const rep = repeatCard();
+    if (rep) out.append(rep);
     return out;
   }
 
@@ -6819,13 +6859,13 @@
   }
   function paintBar() {
     const band = innerWidth < 900 && document.body.dataset.view ? getComputedStyle(document.body).getPropertyValue("--h1").trim() : "";
-    document.querySelectorAll('meta[name="theme-color"]').forEach(m => {
-      const c = band || m.dataset.base || m.content;
-      if (m.content === c) return;
-      const n = m.cloneNode();
-      n.content = c;
-      m.replaceWith(n);
-    });
+    const swap = () => document.querySelectorAll('meta[name="theme-color"]').forEach(m => { const n = m.cloneNode(); n.content = band || m.dataset.base || m.content; m.replaceWith(n); });
+    const metas = [...document.querySelectorAll('meta[name="theme-color"]')];
+    if (metas.every(m => m.content === (band || m.dataset.base || m.content))) return;
+    swap();
+    clearTimeout(paintBar.t1); clearTimeout(paintBar.t2);
+    paintBar.t1 = setTimeout(swap, 120);
+    paintBar.t2 = setTimeout(swap, 500);
   }
   function setTheme(v) {
     const before = themeIsDark(themePref());

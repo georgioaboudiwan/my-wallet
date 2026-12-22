@@ -2311,3 +2311,11 @@ Object.assign(window.WALLET_I18N.words, {
   "New look for lists": ["Nouveau look pour les listes", "شكل جديد للقوائم"],
   "Every transaction and loan is now its own card, with the amount in a colored pill, so lists are easier to scan.": ["Chaque opération et chaque prêt a maintenant sa propre carte, avec le montant dans une pastille colorée, pour lire les listes plus vite.", "كل عملية وكل دين صار لهما بطاقة خاصة، والمبلغ داخل شارة ملوّنة، لتصبح القوائم أسهل للقراءة."]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "Your month in one look": ["Votre mois en un coup d'œil", "شهرك بنظرة واحدة"],
+  "Your year as one receipt": ["Votre année sur un seul reçu", "سنتك في إيصال واحد"],
+  "logged": ["enregistrées", "مسجّلة"],
+  "Avg": ["Moy.", "المعدل"],
+  "A new Insights page": ["Une nouvelle page Analyses", "صفحة تحليلات جديدة"],
+  "Your month now fits on one screen in colorful tiles: money flow, per day, biggest expense, 6 months, net worth and top categories. Tap a tile to see the full chart.": ["Votre mois tient maintenant sur un écran en tuiles colorées : flux d'argent, par jour, plus grosse dépense, 6 mois, patrimoine et principales catégories. Touchez une tuile pour voir le graphique complet.", "شهرك صار في شاشة واحدة ببطاقات ملوّنة: مسار المال، المصروف اليومي، أكبر مصروف، 6 أشهر، صافي الثروة وأهم الفئات. اضغط على أي بطاقة لترى الرسم الكامل."]
+});
