@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.120.0";
+  const VERSION = "3.121.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -1428,7 +1428,21 @@
     if (!boot && document.visibilityState !== "visible" && "Notification" in window && Notification.permission === "granted" && navigator.serviceWorker) navigator.serviceWorker.ready.then(r => r.showNotification(tr(title), { body, tag: "budget-" + top.c.id, icon: "icons/icon-192-c.png" })).catch(() => { });
   }
 
+  function fitBand() {
+    requestAnimationFrame(() => {
+      if (!shell || !document.body.dataset.view || !shell.main.isConnected) return;
+      const stack = shell.main.firstElementChild;
+      if (!stack) return;
+      const full = stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .set-card");
+      const a = stack.firstElementChild, b = a && a.nextElementSibling;
+      const y = window.scrollY;
+      const bottom = full ? full.getBoundingClientRect().bottom + 22 : b ? b.getBoundingClientRect().top + 44 : a ? a.getBoundingClientRect().bottom + 22 : 0;
+      document.body.style.setProperty("--band", `${Math.max(0, Math.round(bottom + y))}px`);
+    });
+  }
+  addEventListener("resize", () => fitBand());
   function render() {
+    document.body.removeAttribute("data-view");
     if (!CFG.supabaseUrl || !CFG.supabaseAnonKey) return renderSetup();
     if (!langChosen()) return renderLangPick();
     if (!S.session && !S.offline && !S.booting) return renderAuth();
@@ -1436,6 +1450,7 @@
     if (!shell) buildShell();
     maybeOnboard();
     const v = VIEWS[S.view] || VIEWS.home;
+    document.body.dataset.view = VIEWS[S.view] ? S.view : "home";
     if (v.title === "BudgetSplit") shell.title.replaceChildren(...brandMark());
     else shell.title.textContent = tr(v.title);
     shell.eye.querySelector(".priv-knob").replaceChildren(icon(S.hidden ? "eyeOff" : "eye"));
@@ -1455,9 +1470,10 @@
       if (!S.vt) shell.main.classList.add("enter");
       shell.lastView = S.view;
       clearTimeout(shell.enterTimer);
-      shell.enterTimer = setTimeout(() => shell && shell.main.classList.remove("enter"), 700);
+      shell.enterTimer = setTimeout(() => { if (shell) { shell.main.classList.remove("enter"); fitBand(); } }, 700);
     }
     paintDockBal();
+    fitBand();
     for (const t of shell.tabs) t.setAttribute("aria-current", t.dataset.view === S.view ? "page" : "false");
     const tabIndex = ["home", "activity", null, "insights", "people"].indexOf(S.view === "plan" ? "insights" : S.view);
     shell.lens.style.opacity = tabIndex < 0 ? "0" : "1";
@@ -3794,6 +3810,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.121.0", items: [
+      ["", "Color hero on every screen", "body gets data-view on each render; on phones a gradient band (body::before) in the screen color (Home blue, Activity violet, Insights orange, Plan gold, Shared pink, Settings slate) runs from the top to --band, measured by fitBand: to the bottom of the Home balance card, the Shared intro or the Settings profile card (now transparent so their content sits on the color), otherwise 44 px into the second block. The top bar is transparent with a white title on the band and turns solid in the screen color once scrolled; the month switcher is translucent white. Refit on render, after the enter animation and on resize. Light and dark checked."]
+    ] },
     { v: "3.120.0", items: [
       ["", "Add screen in the Color hero design", "The entry sheet opens as hold-sheet tx-sheet with data-tk set to the kind on every draw: expense coral red, income emerald, transfer blue, loan violet. The type tabs, amount and account/date chips sit in a bleeding hhead with the gradient; tabs and chips turn translucent white with the active one solid white in the dark shade, the amount is bold white and the dotted orb is a soft white texture. Categories, note and number pad stay on the page background. Light and dark checked."]
     ] },
@@ -4250,6 +4269,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.121.0", items: [
+      ["star", "Every screen in color", "Each tab now has its own color at the top: blue Home, violet Activity, orange Insights, gold Plan, pink Shared and slate Settings."]
+    ] },
     { v: "3.120.0", items: [
       ["plus", "Add entries in color", "The Add screen now takes the color of what you add: red when you spend, green when you receive, blue for moves, violet for loans."]
     ] },

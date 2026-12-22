@@ -2303,3 +2303,7 @@ Object.assign(window.WALLET_I18N.words, {
   "Add entries in color": ["Ajoutez vos écritures en couleur", "أضف قيودك بالألوان"],
   "The Add screen now takes the color of what you add: red when you spend, green when you receive, blue for moves, violet for loans.": ["L'écran Ajouter prend la couleur de ce que vous ajoutez : rouge pour une dépense, vert pour un revenu, bleu pour un transfert, violet pour un prêt.", "شاشة الإضافة تأخذ الآن لون ما تضيفه: أحمر عند الصرف، أخضر عند القبض، أزرق للتحويل، بنفسجي للقروض."]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "Every screen in color": ["Chaque écran en couleur", "كل شاشة بلون"],
+  "Each tab now has its own color at the top: blue Home, violet Activity, orange Insights, gold Plan, pink Shared and slate Settings.": ["Chaque onglet a maintenant sa couleur en haut : Accueil bleu, Activité violet, Analyses orange, Plan doré, Partagé rose et Réglages ardoise.", "لكل تبويب الآن لونه في الأعلى: الرئيسية أزرق، النشاط بنفسجي، التحليلات برتقالي، الخطة ذهبي، المشترك وردي، والإعدادات رمادي."]
+});

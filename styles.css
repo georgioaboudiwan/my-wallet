@@ -3914,3 +3914,20 @@ select.hrow-in { font-family: var(--ui); font-size: 16px; }
 .tx-sheet .txn .tx-head .tx-hero .tx-chip[aria-expanded="true"], .tx-sheet .txn .tx-head .tx-hero .tx-chip.tx-rep.on { background: #fff !important; color: var(--h2); box-shadow: 0 4px 14px rgb(0 0 0 / .15) !important; }
 .tx-sheet .txn .tx-head .tx-hero .tx-chip[aria-expanded="true"] .ico, .tx-sheet .txn .tx-head .tx-hero .tx-chip.tx-rep.on .ico { color: var(--h2); }
 .tx-sheet .txn .tx-head .tx-hero .amount-display .val { font-weight: 800; }
+@media (max-width: 899px) {
+  body[data-view] { position: relative; --h1: #3b74d0; --h2: #1d3f8f; --h3: #142a63; --hg: #7fb0ff; }
+  body[data-view="activity"] { --h1: #8a6be0; --h2: #5a3fb8; --h3: #33227a; --hg: #c9b5ff; }
+  body[data-view="insights"] { --h1: #f0913a; --h2: #c2571a; --h3: #7a2f0c; --hg: #ffc27a; }
+  body[data-view="plan"] { --h1: #d39a1c; --h2: #9a6a0c; --h3: #5e3f05; --hg: #ffe08a; }
+  body[data-view="people"] { --h1: #e0568c; --h2: #a82f60; --h3: #611838; --hg: #ffb3cf; }
+  body[data-view="settings"] { --h1: #6b7c90; --h2: #44536a; --h3: #27313f; --hg: #d3deea; }
+  body[data-view]::before { content: ""; position: absolute; top: 0; left: 0; right: 0; z-index: 0; height: var(--band, 260px); border-radius: 0 0 36px 36px; background: radial-gradient(70% 60% at 95% 30%, color-mix(in srgb, var(--hg) 50%, transparent) 0%, transparent 70%), linear-gradient(180deg, var(--h1) 0%, var(--h2) 70%, var(--h3) 100%); pointer-events: none; transition: height .35s var(--ease, ease); }
+  body[data-view] main.view { position: relative; z-index: 1; }
+  body[data-view] .top { background: transparent; transition: background .25s; }
+  body[data-view] .top.scrolled { background: var(--h1); box-shadow: 0 6px 20px rgb(0 0 0 / .14); }
+  body[data-view] .top h1, body[data-view] .top h1 * { color: #fff; -webkit-text-fill-color: #fff; }
+  body[data-view] .wallet .hero, body[data-view] .split-hero, body[data-view] .set-card { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+  body[data-view] .wallet .hero::before, body[data-view] .wallet .hero::after, body[data-view] .set-card::before, body[data-view] .set-card::after, body[data-view] .split-hero::before, body[data-view] .split-hero::after { opacity: .35; }
+  body[data-view] .month { background: rgb(255 255 255 / .16); color: #fff; box-shadow: none; border: 0; }
+  body[data-view] .month * { color: #fff; }
+}
