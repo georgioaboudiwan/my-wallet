@@ -3931,3 +3931,6 @@ select.hrow-in { font-family: var(--ui); font-size: 16px; }
   body[data-view] .month { background: rgb(255 255 255 / .16); color: #fff; box-shadow: none; border: 0; }
   body[data-view] .month * { color: #fff; }
 }
+@media (max-width: 899px) {
+  body[data-view] .wallet .hero .hero-orb, body[data-view] .wallet .hero .fx-glare, body[data-view] .wallet .hero::before, body[data-view] .wallet .hero::after { display: none !important; }
+}

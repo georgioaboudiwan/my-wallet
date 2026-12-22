@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.121.0";
+  const VERSION = "3.121.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3810,6 +3810,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.121.1", items: [
+      ["", "Home balance card: no dark box left on the band", "The Home card's glow, dotted orb and sheen layers still drew a dark rounded box with dots under the 30-day ring on the blue band. They are hidden on the band, so the content sits cleanly on the color."]
+    ] },
     { v: "3.121.0", items: [
       ["", "Color hero on every screen", "body gets data-view on each render; on phones a gradient band (body::before) in the screen color (Home blue, Activity violet, Insights orange, Plan gold, Shared pink, Settings slate) runs from the top to --band, measured by fitBand: to the bottom of the Home balance card, the Shared intro or the Settings profile card (now transparent so their content sits on the color), otherwise 44 px into the second block. The top bar is transparent with a white title on the band and turns solid in the screen color once scrolled; the month switcher is translucent white. Refit on render, after the enter animation and on resize. Light and dark checked."]
     ] },
