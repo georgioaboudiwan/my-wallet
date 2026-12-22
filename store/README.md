@@ -271,6 +271,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.114.1 | Fractional share counts (up to 8 decimals) save correctly; screenshot review shows every price | No listing change |
 | 3.115.0 | Investments: pick the account you paid from; the amount leaves that account and counts as saving in the Plan | No listing change; no new data collected |
 | 3.115.1 | Investments saved before 3.115 can be taken out of an account by picking Paid from | No listing change |
+| 3.116.0 | Admin-only switch to keep a readable copy of the admin's own data for Claude | No listing change: shown and allowed only on the admin account, nothing changes for users |
 
 ## Save for the native app
 

@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.115.1";
+  const VERSION = "3.116.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3696,6 +3696,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.116.0", items: [
+      ["", "Let Claude read my data (admin only)", "Settings → Security: a switch shown only when is_admin() is true. When on (settings.claudeShare), after each sync and on admin check the phone upserts a readable snapshot to public.claude_snapshot (one row per user): accounts with balances, 12 months of totals by category, entries of the last 12 months (up to 6000), categories, plan, repeating rules, people with loans, investments with value and paid from. Skipped when unchanged. Turning it off deletes the row (retried on the next sync if offline). RLS: select, insert and update need auth.uid() = user_id and is_admin(); delete needs only the owner; anon revoked; cascade on account deletion."]
+    ] },
     { v: "3.115.1", items: [
       ["", "Paid from on investments added before 3.115", "A holding with no from yet is charged its full cost the first time an account is picked (edit or scan), instead of only the increase, so funds saved earlier can be taken out of an account."]
     ] },
