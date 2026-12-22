@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.118.1";
+  const VERSION = "3.119.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3794,6 +3794,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.119.0", items: [
+      ["", "Photos for people (encrypted)", "Look gets a camera button: the picked image is center-cropped to 192 px JPEG on the phone, sealed with the vault key (sealWith {d}) and uploaded as text to the private avatars bucket at <uid>/<uuid>.bin (64 KB, text/plain, select/insert/delete only in your own folder). The path is stored in the person's encrypted fields (SECRET.people.photo). Avatars in Shared and the loans list decrypt it once and cache the data URL locally. Picking a letter or emoji removes the photo; replacing or removing a person deletes the old file. Privacy policy updated. Account deletion does not yet remove avatars files (needs the account function update)."]
+    ] },
     { v: "3.118.1", items: [
       ["", "New person in the Color hero design", "New person opens as hold-sheet tinted with the chosen person color (heroTint sets --h1..--hg with color-mix): avatar ring, name, big amount and status pill on the colored hero; They owe me / I owe them as the floating segmented control; Name, Amount owed now (short currency code) and What for as rows in one card (heroRow); Look in its own card; WhatsApp and email as a collapsible card with rows."]
     ] },
@@ -4241,6 +4244,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.119.0", items: [
+      ["people", "Photos for people", "Give anyone in Shared their photo: tap the camera in Look. It's encrypted on your phone before it syncs."]
+    ] },
     { v: "3.118.0", items: [
       ["chart", "A new look for investments", "Adding an investment now shows its value big, in the color of what you add, with your accounts and their balances to pick from."]
     ] },
@@ -7324,7 +7330,7 @@
         const since = lastDate(p);
         return h("div", { class: "loan-row" },
           h("button", { type: "button", class: "loan-hit", "aria-label": p.name, on: { click: () => personSheet(p) } }),
-          h("span", { class: "dot", style: { background: pColor(p) } }, pMark(p)),
+          withPhoto(h("span", { class: "dot", style: { background: pColor(p) } }, pMark(p)), p),
           h("span", { class: "row-main" }, h("span", { class: "row-title" }, p.name),
             h("span", { class: "row-sub" + (due && due.late ? " late" : "") }, document.createTextNode([tr(mine ? "To collect" : "To repay"), due ? tr(due.text) : since ? `${tr("since")} ${LANG === "en" ? dayLabel(since).toLowerCase() : dayLabel(since)}` : null].filter(Boolean).join(" · ")))),
           h("span", { class: "row-end " + (mine ? "pos" : "neg") }, fmt(Math.abs(v), p.currency, { whole: true })),
@@ -8295,7 +8301,7 @@
     if (fresh) { out.append(splitIntro(true)); return out; }
     const total = owed - owe, span = owed + owe || 1;
     const top = people.filter(p => Math.abs(net.get(p.id)) > 0.004).sort((p, q) => Math.abs(net.get(q.id)) - Math.abs(net.get(p.id))).slice(0, 5);
-    const ava = (p, i, cls = "") => h("span", { class: "sp-ava " + cls + (P_EMOJI.includes(p.emoji) ? " emo" : ""), style: { "--c": pColor(p, i) } }, pMark(p));
+    const ava = (p, i, cls = "") => withPhoto(h("span", { class: "sp-ava " + cls + (P_EMOJI.includes(p.emoji) ? " emo" : ""), style: { "--c": pColor(p, i) } }, pMark(p)), p);
     const act = (ic, label, fn, cls = "") => h("button", { type: "button", class: "sp-act " + cls, on: { click: fn } }, h("span", { class: "sp-act-ico" }, icon(ic, "ico sm")), h("span", null, label));
     const orb = people.filter(p => Math.abs(net.get(p.id)) > 0.004).sort((p, q) => Math.abs(net.get(q.id)) - Math.abs(net.get(p.id))).slice(0, 9).map(p => ({ n: p.name, i: pMark(p), v: Math.round(net.get(p.id) * 100) / 100, m: money(Math.abs(net.get(p.id)), { whole: true }) }));
     out.append(splitAura(owed, owe, total, orb, act));
@@ -8437,7 +8443,7 @@
   function personSheet(p, notice) {
     if (!p) return newPersonSheet();
     const body = h("div", { class: "form" });
-    const f = { phone: p.phone || "", name: p.name, due: dueOf(p) || "", color: Number.isInteger(p.color) && p.color >= 0 && p.color < COLORS.length ? p.color : (p.sort || 0) % COLORS.length, emoji: P_EMOJI.includes(p.emoji) ? p.emoji : null };
+    const f = { photo: p.photo || null, photoData: null, phone: p.phone || "", name: p.name, due: dueOf(p) || "", color: Number.isInteger(p.color) && p.color >= 0 && p.color < COLORS.length ? p.color : (p.sort || 0) % COLORS.length, emoji: P_EMOJI.includes(p.emoji) ? p.emoji : null };
     let armed = null;
     const openAmount = mode => {
       const balance = loanBalances().get(p.id) || 0;
@@ -8619,12 +8625,14 @@
         h("div", { class: "field" }, h("span", { class: "label" }, "Look"), lookPicker(f, () => { })),
         h("label", { class: "field" }, h("span", null, "WhatsApp number"), phoneIn),
         h("label", { class: "field" }, h("span", null, "Due date (optional)"), h("input", { id: "f-pdue", class: "input", type: "date", value: f.due, on: { input: e => { f.due = e.target.value; } } })),
-        h("button", { type: "button", class: "btn alt", on: { click: () => {
+        h("button", { type: "button", class: "btn alt", on: { click: async () => {
           const name = f.name.trim().replace(/\s+/g, " ");
           if (!name || name.length > 40) return toast("Enter a name.");
           const phone = f.phone.trim() ? cleanPhone(f.phone) : null;
           if (phone && !PHONE_RE.test(phone)) return toast("Enter the number with its country code, like +44 7700 900123.");
-          put("people", { ...p, name, phone, color: f.color, emoji: f.emoji });
+          let photo = p.photo || null;
+          if (f.photoData != null) { try { photo = await storePhoto(p.photo || null, f.photoData); } catch { return toast("The photo couldn't be saved. Connect to the internet and try again.", "error"); } f.photoData = null; f.photo = photo; }
+          put("people", { ...p, name, phone, color: f.color, emoji: f.emoji, photo });
           const due = { ...settings().loanDue };
           if (DATE_RE.test(f.due)) due[p.id] = f.due; else delete due[p.id];
           saveSettings({ loanDue: due });
@@ -8636,6 +8644,7 @@
           if (armed !== "delete") { armed = "delete"; draw(); return; }
           const items = [{ t: "people", r: { ...p, share_token: null, deleted_at: new Date().toISOString() } }, ...history.filter(e => !e.remote).map(e => ({ t: "loan_entries", r: { ...e, deleted_at: new Date().toISOString() } })), ...history.map(e => S.data.transactions.get(`ln-${e.id}`)).filter(Boolean).map(x => ({ t: "transactions", r: { ...x, deleted_at: new Date().toISOString() } }))];
           if (linkOf(p)) unlinkMember(p);
+          if (p.photo) storePhoto(p.photo, "").catch(() => { });
           putMany(items); closeSheet(); toast(`${p.name} removed.`);
         } } }, armed === "delete" ? `Tap again to remove ${p.name} and their history` : "Remove person")));
 
@@ -8645,12 +8654,74 @@
     openSheet(p.name, body);
   }
 
+  const PHOTO_RE = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.bin$/;
+  const PHOTO_URL_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
+  const PHOTOS = new Map();
+  function photoUrl(path) {
+    if (!PHOTO_RE.test(path)) return Promise.resolve(null);
+    if (PHOTOS.has(path)) return PHOTOS.get(path);
+    const pr = (async () => {
+      const cached = store.get("ph:" + path, null);
+      if (typeof cached === "string" && PHOTO_URL_RE.test(cached)) return cached;
+      if (!navigator.onLine || !VAULT.key || !S.session) return null;
+      const { data, error } = await sb.storage.from("avatars").download(path);
+      if (error || !data) return null;
+      const obj = await openWith(VAULT.key, await data.text());
+      const url = obj && typeof obj.d === "string" && PHOTO_URL_RE.test(obj.d) ? obj.d : null;
+      if (url) store.set("ph:" + path, url);
+      return url;
+    })().catch(() => null);
+    PHOTOS.set(path, pr);
+    pr.then(u => { if (!u) PHOTOS.delete(path); });
+    return pr;
+  }
+  const paintPhoto = (el, url) => { el.style.backgroundImage = url ? `url("${url}")` : ""; el.classList.toggle("ph", !!url); };
+  const withPhoto = (el, p) => { if (p && typeof p.photo === "string") photoUrl(p.photo).then(u => { if (u) paintPhoto(el, u); }); return el; };
+  async function squarePhoto(file) {
+    if (!file || !/^image\//.test(file.type) || file.size > 25e6) return null;
+    const bmp = await createImageBitmap(file);
+    const side = Math.min(bmp.width, bmp.height);
+    const c = document.createElement("canvas");
+    c.width = c.height = 192;
+    c.getContext("2d").drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 192, 192);
+    const url = c.toDataURL("image/jpeg", 0.8);
+    return PHOTO_URL_RE.test(url) ? url : null;
+  }
+  async function storePhoto(oldPath, dataUrl) {
+    let path = oldPath || null;
+    if (dataUrl) {
+      if (!navigator.onLine || !VAULT.key) throw new Error("offline");
+      path = `${S.uid}/${newId()}.bin`;
+      const enc = await sealWith(VAULT.key, { d: dataUrl });
+      const { error } = await sb.storage.from("avatars").upload(path, new Blob([enc], { type: "text/plain" }), { contentType: "text/plain", upsert: false });
+      if (error) throw error;
+      store.set("ph:" + path, dataUrl);
+      PHOTOS.set(path, Promise.resolve(dataUrl));
+    } else if (dataUrl === "") path = null;
+    if (oldPath && oldPath !== path && PHOTO_RE.test(oldPath) && oldPath.startsWith(S.uid + "/")) sb.storage.from("avatars").remove([oldPath]).catch(() => { });
+    return path;
+  }
   function lookPicker(f, onChange) {
-    const pressed = (wrap, btn) => { for (const b of wrap.children) b.setAttribute("aria-pressed", String(b === btn)); };
+    const pressed = (wrap, btn) => { for (const b of wrap.children) if (b.tagName === "BUTTON") b.setAttribute("aria-pressed", String(b === btn)); };
+    const hasPhoto = () => f.photoData ? true : f.photoData === "" ? false : !!f.photo;
     const colors = h("div", { class: "np-colors", role: "group", "aria-label": tr("Color") }, COLORS.map((c, i) => h("button", { type: "button", class: "np-dot", style: { "--c": c }, "aria-label": `${tr("Color")} ${i + 1}`, "aria-pressed": String(i === f.color), on: { click: e => { f.color = i; pressed(colors, e.currentTarget); onChange("color"); } } })));
-    const marks = h("div", { class: "np-marks", role: "group", "aria-label": tr("Avatar") },
-      h("button", { type: "button", class: "np-mark letter", "aria-label": tr("First letter"), "aria-pressed": String(!f.emoji), on: { click: e => { f.emoji = null; pressed(marks, e.currentTarget); onChange("emoji"); } } }, "Aa"),
-      P_EMOJI.map(m => h("button", { type: "button", class: "np-mark", "aria-label": m, "aria-pressed": String(f.emoji === m), on: { click: e => { f.emoji = m; pressed(marks, e.currentTarget); onChange("emoji"); } } }, document.createTextNode(m))));
+    const dropPhoto = () => { if (hasPhoto()) f.photoData = ""; };
+    const photoBtn = h("button", { type: "button", class: "np-mark photo", "aria-label": tr("Photo"), "aria-pressed": String(hasPhoto()), on: { click: () => fileIn.click() } }, icon("cam", "ico sm"));
+    const fileIn = h("input", { type: "file", accept: "image/*", hidden: true, on: { change: async e => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      const url = await squarePhoto(file).catch(() => null);
+      if (!url) return toast("That photo couldn't be used. Try another one.", "error");
+      f.photoData = url;
+      pressed(marks, photoBtn);
+      paintPhoto(photoBtn, url);
+      onChange("photo");
+    } } });
+    const marks = h("div", { class: "np-marks", role: "group", "aria-label": tr("Avatar") }, photoBtn, fileIn,
+      h("button", { type: "button", class: "np-mark letter", "aria-label": tr("First letter"), "aria-pressed": String(!f.emoji && !hasPhoto()), on: { click: e => { f.emoji = null; dropPhoto(); paintPhoto(photoBtn, null); pressed(marks, e.currentTarget); onChange("emoji"); } } }, "Aa"),
+      P_EMOJI.map(m => h("button", { type: "button", class: "np-mark", "aria-label": m, "aria-pressed": String(f.emoji === m && !hasPhoto()), on: { click: e => { f.emoji = m; dropPhoto(); paintPhoto(photoBtn, null); pressed(marks, e.currentTarget); onChange("emoji"); } } }, document.createTextNode(m))));
+    if (f.photoData) paintPhoto(photoBtn, f.photoData); else if (f.photo && f.photoData !== "") photoUrl(f.photo).then(u => { if (u && f.photoData !== "") paintPhoto(photoBtn, u); });
     return [colors, marks];
   }
 
@@ -8658,7 +8729,7 @@
   const heroTint = (sheet, c) => { if (!sheet) return; sheet.style.setProperty("--h1", c); sheet.style.setProperty("--h2", `color-mix(in srgb, ${c} 68%, #000)`); sheet.style.setProperty("--h3", `color-mix(in srgb, ${c} 42%, #000)`); sheet.style.setProperty("--hg", `color-mix(in srgb, ${c} 45%, #fff)`); };
   function newPersonSheet() {
     const next = Math.max(-1, ...rows("people").map(r => r.sort || 0)) + 1;
-    const f = { name: "", direction: "owes_me", currency: mainCur(), amount: "", note: "", phone: "", email: "", color: next % COLORS.length || 1, emoji: null };
+    const f = { name: "", direction: "owes_me", currency: mainCur(), amount: "", note: "", phone: "", email: "", color: next % COLORS.length || 1, emoji: null, photo: null, photoData: null };
     const body = h("form", { class: "form np hold-form", novalidate: true });
     const err = h("p", { class: "form-err", role: "alert" });
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -8674,6 +8745,7 @@
       card.style.setProperty("--c", COLORS[f.color]);
       heroTint(body.closest(".sheet"), COLORS[f.color]);
       cAva.textContent = f.emoji || (name ? name.charAt(0).toUpperCase() : "?");
+      paintPhoto(cAva, f.photoData || null);
       cName.textContent = name || tr("Their name");
       const v = amt();
       cAmt.textContent = v ? fmt(v, f.currency, { show: true }) : fmt(0, f.currency, { whole: true, show: true });
@@ -8699,7 +8771,7 @@
         heroRow("mail", "#7a5cd6", "Email", h("input", { id: "f-nemail", class: "hrow-in", type: "email", inputmode: "email", autocomplete: "off", autocapitalize: "none", placeholder: "name@example.com", on: { input: e => { f.email = e.target.value; } } }), "If you add it, they get a request to share this loan with you in their app.")),
       err, h("div", { class: "np-dock" }, submit));
     paint();
-    body.addEventListener("submit", ev => {
+    body.addEventListener("submit", async ev => {
       ev.preventDefault();
       const name = f.name.trim().replace(/\s+/g, " ");
       if (!name || name.length > 40) { fail(err, "Enter a name."); return; }
@@ -8710,7 +8782,9 @@
       if (phone && !PHONE_RE.test(phone)) { fail(err, "Enter the number with its country code, like +44 7700 900123."); return; }
       const email = f.email.trim().toLowerCase();
       if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { fail(err, "Enter a valid email, or leave it empty."); return; }
-      const person = { id: newId(), name, direction: f.direction, currency: f.currency, phone, share_token: null, sort: next, color: f.color, emoji: f.emoji };
+      let photo = null;
+      if (f.photoData) { try { photo = await storePhoto(null, f.photoData); } catch { fail(err, "The photo couldn't be saved. Connect to the internet, or remove the photo."); return; } }
+      const person = { id: newId(), name, direction: f.direction, currency: f.currency, phone, share_token: null, sort: next, color: f.color, emoji: f.emoji, photo };
       const items = [{ t: "people", r: person }];
       if (start) items.push({ t: "loan_entries", r: { id: newId(), person_id: person.id, amount: roundCur(start, f.currency), note: f.note.trim().slice(0, 200) || "Starting balance", occurred_on: today(), created_at: new Date().toISOString() } });
       putMany(items);
@@ -10705,7 +10779,7 @@
     transactions: { amount: 1, to_amount: null, rate: 1, note: null },
     rules: { amount: 1, note: null },
     settings: { data: {} },
-    people: { name: "•", phone: null, color: null, emoji: null },
+    people: { name: "•", phone: null, color: null, emoji: null, photo: null },
     loan_entries: { amount: 1, note: null, pays: null }
   };
   const shareKeys = new Map();

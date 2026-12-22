@@ -2291,3 +2291,11 @@ Object.assign(window.WALLET_I18N.words, {
 Object.assign(window.WALLET_I18N.words, {
   "Fees included": ["Frais compris", "مع الرسوم"]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "Photo": ["Photo", "صورة"],
+  "That photo couldn't be used. Try another one.": ["Cette photo ne peut pas être utilisée. Essayez-en une autre.", "تعذّر استخدام هذه الصورة. جرّب صورة أخرى."],
+  "The photo couldn't be saved. Connect to the internet, or remove the photo.": ["La photo n'a pas pu être enregistrée. Connectez-vous à internet ou retirez la photo.", "تعذّر حفظ الصورة. اتصل بالإنترنت أو احذف الصورة."],
+  "The photo couldn't be saved. Connect to the internet and try again.": ["La photo n'a pas pu être enregistrée. Connectez-vous à internet et réessayez.", "تعذّر حفظ الصورة. اتصل بالإنترنت وحاول مجددًا."],
+  "Photos for people": ["Des photos pour vos contacts", "صور للأشخاص"],
+  "Give anyone in Shared their photo: tap the camera in Look. It's encrypted on your phone before it syncs.": ["Donnez une photo à chaque personne dans Partagé : touchez l'appareil photo dans Apparence. Elle est chiffrée sur votre téléphone avant d'être synchronisée.", "أضف صورة لأي شخص في المشترك: اضغط على الكاميرا في المظهر. تُشفَّر على هاتفك قبل المزامنة."]
+});

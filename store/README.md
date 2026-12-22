@@ -277,6 +277,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.117.1 | Removing an investment also removes its Invested and fee entries, after a confirm tap | No listing change |
 | 3.118.0 | New colored design for adding investments and the screenshot review | Consider new screenshots of the Portfolio and Add an investment screens |
 | 3.118.1 | New person screen in the new colored design | Consider a new Shared screenshot |
+| 3.119.0 | Photos for people in Shared, encrypted on the phone before syncing | Data safety: Photos → also people photos, optional, App functionality, encrypted; privacy policy updated |
 
 ## Save for the native app
 
