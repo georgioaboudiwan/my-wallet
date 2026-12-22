@@ -23,10 +23,12 @@ async function escrowKey(userId: string) {
 }
 
 async function removeReceipts(userId: string) {
-  for (let i = 0; i < 20; i++) {
-    const { data } = await sb.storage.from("receipts").list(userId, { limit: 1000 });
-    if (!data || !data.length) return;
-    await sb.storage.from("receipts").remove(data.map(f => `${userId}/${f.name}`));
+  for (const bucket of ["receipts", "avatars"]) {
+    for (let i = 0; i < 20; i++) {
+      const { data } = await sb.storage.from(bucket).list(userId, { limit: 1000 });
+      if (!data || !data.length) break;
+      await sb.storage.from(bucket).remove(data.map(f => `${userId}/${f.name}`));
+    }
   }
 }
 
