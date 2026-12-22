@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.122.0";
+  const VERSION = "3.122.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -1435,9 +1435,9 @@
       if (!stack) return;
       const full = stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .set-card");
       const a = stack.firstElementChild, b = a && a.nextElementSibling;
-      const y = window.scrollY;
-      const bottom = full ? full.getBoundingClientRect().bottom + 22 : b ? b.getBoundingClientRect().top + 44 : a ? a.getBoundingClientRect().bottom + 22 : 0;
-      document.body.style.setProperty("--band", `${Math.max(0, Math.round(bottom + y))}px`);
+      const top = el => { let t = 0; for (let n = el; n; n = n.offsetParent) t += n.offsetTop; return t; };
+      const bottom = full ? top(full) + full.offsetHeight + 22 : b ? top(b) + 44 : a ? top(a) + a.offsetHeight + 22 : 0;
+      document.body.style.setProperty("--band", `${Math.max(0, Math.round(bottom))}px`);
     });
   }
   addEventListener("resize", () => fitBand());
@@ -3810,6 +3810,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.122.1", items: [
+      ["", "Band no longer jumps; Activity chips on the color", "fitBand measured with getBoundingClientRect while the screen's rise animation was still moving it, so the band first covered the top card and then slid back. It now uses layout offsets (offsetTop chain), which ignore the animation, and the height transition is removed. Activity filter chips on the violet band are translucent white with white text, the active one solid white."]
+    ] },
     { v: "3.122.0", items: [
       ["", "Home cards in the new design", "On phones every Home card below the band (tiles, budgets pill, accounts, plan, forecast, recent, reminder and teaser cards) is a plain white card with 22 px corners and the soft blue-grey shadow, with the mint and cream tints and glass removed. The three top tiles are tinted: Spent today coral, Spent this month violet, Safe to spend emerald, with bolder numbers. Cash account cards are orange instead of green (also in the accounts split bar). Light and dark checked."]
     ] },

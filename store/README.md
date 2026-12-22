@@ -283,6 +283,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.121.0 | Every main screen gets a colored top band (Home, Activity, Insights, Plan, Shared, Settings) | Regenerate all store screenshots (new look) |
 | 3.121.1 | Home balance card sits cleanly on the blue band | No listing change |
 | 3.122.0 | Home cards restyled (white cards, tinted top tiles, orange cash cards) | Regenerate the Home screenshot |
+| 3.122.1 | Colored top no longer jumps when a screen opens; Activity filters restyled | No listing change |
 
 ## Save for the native app
 

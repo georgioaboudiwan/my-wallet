@@ -3921,7 +3921,7 @@ select.hrow-in { font-family: var(--ui); font-size: 16px; }
   body[data-view="plan"] { --h1: #d39a1c; --h2: #9a6a0c; --h3: #5e3f05; --hg: #ffe08a; }
   body[data-view="people"] { --h1: #e0568c; --h2: #a82f60; --h3: #611838; --hg: #ffb3cf; }
   body[data-view="settings"] { --h1: #6b7c90; --h2: #44536a; --h3: #27313f; --hg: #d3deea; }
-  body[data-view]::before { content: ""; position: absolute; top: 0; left: 0; right: 0; z-index: 0; height: var(--band, 260px); border-radius: 0 0 36px 36px; background: radial-gradient(70% 60% at 95% 30%, color-mix(in srgb, var(--hg) 50%, transparent) 0%, transparent 70%), linear-gradient(180deg, var(--h1) 0%, var(--h2) 70%, var(--h3) 100%); pointer-events: none; transition: height .35s var(--ease, ease); }
+  body[data-view]::before { content: ""; position: absolute; top: 0; left: 0; right: 0; z-index: 0; height: var(--band, 260px); border-radius: 0 0 36px 36px; background: radial-gradient(70% 60% at 95% 30%, color-mix(in srgb, var(--hg) 50%, transparent) 0%, transparent 70%), linear-gradient(180deg, var(--h1) 0%, var(--h2) 70%, var(--h3) 100%); pointer-events: none; }
   body[data-view] main.view { position: relative; z-index: 1; }
   body[data-view] .top { background: transparent; transition: background .25s; }
   body[data-view] .top.scrolled { background: var(--h1); box-shadow: 0 6px 20px rgb(0 0 0 / .14); }
@@ -3946,4 +3946,10 @@ select.hrow-in { font-family: var(--ui); font-size: 16px; }
   body[data-view="home"] main.view .tiles .tile small { color: var(--tc); font-weight: 750; }
   body[data-view="home"] main.view .tiles .tile strong { font-weight: 800; }
   body[data-view="home"] main.view .card-head h2 { color: var(--ink); }
+}
+@media (max-width: 899px) {
+  body[data-view="activity"] main.view .stack > .chips .chip { background: rgb(255 255 255 / .2) !important; border-color: transparent !important; color: #fff !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  body[data-view="activity"] main.view .stack > .chips .chip .ico { color: #fff; }
+  body[data-view="activity"] main.view .stack > .chips .chip[aria-pressed="true"], body[data-view="activity"] main.view .stack > .chips .chip.on { background: #fff !important; color: var(--h2) !important; }
+  body[data-view="activity"] main.view .stack > .chips .chip[aria-pressed="true"] .ico { color: var(--h2); }
 }
