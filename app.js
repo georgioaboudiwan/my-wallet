@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.130.0";
+  const VERSION = "3.131.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -1328,7 +1328,7 @@
       el("defs", {}, grad("pk-g1", "s1", "s2", "s3"), grad("pk-g2", "s4", "s5"), grad("pk-g3", "s6", "s7"),
         el("clipPath", { id: "pk-c1" }, el("path", { d: "M0 -30H120V40H111C98 40 98 81 60 81S22 40 9 40H0Z" })),
         el("clipPath", { id: "pk-c2" }, el("rect", { x: 27, y: 21, width: 66, height: 90, rx: 15 }))),
-      el("g", { "clip-path": "url(#pk-c1)" }, card("pk-b2", 39, 7, 42, 11, "pk-g3"), card("pk-b1", 33, 14, 54, 13, "pk-g2"), front, el("path", { d: EDGE, class: "pk-shade" })),
+      el("g", { "clip-path": "url(#pk-c1)" }, card("pk-b2", 39, 7, 42, 11, "pk-g3"), card("pk-b1", 33, 14, 54, 13, "pk-g2"), front, el("g", { "clip-path": "url(#pk-c2)" }, ...[18, 16, 14, 12, 10, 8, 6, 4].map(w => el("path", { d: EDGE, class: "pk-shade", "stroke-width": w })))),
       el("path", { d: EDGE, class: "pk-track" }),
       el("path", { d: EDGE, class: "pk-fill", pathLength: "100" }));
   }
@@ -1377,18 +1377,53 @@
     b.classList.toggle("on", n > 0);
   }
 
+  const toggleHidden = () => { S.hidden = !S.hidden; store.set("hidden", S.hidden); render(); };
+  const eyeButton = () => h("button", { type: "button", class: "eye-in" + (S.hidden ? " on" : ""), role: "switch", "aria-checked": String(!!S.hidden), "aria-label": tr(S.hidden ? "Show amounts" : "Hide amounts"), on: { click: toggleHidden } }, icon(S.hidden ? "eyeOff" : "eye", "ico sm"));
+  function gioStar() {
+    const svg = document.createElementNS(SVGNS, "svg"), path = document.createElementNS(SVGNS, "path");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("class", "gio-star");
+    svg.setAttribute("aria-hidden", "true");
+    path.setAttribute("d", "M11 3.5c.9 5.2 3.3 7.6 8.5 8.5-5.2.9-7.6 3.3-8.5 8.5-.9-5.2-3.3-7.6-8.5-8.5C7.7 11.1 10.1 8.7 11 3.5zM19.5 2c.3 1.7 1 2.4 2.5 2.7-1.5.3-2.2 1-2.5 2.7-.3-1.7-1-2.4-2.5-2.7 1.5-.3 2.2-1 2.5-2.7z");
+    svg.append(path);
+    return svg;
+  }
+  const meName = () => String(settings().name || "").trim();
+  const meMail = () => String((S.session && S.session.user && S.session.user.email) || "").trim();
+  function topLine() {
+    if (S.view === "home") return dfmt({ weekday: "long", day: "numeric", month: "short" }).format(new Date());
+    if (S.view === "activity") { const m = thisMonth(), n = rows("transactions").filter(x => monthOf(x.occurred_on) === m).length; return `${n} ${tr(n === 1 ? "entry this month" : "entries this month")}`; }
+    if (S.view === "people") { const n = rows("people").length; return n ? `${n} ${tr(n === 1 ? "person" : "people")}` : ""; }
+    if (S.view === "insights") return tr("Where your money goes");
+    if (S.view === "plan") return tr("Your monthly budget");
+    if (S.view === "settings") return meName() || meMail();
+    return "";
+  }
+  function meSheet() {
+    const n = unreadCount();
+    const row = (ic, c, label, fn, side) => h("button", { type: "button", class: "set-row", style: { "--c": c }, on: { click: fn } }, h("span", { class: "set-glyph" }, icon(ic, "ico sm")), h("span", { class: "set-row-t" }, label), side || null, icon("fwd", "ico sm"));
+    const then = fn => () => { closeSheet(); setTimeout(fn, 330); };
+    openSheet(meName() || "Profile", h("div", { class: "form me-menu" },
+      meMail() ? h("p", { class: "hint" }, document.createTextNode(meMail())) : null,
+      h("div", { class: "hcard" },
+        row("bell", "#e8892b", "Notifications", () => inboxSheet(), n ? h("span", { class: "set-pill num" }, `${n} ${tr("new")}`) : null),
+        row("gear", "#5b7083", "Settings", then(() => go("settings"))),
+        row(S.hidden ? "eye" : "eyeOff", "#3b74d0", S.hidden ? "Show amounts" : "Hide amounts", () => { closeSheet(); toggleHidden(); }),
+        row("people", "#8a6be0", "Switch profile", () => profilesSheet()))));
+  }
   function buildShell() {
     const title = h("h1");
     const status = h("button", { type: "button", class: "status", on: { click: () => sync() } });
     const bell = h("button", { type: "button", class: "key bell-btn", "aria-label": "Notifications", on: { click: inboxSheet } }, icon("bell"), h("span", { class: "bell-badge" }));
-    const eye = h("button", { type: "button", class: "key eye-btn", role: "switch", on: { click: () => { S.hidden = !S.hidden; store.set("hidden", S.hidden); render(); } } }, h("span", { class: "priv-knob" }));
-    const help = h("button", { type: "button", class: "help-btn ask-pill", "aria-label": "Ask Gio", on: { click: assistantSheet } }, gioMark("gio ask-gio"), h("span", { class: "ask-tx" }, "Ask Gio"));
+    const eye = h("button", { type: "button", class: "key eye-btn", role: "switch", on: { click: toggleHidden } }, h("span", { class: "priv-knob" }));
+    const help = h("button", { type: "button", class: "help-btn ask-pill", "aria-label": "Ask Gio", on: { click: assistantSheet } }, gioMark("gio ask-gio"), gioStar(), h("span", { class: "ask-tx" }, "Ask Gio"), h("span", { class: "ask-short" }, "Gio"));
     let pressT = 0, pressed = false;
-    const gear = h("button", { type: "button", class: "key gear-btn me-btn", "aria-label": "Settings", on: {
+    const gear = h("button", { type: "button", class: "key gear-btn me-btn", "aria-label": "Profile and settings", on: {
       pointerdown: () => { pressed = false; clearTimeout(pressT); pressT = setTimeout(() => { pressed = true; if (navigator.vibrate) navigator.vibrate(10); profilesSheet(); }, 450); },
       pointerup: () => clearTimeout(pressT), pointerleave: () => clearTimeout(pressT), pointercancel: () => clearTimeout(pressT),
       contextmenu: e => e.preventDefault(),
-      click: e => { if (pressed) { pressed = false; e.preventDefault(); return; } go("settings"); } } }, h("span", { class: "me-init" }));
+      click: e => { if (pressed) { pressed = false; e.preventDefault(); return; } meSheet(); } } }, h("span", { class: "me-init" }));
+    const sub = h("small", { class: "top-sub" });
     const main = h("main", { class: "view" });
     const tab = (view, label, ic) => h("button", { type: "button", class: "tab", "data-view": view, on: { click: () => go(view) } }, icon(ic), h("span", null, label));
     const tabs = [tab("home", "Home", "home"), tab("activity", "Activity", "list"), tab("insights", "Insights", "chart"), tab("people", "Shared", "people")];
@@ -1438,10 +1473,10 @@
     tabsEl.addEventListener("click", e => { if (Date.now() - dragEnd < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
     const nav = h("nav", { class: "dock", "aria-label": "Sections" }, brand, sideAdd, tabsEl);
     const dockBal = h("button", { type: "button", class: "top-bal", tabindex: "-1", "aria-hidden": "true", on: { click: () => window.scrollTo({ top: 0, behavior: RM.matches ? "auto" : "smooth" }) } }, h("span", { class: "top-bal-amt num" }), h("span", { class: "top-bal-safe num" }));
-    const top = h("header", { class: "top" }, h("div", { class: "top-title" }, title, dockBal), h("div", { class: "tool keys" }, help, status, eye, bell, gear));
+    const top = h("header", { class: "top" }, gear, h("div", { class: "top-title" }, title, sub, dockBal), h("div", { class: "tool keys" }, status, eye, bell, help));
     const ptr = h("div", { class: "ptr", "aria-hidden": "true" }, icon("sync"));
     root.replaceChildren(h("div", { class: "shell" }, top, ptr, main, nav));
-    shell = { title, status, eye, bell, gear, main, tabs: [...tabs, sideSettings], top, ptr, lens, dockBal, lastView: null };
+    shell = { title, sub, status, eye, bell, gear, main, tabs: [...tabs, sideSettings], top, ptr, lens, dockBal, lastView: null };
   }
 
   function renderStatus() {
@@ -1521,6 +1556,7 @@
     document.body.dataset.view = VIEWS[S.view] ? S.view : "home";
     if (v.title === "BudgetSplit") shell.title.replaceChildren(...brandMark());
     else shell.title.textContent = tr(v.title);
+    { const t = topLine(); if (shell.sub.textContent !== t) shell.sub.textContent = t; }
     shell.eye.querySelector(".priv-knob").replaceChildren(icon(S.hidden ? "eyeOff" : "eye"));
     shell.eye.classList.toggle("on", !!S.hidden);
     shell.eye.setAttribute("aria-checked", String(!!S.hidden));
@@ -3749,8 +3785,8 @@
   const TOURS = {
     home: [
       [".hero", "Total balance", "Everything you have across all your accounts, in your main currency. If you track investments, the card shows everything you own, split between your money and your investments."],
-      [".eye-btn", "Hide amounts", "Tap the eye to hide every number, for example when someone is looking at your screen."],
-      [".gear-btn", "Settings", "Accounts, categories, reminders, language, security and backups."],
+      [".eye-in, .eye-btn", "Hide amounts", "Tap the eye to hide every number, for example when someone is looking at your screen."],
+      [".gear-btn", "Settings", "Tap your profile for notifications, settings and your other profiles."],
       [".tab-add", "Add anything", "Tap + to add what you spent. Press and hold it to add money you received, a transfer, a loan or a shared bill."],
       [".loans-card", "Money between you and others", "Who owes you and who you owe. Tap Remind to send a friendly WhatsApp message."],
       [".tiles", "Your day and month", "What you spent today and this month, and how much you can still spend per day to stay on plan."],
@@ -3874,6 +3910,11 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.131.0", items: [
+      ["", "New top bar", "Phones only: profile button on the left (opens meSheet: Notifications, Settings, Hide amounts, Switch profile; a long press still opens Profiles), title with a short line under it, Gio as a white pill in the screen color. The eye (eyeButton) sits next to the main amount on Home and Shared, and stays in the top bar on Activity, Insights, Plan and when the balance is docked. The bell shows only with unread notifications. Desktop keeps its layout."],
+      ["", "Shared recolored", "Same layout without the green: buttons, links and icons use the pink of the screen, tiles and orbit bubbles use each person's color, and people you owe have a dashed ring in the orbit."],
+      ["", "+ button shadow on iPhone", "Safari ignores CSS blur on SVG paths, which left a hard dark band on the card. The shadow is now several faint strokes without a filter."]
+    ] },
     { v: "3.130.0", items: [
       ["", "Plan in the Color hero design", "viewPlan is split into planHero, group tiles, salary, safe to spend and category budgets. The long form moved into three hold-sheets: incomeSheet (amount, starting month, history, one tap to use what was logged), planSplitSheet (percentages, colors, presets, saves live) and planGroupSheet (a group's categories and budgets). The amount is saved with a Save button instead of on blur. Stored data is unchanged."]
     ] },
@@ -4397,6 +4438,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.131.0", items: [
+      ["user", "A calmer top bar", "Only your profile and Gio stay at the top. The eye sits next to your balance, the bell appears when something is new, and your profile opens notifications, settings and your other profiles."]
+    ] },
     { v: "3.130.0", items: [
       ["plan", "A new Plan screen", "Your plan now starts with the amount and your split, and each group is a colored tile that shows what's left. Tap the amount to change it, or a tile to see its categories."]
     ] },
@@ -5707,7 +5751,7 @@
       balCard = h("section", { id: "w-bal", class: "hero one" },
         h("span", { class: "fx-glare", "aria-hidden": "true" }),
         h("span", { class: "hero-orb", "aria-hidden": "true" }),
-        h("p", { class: "hero-label" }, "Total balance"),
+        h("div", { class: "eye-line" }, h("p", { class: "hero-label" }, "Total balance"), eyeButton()),
         h("p", { class: "hero-total num" }, money(total)),
         deltaEl,
         h("div", { class: "hero-hold" }, holdChips.map(([c, v]) => h("span", { class: "num", title: curInfo(c).name }, fmt(v, c, { compact: true }))), owedPills),
@@ -5719,7 +5763,7 @@
       balCard = h("section", { id: "w-bal", class: "hero one worth" },
         h("span", { class: "fx-glare", "aria-hidden": "true" }),
         h("span", { class: "hero-orb", "aria-hidden": "true" }),
-        h("p", { class: "nw-label" }, "Everything you own"),
+        h("div", { class: "eye-line" }, h("p", { class: "nw-label" }, "Everything you own"), eyeButton()),
         h("p", { class: "nw-total num" }, money(worth, { whole: true })),
         deltaEl,
         total > 0 || pfVal > 0 ? h("div", { class: "nw-split", "aria-hidden": "true" }, h("span", { class: "nw-m", style: { flex: String(share) } }), h("span", { class: "nw-p", style: { flex: String(1 - share) } })) : null,
@@ -8526,8 +8570,8 @@
         if (on) { ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 1.2; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]); }
         const halo = ctx.createRadialGradient(x, y, r * .6, x, y, r * 2.2); halo.addColorStop(0, `rgba(255,255,255,${on ? .55 : .3})`); halo.addColorStop(1, "rgba(255,255,255,0)"); ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(x, y, r * 2.2, 0, TAU); ctx.fill();
         ctx.save(); ctx.shadowColor = "rgba(60,10,35,.35)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
-        const f = ctx.createLinearGradient(x, y - r, x, y + r); f.addColorStop(0, inn ? "#3fe0a6" : "#ff8fab"); f.addColorStop(1, inn ? "#0f9a68" : "#d6336c"); ctx.fillStyle = f; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.restore();
-        ctx.strokeStyle = "#fff"; ctx.lineWidth = on ? 3 : 2; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+        const f = ctx.createLinearGradient(x, y - r, x, y + r); f.addColorStop(0, o.c); f.addColorStop(1, o.c); ctx.fillStyle = f; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.restore();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = on ? 3 : 2; ctx.setLineDash(inn ? [] : [4, 4]); ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
         const sh = ctx.createRadialGradient(x - r * .35, y - r * .45, 0, x - r * .35, y - r * .45, r * .9); sh.addColorStop(0, "rgba(255,255,255,.55)"); sh.addColorStop(1, "rgba(255,255,255,0)"); ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
         ctx.globalAlpha = 0.7 + 0.3 * (z + 1) / 2; ctx.fillStyle = "#fff"; ctx.font = `700 ${Math.round(r * .95)}px -apple-system, Segoe UI, Roboto, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(o.i, x, y + 0.5); ctx.globalAlpha = 1;
       };
@@ -8585,7 +8629,7 @@
       h("section", { class: "sp-aura" },
         h("div", { class: "aura-top" }, h("span", { class: "aura-label" }, "Loans with people"), h("span", { class: "aura-count num" }, orb.length ? `${orb.length} ${tr(orb.length === 1 ? "person" : "people")}` : "")),
         h("div", { class: "aura-pair" },
-          h("button", { type: "button", class: "aura-big in", on: { click: goPeople } }, h("small", null, h("i", { class: "dot-in" }), tr("To collect")), h("strong", { class: "num" }, money(owed, { whole: true })), h("span", null, tr("Others owe you"))),
+          h("div", { class: "aura-cell" }, h("button", { type: "button", class: "aura-big in", on: { click: goPeople } }, h("small", null, h("i", { class: "dot-in" }), tr("To collect")), h("strong", { class: "num" }, money(owed, { whole: true })), h("span", null, tr("Others owe you"))), eyeButton()),
           h("button", { type: "button", class: "aura-big out", on: { click: goPeople } }, h("small", null, h("i", { class: "dot-out" }), tr("To repay")), h("strong", { class: "num" }, money(owe, { whole: true })), h("span", null, tr("You owe others")))),
         h("p", { class: "aura-note" }, icon("help", "ico sm"), tr("Money to collect is not in your balance until it's paid back.")),
         orb.length ? h("div", { class: "orb-box" },
@@ -8615,7 +8659,7 @@
     const top = people.filter(p => Math.abs(net.get(p.id)) > 0.004).sort((p, q) => Math.abs(net.get(q.id)) - Math.abs(net.get(p.id))).slice(0, 5);
     const ava = (p, i, cls = "") => withPhoto(h("span", { class: "sp-ava " + cls + (P_EMOJI.includes(p.emoji) ? " emo" : ""), style: { "--c": pColor(p, i) } }, pMark(p)), p);
     const act = (ic, label, fn, cls = "") => h("button", { type: "button", class: "sp-act " + cls, on: { click: fn } }, h("span", { class: "sp-act-ico" }, icon(ic, "ico sm")), h("span", null, label));
-    const orb = people.filter(p => Math.abs(net.get(p.id)) > 0.004).sort((p, q) => Math.abs(net.get(q.id)) - Math.abs(net.get(p.id))).slice(0, 9).map(p => ({ n: p.name, i: pMark(p), v: Math.round(net.get(p.id) * 100) / 100, m: money(Math.abs(net.get(p.id)), { whole: true }) }));
+    const orb = people.filter(p => Math.abs(net.get(p.id)) > 0.004).sort((p, q) => Math.abs(net.get(q.id)) - Math.abs(net.get(p.id))).slice(0, 9).map(p => ({ n: p.name, i: pMark(p), c: pColor(p, people.indexOf(p)), v: Math.round(net.get(p.id) * 100) / 100, m: money(Math.abs(net.get(p.id)), { whole: true }) }));
     out.append(splitAura(owed, owe, total, orb, act));
     out.append(groupsCard());
     const isEven = p => Math.abs(bal.get(p.id) || 0) < 0.005;
@@ -8623,7 +8667,7 @@
     const maxN = Math.max(1, ...open.map(q => Math.abs(net.get(q.id) || 0)));
     const grid = h("div", { class: "sp-grid" }, open.map(p => {
       const i = people.indexOf(p), v = bal.get(p.id) || 0, n = net.get(p.id) || 0, d = theyOwe(p, v) ? dueInfo(p) : null;
-      return h("button", { type: "button", class: "sp-person" + (n > 0 ? " in" : " out"), style: { "--p": (Math.min(1, Math.abs(n) / maxN) * 100).toFixed(1) + "%" }, on: { click: () => personSheet(p) } },
+      return h("button", { type: "button", class: "sp-person" + (n > 0 ? " in" : " out"), style: { "--c": pColor(p, i), "--p": (Math.min(1, Math.abs(n) / maxN) * 100).toFixed(1) + "%" }, on: { click: () => personSheet(p) } },
         h("span", { class: "sp-ring" }, ava(p, i)),
         h("span", { class: "sp-name" }, p.name),
         h("b", { class: "sp-amt num" }, fmt(Math.abs(v), p.currency, { compact: true })),

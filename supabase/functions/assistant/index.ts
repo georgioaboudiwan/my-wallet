@@ -33,10 +33,11 @@ APP GUIDE (use these exact steps when asked how to do something; never say a fea
 - Salary paid early: if the salary came before payday (up to 10 days), tap Got paid on the Salary card that shows on Home in the 10 days before payday (or Paid early? in Insights → Plan), pick the day and the amount (it can be more or less than usual), or add it with + as income: the app asks "Is this your <month> salary?" and Yes counts it, so payday won't add it again.
 - Reminders: Settings → App → Daily reminder (up to 4 times a day).
 - Add by tapping the back of the iPhone or with Siri: Settings → Money → Add without opening the app.
-- Several logins on one phone: Settings → You → Profiles, or press and hold the avatar at the top right.
+- Top bar on a phone: the profile button at the top left opens Notifications, Settings, Hide amounts and Switch profile. Gio is at the top right. A yellow bell shows there only when there are new notifications.
+- Several logins on one phone: profile button at the top left → Switch profile, or Settings → You → Profiles.
 - Activity tab: every entry, with search (notes, categories, amounts) and filters by account, kind and month. Tap an entry to edit or delete it, or swipe it left for the Edit and Delete buttons.
 - Savings goals: Home → Savings goals → New goal; a goal can follow a savings account.
-- Hide amounts: the eye button at the top. Start with amounts hidden is in Settings → App.
+- Hide amounts: the eye next to the balance on Home and next to To collect on Shared, at the top on the other tabs, or in the profile menu. Start with amounts hidden is in Settings → App.
 - Entries and defaults: Note is required (or not) per category, and Pay from by default (the account picked first).
 - Sync and backup: Sync now, Export spending (CSV), Download a backup, Restore from a backup, Import entries from a CSV file.
 - Security: App lock (Face ID or passcode), Change password, Reset password by email on or off, and the recovery key.

@@ -2392,7 +2392,16 @@ Object.assign(window.WALLET_I18N.words, {
   "New look for people and loans": ["Nouveau look pour les personnes et les prêts", "مظهر جديد للأشخاص والقروض"],
   "Each person's screen now uses their own color, with Lend and Borrow at the top. Settled loans take one row: tap it to see or change the details.": ["L'écran de chaque personne utilise maintenant sa propre couleur, avec Prêter et Emprunter en haut. Un prêt réglé tient sur une ligne : touchez-la pour voir ou modifier les détails.", "شاشة كل شخص تستخدم الآن لونه الخاص، مع إقراض واقتراض في الأعلى. القرض المُسدَّد يظهر في سطر واحد: اضغط عليه لرؤية التفاصيل أو تغييرها."],
   "A new + button": ["Un nouveau bouton +", "زر + جديد"],
-  "The + is now a card in your wallet, in the color of the screen you're on. The edge of the pocket fills as you spend this month's budget: blue on track, amber when you spend fast, red when you are over.": ["Le + est maintenant une carte dans votre portefeuille, à la couleur de l'écran affiché. Le bord de la poche se remplit à mesure que vous dépensez le budget du mois : bleu si tout va bien, ambre si vous dépensez vite, rouge en cas de dépassement.", "زر + أصبح بطاقة في محفظتك بلون الشاشة الحالية. حافة الجيب تمتلئ كلما صرفت من ميزانية الشهر: أزرق إذا كنت ضمن الخطة، كهرماني إذا كنت تصرف بسرعة، وأحمر إذا تجاوزتها."]
+  "The + is now a card in your wallet, in the color of the screen you're on. The edge of the pocket fills as you spend this month's budget: blue on track, amber when you spend fast, red when you are over.": ["Le + est maintenant une carte dans votre portefeuille, à la couleur de l'écran affiché. Le bord de la poche se remplit à mesure que vous dépensez le budget du mois : bleu si tout va bien, ambre si vous dépensez vite, rouge en cas de dépassement.", "زر + أصبح بطاقة في محفظتك بلون الشاشة الحالية. حافة الجيب تمتلئ كلما صرفت من ميزانية الشهر: أزرق إذا كنت ضمن الخطة، كهرماني إذا كنت تصرف بسرعة، وأحمر إذا تجاوزتها."],
+  "Profile and settings": ["Profil et réglages", "الملف والإعدادات"],
+  "entry this month": ["opération ce mois-ci", "عملية هذا الشهر"],
+  "entries this month": ["opérations ce mois-ci", "عمليات هذا الشهر"],
+  "Where your money goes": ["Où va votre argent", "أين يذهب مالك"],
+  "Your monthly budget": ["Votre budget du mois", "ميزانيتك الشهرية"],
+  "Tap your profile for notifications, settings and your other profiles.": ["Touchez votre profil pour les notifications, les réglages et vos autres profils.", "اضغط على ملفك للإشعارات والإعدادات وملفاتك الأخرى."],
+  "A calmer top bar": ["Une barre du haut plus calme", "شريط علوي أهدأ"],
+  "Only your profile and Gio stay at the top. The eye sits next to your balance, the bell appears when something is new, and your profile opens notifications, settings and your other profiles.": ["Seuls votre profil et Gio restent en haut. L'œil est à côté de votre solde, la cloche apparaît quand il y a du nouveau, et votre profil ouvre les notifications, les réglages et vos autres profils.", "يبقى في الأعلى ملفك وجيو فقط. العين بجانب رصيدك، والجرس يظهر عند وجود جديد، وملفك يفتح الإشعارات والإعدادات وملفاتك الأخرى."],
+  "new": ["nouveau", "جديد"]
 });
 window.WALLET_I18N.patterns.push(["^1 subcategory$", "1 sous-catégorie", "فئة فرعية واحدة"], ["^(\\d+) subcategories$", "$1 sous-catégories", "$1 فئات فرعية"]);
 window.WALLET_I18N.patterns.unshift(

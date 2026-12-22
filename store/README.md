@@ -304,6 +304,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.128.0 | Person, Lend, Borrow and pay back screens in the person's color; top buttons see-through on the colored band; fix for the bottom bar stuck mid-screen on iPhone; plan card on Home readable when over budget | Refresh the Shared screenshot and every screenshot that shows the top buttons |
 | 3.129.0 | New + button: cards in the screen's color tucked into a wallet pocket in the bottom bar, whose edge fills as the month's budget is spent | Refresh every screenshot that shows the bottom bar |
 | 3.130.0 | Plan screen in the colored design: amount and split on the gold top, a colored tile per group | Refresh the Plan screenshot |
+| 3.131.0 | Calmer top bar (profile and Gio, eye next to the balance, bell only when something is new); Shared recolored without green; + button shadow fix on iPhone | Refresh every screenshot (the top bar changed on all screens) |
 
 ## Save for the native app
 
