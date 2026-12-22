@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.118.0";
+  const VERSION = "3.118.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3794,6 +3794,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.118.1", items: [
+      ["", "New person in the Color hero design", "New person opens as hold-sheet tinted with the chosen person color (heroTint sets --h1..--hg with color-mix): avatar ring, name, big amount and status pill on the colored hero; They owe me / I owe them as the floating segmented control; Name, Amount owed now (short currency code) and What for as rows in one card (heroRow); Look in its own card; WhatsApp and email as a collapsible card with rows."]
+    ] },
     { v: "3.118.0", items: [
       ["", "Color hero design for investments", "Add an investment and the screenshot review open as hold-sheet: the sheet header and a scrolling hero (types, title with live price, big value, pill with quantity and gain) use a gradient in the color of the type (blue stock, gold, silver, orange crypto, violet other; data-ht on the sheet). Fields are rows in one white card (colored icon, label, right-aligned input, currency as a short code select). Paid from is a grid of account tiles with balances plus None; the chosen tile takes the type color. Amount sent is its own row. openSheet takes opts.cls. Light, dark and Arabic checked."]
     ] },
@@ -8651,49 +8654,49 @@
     return [colors, marks];
   }
 
+  const heroRow = (ic, color, label, ctl, hint, tag) => h(tag || "label", { class: "hrow" }, h("i", { class: "hrow-ic", style: { background: color } }, icon(ic, "ico sm")), h("span", { class: "hrow-main" }, h("span", { class: "hrow-l" }, label), hint ? h("small", null, hint) : null), ctl);
+  const heroTint = (sheet, c) => { if (!sheet) return; sheet.style.setProperty("--h1", c); sheet.style.setProperty("--h2", `color-mix(in srgb, ${c} 68%, #000)`); sheet.style.setProperty("--h3", `color-mix(in srgb, ${c} 42%, #000)`); sheet.style.setProperty("--hg", `color-mix(in srgb, ${c} 45%, #fff)`); };
   function newPersonSheet() {
     const next = Math.max(-1, ...rows("people").map(r => r.sort || 0)) + 1;
     const f = { name: "", direction: "owes_me", currency: mainCur(), amount: "", note: "", phone: "", email: "", color: next % COLORS.length || 1, emoji: null };
-    const body = h("form", { class: "form np", novalidate: true });
+    const body = h("form", { class: "form np hold-form", novalidate: true });
     const err = h("p", { class: "form-err", role: "alert" });
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const bump = el => { if (reduce) return; el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); };
     const cAva = h("span", { class: "sp-ava np-ava" });
-    const cName = h("strong", { class: "np-name" });
-    const cAmt = h("b", { class: "np-amt num" });
-    const cSt = h("small", { class: "np-st" });
-    const card = h("div", { class: "np-card", "aria-hidden": "true" }, h("span", { class: "np-sheen" }), h("span", { class: "np-ring" }, cAva), cName, cAmt, cSt);
+    const cName = h("span", { class: "hhero-sub" });
+    const cAmt = h("strong", { class: "hhero-big num" });
+    const cSt = h("span", { class: "hhero-pill" });
+    const card = h("div", { class: "hhead np-hero", "aria-hidden": "true" }, h("span", { class: "np-ring" }, cAva), h("div", { class: "hhero" }, cName, cAmt, cSt));
     const amt = () => { const v = f.amount.trim() ? parseAmt(f.amount) : 0; return v && v > 0 ? v : 0; };
     const paint = () => {
       const name = f.name.trim();
       card.style.setProperty("--c", COLORS[f.color]);
-      card.classList.toggle("in", f.direction === "owes_me");
-      card.classList.toggle("blank", !name);
+      heroTint(body.closest(".sheet"), COLORS[f.color]);
       cAva.textContent = f.emoji || (name ? name.charAt(0).toUpperCase() : "?");
       cName.textContent = name || tr("Their name");
       const v = amt();
-      cAmt.textContent = v ? fmt(v, f.currency, { compact: true }) : fmt(0, f.currency, { whole: true });
+      cAmt.textContent = v ? fmt(v, f.currency, { show: true }) : fmt(0, f.currency, { whole: true, show: true });
       cSt.textContent = tr(!v ? "Nothing yet" : f.direction === "owes_me" ? "To collect" : "To repay");
       submit.replaceChildren(document.createTextNode(name ? `${tr("Add")} ${name}` : tr("Add person")));
     };
     const [colors, marks] = lookPicker(f, which => { paint(); bump(which === "color" ? card : cAva); });
-    const dirBox = h("div");
-    const curBox = h("div", { class: "np-cur" });
-    const drawDir = () => dirBox.replaceChildren(seg([["owes_me", "They owe me"], ["i_owe", "I owe them"]], f.direction, k => { f.direction = k; drawDir(); paint(); bump(card); }, "Direction"));
-    const drawCur = () => curBox.replaceChildren(curSelect("f-ncur", f.currency, k => { f.currency = k; drawCur(); paint(); }));
-    drawDir(); drawCur();
+    const dirBox = h("div", { class: "seg-row", role: "group", "aria-label": tr("Direction") });
+    const drawDir = () => dirBox.replaceChildren(...[["owes_me", "They owe me"], ["i_owe", "I owe them"]].map(([k, l]) => h("button", { type: "button", class: "chip-btn" + (f.direction === k ? " on" : ""), "aria-pressed": String(f.direction === k), on: { click: () => { if (f.direction === k) return; f.direction = k; drawDir(); paint(); bump(card); } } }, l)));
+    const curSel = h("select", { id: "f-ncur", "aria-label": tr("Currency"), on: { change: e => { f.currency = e.target.value; paint(); } } }, [...new Set([...usedCurrencies(), ...Object.keys(CURRENCIES)])].map(c => h("option", { value: c, selected: c === f.currency }, c)));
+    drawDir();
     const submit = h("button", { type: "submit", class: "btn np-go" });
     body.append(
-      h("div", { class: "np-stage" }, card),
-      h("label", { class: "field" }, h("span", null, "Name"), h("input", { id: "f-nname", class: "input np-input", maxlength: "40", autocomplete: "off", enterkeyhint: "next", placeholder: tr("Their name"), on: { input: e => { const was = !f.name.trim(); f.name = e.target.value; paint(); if (was && f.name.trim()) bump(card); } } })),
-      h("div", { class: "field" }, h("span", { class: "label" }, "Look"), colors, marks),
-      h("div", { class: "field" }, h("span", { class: "label" }, "Who owes who"), dirBox),
-      h("div", { class: "field" }, h("span", { class: "label" }, "Amount owed now"), h("div", { class: "np-money" }, curBox, h("input", { id: "f-namt", class: "input num", inputmode: "decimal", autocomplete: "off", placeholder: "0", "aria-label": tr("Amount owed now"), on: { input: e => { f.amount = e.target.value; paint(); } } }))),
-      h("label", { class: "field" }, h("span", null, "What for (optional)"), h("input", { id: "f-nnote", class: "input", maxlength: "200", autocomplete: "off", placeholder: tr("Dinner, rent, a trip…"), on: { input: e => { f.note = e.target.value; } } })),
-      h("details", { class: "np-more" }, h("summary", null, "WhatsApp and email (optional)"),
-        h("label", { class: "field" }, h("span", null, "WhatsApp number (optional)"), h("input", { id: "f-nphone", class: "input", type: "tel", autocomplete: "off", placeholder: "70 123 456", on: { input: e => { f.phone = e.target.value; } } })),
-        h("label", { class: "field" }, h("span", null, "Email (optional)"), h("input", { id: "f-nemail", class: "input", type: "email", inputmode: "email", autocomplete: "off", autocapitalize: "none", placeholder: "name@example.com", on: { input: e => { f.email = e.target.value; } } }),
-          h("small", { class: "hint" }, "If you add it, they get a request to share this loan with you in their app."))),
+      card,
+      dirBox,
+      h("div", { class: "hcard" },
+        heroRow("user", "#3b74d0", "Name", h("input", { id: "f-nname", class: "hrow-in np-input", maxlength: "40", autocomplete: "off", enterkeyhint: "next", placeholder: tr("Their name"), on: { input: e => { const was = !f.name.trim(); f.name = e.target.value; paint(); if (was && f.name.trim()) bump(card); } } })),
+        heroRow("coin", "#12b886", "Amount owed now", h("span", { class: "hrow-ctl" }, h("input", { id: "f-namt", class: "hrow-in num", inputmode: "decimal", autocomplete: "off", placeholder: "0", "aria-label": tr("Amount owed now"), on: { input: e => { f.amount = e.target.value; paint(); } } }), curSel)),
+        heroRow("note", "#e8892b", "What for", h("input", { id: "f-nnote", class: "hrow-in", maxlength: "200", autocomplete: "off", placeholder: tr("optional"), on: { input: e => { f.note = e.target.value; } } }))),
+      h("div", { class: "hcard np-look" }, h("span", { class: "hlabel" }, "Look"), colors, marks),
+      h("details", { class: "hcard np-more" }, h("summary", null, "WhatsApp and email (optional)"),
+        heroRow("phone", "#1c9f55", "WhatsApp", h("input", { id: "f-nphone", class: "hrow-in", type: "tel", autocomplete: "off", placeholder: "70 123 456", on: { input: e => { f.phone = e.target.value; } } })),
+        heroRow("mail", "#7a5cd6", "Email", h("input", { id: "f-nemail", class: "hrow-in", type: "email", inputmode: "email", autocomplete: "off", autocapitalize: "none", placeholder: "name@example.com", on: { input: e => { f.email = e.target.value; } } }), "If you add it, they get a request to share this loan with you in their app.")),
       err, h("div", { class: "np-dock" }, submit));
     paint();
     body.addEventListener("submit", ev => {
@@ -8714,7 +8717,8 @@
       if (email && navigator.onLine) { closeSheet(); toast("Sending the request…"); personToGroup(S.data.people.get(person.id), email); return; }
       personSheet(S.data.people.get(person.id));
     });
-    openSheet("New person", body);
+    openSheet("New person", body, null, { cls: "hold-sheet" });
+    heroTint(body.closest(".sheet"), COLORS[f.color]);
   }
 
   async function renderShared(token) {
