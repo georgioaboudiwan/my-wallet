@@ -126,6 +126,8 @@ create table if not exists public.claude_snapshot (
 );
 alter table public.claude_snapshot enable row level security;
 revoke all on public.claude_snapshot from anon;
+revoke all on public.claude_snapshot from authenticated;
+grant select, insert, update, delete on public.claude_snapshot to authenticated;
 create policy claude_snapshot_select on public.claude_snapshot for select to authenticated using (user_id = (select auth.uid()) and (select public.is_admin()));
 create policy claude_snapshot_insert on public.claude_snapshot for insert to authenticated with check (user_id = (select auth.uid()) and (select public.is_admin()));
 create policy claude_snapshot_update on public.claude_snapshot for update to authenticated using (user_id = (select auth.uid()) and (select public.is_admin())) with check (user_id = (select auth.uid()) and (select public.is_admin()));
