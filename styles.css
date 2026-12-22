@@ -1658,6 +1658,12 @@ main.view.set-snap { transition: transform .25s var(--ease); }
 .hold-types { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .hold-type { display: grid; justify-items: center; gap: 6px; padding: 10px 2px; border-radius: 14px; border: 1.5px solid transparent; background: var(--card); color: var(--ink); font: 650 12px var(--ui); text-align: center; line-height: 1.2; }
 .hold-type .dot { width: 38px; height: 38px; }
+.is-scan.hold-scan { color: var(--ink); background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); }
+.hold-scan small { color: var(--muted); opacity: 1; }
+.hold-scan .is-scan-ico { background: #3b74d0; color: #fff; box-shadow: none; }
+.hold-scan .is-spin { border-color: var(--line); border-top-color: #3b74d0; }
+.brk-row .row-sub { white-space: normal; }
+.hold-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--sunk); color: var(--muted); font-size: 11px; font-weight: 700; vertical-align: 2px; }
 .hold-type.on { border-color: var(--accent); background: var(--accent-soft); }
 .hold-type:disabled { opacity: .35; }
 @media (max-width: 360px) { .hold-types { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

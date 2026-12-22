@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.113.4";
+  const VERSION = "3.114.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -2694,13 +2694,39 @@
     const body = h("form", { class: "form", on: { submit: e => { e.preventDefault(); save(); } } });
     const err = h("p", { class: "form-err", role: "alert" });
     const preview = h("p", { class: "sal-preview" });
-    const current = () => ({ ...f, qty: parseAmt(f.qty) || 0, cost: parseAmt(f.cost) || null, value: parseAmt(f.value) || null, sym: f.type === "stock" ? f.sym.toUpperCase().trim() : f.sym });
+    f.mode = "qty";
+    const byAmt = () => f.mode === "amount" && (f.type === "stock" || f.type === "crypto");
+    const current = () => {
+      const c = { ...f, qty: parseAmt(f.qty) || 0, cost: parseAmt(f.cost) || null, value: parseAmt(f.value) || null, sym: f.type === "stock" ? f.sym.toUpperCase().trim() : f.sym };
+      if (byAmt()) {
+        const p = priceOf(c);
+        const usd = c.cost ? convert(c.cost, c.costCur || mainCur(), "USD") : 0;
+        c.qty = p && p.usd > 0 && usd > 0 ? +(usd / p.usd).toFixed(8) : 0;
+      }
+      return c;
+    };
     const paint = () => {
       const c = current();
       const v = holdMain(c);
-      preview.hidden = !(c.qty > 0 || c.type === "other");
-      preview.replaceChildren(icon("coin", "ico sm"), h("span", null, v != null ? `${tr("Worth now")}: ${money(v)}` : c.type === "other" ? tr("Enter its value") : navigator.onLine ? tr("Getting the price…") : tr("Prices show when you're online.")));
+      preview.hidden = byAmt() ? !(c.cost > 0) : !(c.qty > 0 || c.type === "other");
+      const worth = v != null ? `${tr("Worth now")}: ${money(v)}` : null;
+      preview.replaceChildren(icon("coin", "ico sm"), h("span", null, byAmt() && c.qty > 0 ? `≈ ${holdSub(c)} · ${worth}` : worth || (c.type === "other" ? tr("Enter its value") : navigator.onLine ? tr("Getting the price…") : tr("Prices show when you're online."))));
     };
+    let scanning = false;
+    const scanInput = h("input", { type: "file", accept: "image/*", hidden: true, on: { change: async e => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!file || scanning) return;
+      scanning = true; draw();
+      let found = [];
+      try { track("add", "invest_scan"); found = await readBroker(file); } catch { found = null; }
+      scanning = false;
+      if (!body.isConnected) return;
+      draw();
+      if (!found) return toast("Couldn't read the screenshot. Add it by hand instead.", "error");
+      if (!found.length) return toast("No positions found. Try a screenshot of your positions list.", "error");
+      brokerSheet(found);
+    } } });
     let priceT = 0;
     const askPrice = () => { clearTimeout(priceT); const k = holdKey(current()); if (k && current().sym !== "" || k && (f.type === "gold" || f.type === "silver")) priceT = setTimeout(() => loadPrices(false, [k]).then(paint), 450); paint(); };
     const draw = () => {
@@ -2708,6 +2734,10 @@
         h("div", { class: "hold-types" }, HOLD_TYPES.map(t => h("button", { type: "button", class: "hold-type" + (f.type === t ? " on" : ""), "aria-pressed": String(f.type === t), on: { click: () => { if (x) return; f.type = t; f.sym = t === "crypto" ? "bitcoin" : ""; draw(); askPrice(); } }, disabled: !!x && f.type !== t },
           h("span", { class: "dot", style: { background: HOLD_META[t][1] } }, icon(HOLD_META[t][0], "ico sm")), h("span", null, HOLD_META[t][2]))))
       ];
+      if (f.type === "stock" && !x) kids.push(h("button", { type: "button", class: "is-scan hold-scan" + (scanning ? " busy" : ""), disabled: scanning, on: { click: () => scanInput.click() } },
+        h("span", { class: "is-scan-ico" }, icon("cam")),
+        h("span", null, h("strong", null, scanning ? "Reading the screenshot…" : "Scan a broker screenshot"), h("small", null, scanning ? "This takes a few seconds" : "Your positions are added in one tap. Read on your phone, never uploaded.")),
+        scanning ? h("span", { class: "is-spin" }) : icon("fwd", "ico sm")), scanInput);
       if (f.type === "crypto") kids.push(h("label", { class: "field" }, h("span", null, "Coin"),
         h("select", { id: "h-coin", class: "input", on: { change: e => { f.sym = e.target.value; askPrice(); } } }, CRYPTOS.map(([id, t, n]) => h("option", { value: id, selected: f.sym === id }, `${n} · ${t}`)))));
       if (f.type === "stock") kids.push(h("label", { class: "field" }, h("span", null, "Ticker"),
@@ -2716,13 +2746,19 @@
       if (f.type === "other") kids.push(
         h("label", { class: "field" }, h("span", null, "Name"), h("input", { id: "h-name", class: "input", value: f.name, placeholder: "Land, a business share, a watch…", maxlength: "40", on: { input: e => { f.name = e.target.value; } } })),
         h("div", { class: "field" }, h("span", { class: "label" }, "What it's worth now"), h("div", { class: "row-inputs" }, h("input", { id: "h-val", class: "input num", inputmode: "decimal", value: f.value, placeholder: "0", on: { input: e => { f.value = e.target.value; paint(); } } }), curSelect("h-valcur", f.valCur, k => { f.valCur = k; paint(); }))));
-      else kids.push(h("div", { class: "field" }, h("span", { class: "label" }, f.type === "stock" ? "How many shares" : f.type === "crypto" ? "How many coins" : "How much"),
+      else {
+        if (f.type === "stock" || f.type === "crypto") kids.push(h("div", { class: "seg-row" }, [["qty", f.type === "stock" ? "Number of shares" : "Number of coins"], ["amount", "Amount invested"]].map(([m, l]) => h("button", { type: "button", class: "chip-btn" + (f.mode === m ? " on" : ""), "aria-pressed": String(f.mode === m), on: { click: () => { if (f.mode === m) return; if (m === "qty") { const c = current(); if (c.qty > 0) f.qty = trimNum(c.qty); } f.mode = m; draw(); } } }, l))));
+        if (byAmt()) kids.push(h("div", { class: "field" }, h("span", { class: "label" }, "How much you invested"),
+          h("div", { class: "row-inputs" }, h("input", { id: "h-amt", class: "input num", inputmode: "decimal", value: f.cost, placeholder: "0", on: { input: e => { f.cost = e.target.value; paint(); } } }), curSelect("h-amtcur", f.costCur, k => { f.costCur = k; paint(); }))),
+          h("small", { class: "hint" }, f.type === "stock" ? "We work out the shares from today's price. For the exact number, use Number of shares." : "We work out the coins from today's price. For the exact number, use Number of coins."));
+      }
+      if (!byAmt() && f.type !== "other") kids.push(h("div", { class: "field" }, h("span", { class: "label" }, f.type === "stock" ? "How many shares" : f.type === "crypto" ? "How many coins" : "How much"),
         h("div", { class: "row-inputs" }, h("input", { id: "h-qty", class: "input num", inputmode: "decimal", value: f.qty, placeholder: "0", on: { input: e => { f.qty = e.target.value; paint(); } } }),
           f.type === "gold" || f.type === "silver" ? h("select", { id: "h-unit", class: "input mini-select", on: { change: e => { f.unit = e.target.value; paint(); } } }, [["g", "grams"], ["oz", "ounces"], ["kg", "kilos"]].map(([u, l]) => h("option", { value: u, selected: f.unit === u }, tr(l)))) : null)));
       if (f.type === "gold") kids.push(h("div", { class: "field" }, h("span", { class: "label" }, "Purity"),
         h("div", { class: "seg-row" }, [24, 22, 21, 18, 14].map(k => h("button", { type: "button", class: "chip-btn" + (f.karat === k ? " on" : ""), on: { click: () => { f.karat = k; draw(); } } }, `${k}K`)))),
         h("label", { class: "field" }, h("span", null, "Name (optional)"), h("input", { id: "h-gname", class: "input", value: f.name, placeholder: "Gold coin, bracelet, bar…", maxlength: "40", on: { input: e => { f.name = e.target.value; } } })));
-      if (f.type !== "other") kids.push(h("div", { class: "field" }, h("span", { class: "label" }, "What you paid in total (optional)"),
+      if (f.type !== "other" && !byAmt()) kids.push(h("div", { class: "field" }, h("span", { class: "label" }, "What you paid in total (optional)"),
         h("div", { class: "row-inputs" }, h("input", { id: "h-cost", class: "input num", inputmode: "decimal", value: f.cost, placeholder: "0", on: { input: e => { f.cost = e.target.value; } } }), curSelect("h-costcur", f.costCur, k => { f.costCur = k; }))));
       kids.push(preview, err);
       if (x) kids.push(h("button", { type: "button", class: "btn alt danger-text", on: { click: () => { saveSettings({ holdings: settings().holdings.filter(y => y.id !== x.id) }); closeSheet(); if (PF.draw && document.querySelector(".pf-sheet")) setTimeout(PF.draw, 50); toast("Removed."); } } }, "Remove"));
@@ -2732,6 +2768,8 @@
     const save = () => {
       const c = current();
       if (c.type === "stock" && !/^[A-Z0-9.^=_-]{1,15}$/.test(c.sym)) return fail(err, "Enter the ticker, like AAPL.");
+      if (byAmt() && !(c.cost > 0)) return fail(err, "Enter how much you invested.");
+      if (byAmt() && !(c.qty > 0)) return fail(err, navigator.onLine ? "Getting the price… try again in a moment." : "Prices show when you're online.");
       if (c.type === "other" ? !c.value : !(c.qty > 0)) return fail(err, c.type === "other" ? "Enter what it's worth." : "Enter how much you have.");
       if (c.type === "other" && !c.name.trim()) return fail(err, "Give it a name.");
       const item = { id: c.id, type: c.type, sym: c.type === "crypto" || c.type === "stock" ? c.sym : "", name: c.name.trim(), qty: c.type === "other" ? 0 : c.qty, unit: c.unit, karat: c.karat, cost: c.cost, costCur: c.costCur, value: c.type === "other" ? c.value : null, valCur: c.type === "other" ? c.valCur : null };
@@ -2747,6 +2785,48 @@
     draw();
     askPrice();
     openSheet(x ? holdTitle(x) : "Add an investment", body, h("button", { type: "button", class: "btn", on: { click: save } }, x ? "Save" : "Add"), { stack });
+  }
+
+  function brokerSheet(found) {
+    const has = sym => settings().holdings.find(y => y.type === "stock" && String(y.sym).toUpperCase() === sym);
+    const on = new Set(found.map(p => p.sym));
+    const body = h("div", { class: "form" });
+    const btn = h("button", { type: "button", class: "btn", on: { click: () => save() } });
+    const draw = () => {
+      body.replaceChildren(
+        h("p", null, "Check what was read from your screenshot. Funds you already have are updated."),
+        h("div", { class: "card flush" }, found.map(p => {
+          const v = holdMain({ type: "stock", sym: p.sym, qty: p.qty });
+          return h("label", { class: "row settle-row brk-row" },
+            h("input", { type: "checkbox", checked: on.has(p.sym), on: { change: e => { if (e.target.checked) on.add(p.sym); else on.delete(p.sym); draw(); } } }),
+            h("span", { class: "row-main" }, h("span", { class: "row-title" }, p.sym, " ", h("small", { class: "hold-badge" }, has(p.sym) ? "Update" : "New")),
+              h("span", { class: "row-sub" }, [`${trimNum(p.qty)} ${tr(p.qty === 1 ? "share" : "shares")}`, p.cost ? `${tr("paid")} ${fmt(p.cost, "USD", { show: true })}` : null].filter(Boolean).join(" · "))),
+            h("span", { class: "amt num" }, v != null ? money(v) : ""));
+        })),
+        h("p", { class: "hint" }, "Amounts paid are read in US dollars. You can edit any of them later."));
+      const n = on.size;
+      btn.disabled = !n;
+      btn.textContent = n ? `${tr("Save")} ${n}` : tr("Pick at least one");
+    };
+    const save = () => {
+      const list = [...settings().holdings];
+      for (const p of found) {
+        if (!on.has(p.sym)) continue;
+        const i = list.findIndex(y => y.type === "stock" && String(y.sym).toUpperCase() === p.sym);
+        if (i >= 0) list[i] = { ...list[i], qty: p.qty, cost: p.cost || list[i].cost, costCur: p.cost ? "USD" : list[i].costCur };
+        else if (list.length < 60) list.push({ id: newId(), type: "stock", sym: p.sym, name: "", qty: p.qty, unit: "g", karat: 24, cost: p.cost || null, costCur: "USD", value: null, valCur: null });
+      }
+      saveSettings({ holdings: list });
+      track("add", "invest_scan_save");
+      closeSheet();
+      if (document.querySelector(".overlay:not(.closing) .hold-scan")) closeSheet();
+      if (PF.draw && document.querySelector(".pf-sheet")) setTimeout(PF.draw, 50);
+      toast("Your investments are up to date.");
+      loadPrices(false);
+    };
+    draw();
+    openSheet("From your screenshot", body, btn, { stack: true });
+    loadPrices(false, found.map(p => `stock:${p.sym}`)).then(() => { if (body.isConnected) draw(); });
   }
 
 
@@ -2868,6 +2948,79 @@
     try {
       const { data } = await worker.recognize(file);
       return parseReceipt(data && data.text);
+    } finally { worker.terminate().catch(() => { }); }
+  }
+
+  function parseBroker(words) {
+    const sorted = words.filter(w => w.t && w.t.trim()).map(w => ({ ...w, c: (w.y0 + w.y1) / 2 })).sort((a, b) => a.c - b.c);
+    const lines = [];
+    for (const w of sorted) {
+      const ln = lines[lines.length - 1];
+      if (ln && w.c <= ln.y1 && w.c >= ln.y0) { ln.w.push(w); ln.y0 = Math.min(ln.y0, w.y0); ln.y1 = Math.max(ln.y1, w.y1); }
+      else lines.push({ w: [w], y0: w.y0, y1: w.y1 });
+    }
+    lines.forEach(ln => { ln.w.sort((a, b) => a.x - b.x); ln.text = ln.w.map(w => w.t).join(" "); });
+    const num = s => {
+      let v = String(s || "").replace(/[^\d.,]/g, "");
+      if (!v) return null;
+      if (v.includes(".") && v.includes(",")) v = v.replace(/,/g, "");
+      else if (v.includes(",")) v = /,\d{3}$/.test(v) && !/^0,/.test(v) ? v.replace(/,/g, "") : v.replace(",", ".");
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    };
+    const STOP = new Set(["PL", "BUY", "SELL", "USD", "LTE", "ETF", "AM", "PM", "OK", "LONG", "SHORT", "ALL", "NEW", "TOTAL", "VALUE"]);
+    const TICK = /^[A-Z][A-Z0-9]{0,5}(\.[A-Z]{1,3})?$/;
+    const QTY = /\b(units|shares|qty|quantity|quantit[ée])\b\s*:?\s*([\d.,]+)/i;
+    const tickIn = ln => (ln ? ln.w.map(w => w.t.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9.]+$|\.$/g, "")).find(t => TICK.test(t) && !STOP.has(t)) : null) || null;
+    const qIdx = lines.map((ln, i) => QTY.test(ln.text) ? i : -1).filter(i => i >= 0);
+    const out = [];
+    qIdx.forEach((i, k) => {
+      const ln = lines[i];
+      const qty = num(ln.text.match(QTY)[2]);
+      if (!qty || qty > 1e9) return;
+      const before = ln.text.slice(0, ln.text.search(QTY));
+      const sym = tickIn({ w: before.split(" ").map(t => ({ t })) }) || tickIn(lines[i - 1]) || (i > 1 && !QTY.test(lines[i - 1].text) ? tickIn(lines[i - 2]) : null);
+      let cost = null;
+      const end = k + 1 < qIdx.length ? qIdx[k + 1] : lines.length;
+      for (let j = i + 1; j < end && cost == null; j++) {
+        const head = lines[j].w.find(w => /^(invested|cost)$/i.test(w.t));
+        if (!head) continue;
+        const inline = lines[j].text.match(/(?:invested|cost)\s*:?\s*\$?\s*([\d.,]+)/i);
+        if (inline) { cost = num(inline[1]); break; }
+        const next = lines[j + 1];
+        if (!next) break;
+        const pick = next.w.filter(w => num(w.t)).sort((a, b) => Math.abs(a.x - head.x) - Math.abs(b.x - head.x))[0];
+        cost = pick ? num(pick.t) : null;
+      }
+      if (sym && !out.some(o => o.sym === sym)) out.push({ sym, qty, cost });
+    });
+    return out;
+  }
+
+  async function readBroker(file) {
+    if (!file || !/^image\//.test(file.type) || file.size > 25e6) return [];
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(2, 2000 / bmp.width, Math.sqrt(12e6 / (bmp.width * bmp.height)));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    const g = canvas.getContext("2d", { willReadFrequently: true });
+    g.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const img = g.getImageData(0, 0, canvas.width, canvas.height);
+    const d = img.data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) { d[i] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; sum += d[i]; }
+    const dark = sum / (d.length / 4) < 128;
+    for (let i = 0; i < d.length; i += 4) { const y = dark ? 255 - d[i] : d[i]; d[i] = d[i + 1] = d[i + 2] = y < 150 ? 0 : 255; }
+    g.putImageData(img, 0, 0);
+    const T = await loadOcr();
+    const worker = await T.createWorker("eng", 1, { workerPath: "vendor/ocr/worker.min.js", corePath: "vendor/ocr", langPath: "vendor/ocr", gzip: true, workerBlobURL: false });
+    try {
+      await worker.setParameters({ tessedit_pageseg_mode: "11" });
+      const { data } = await worker.recognize(canvas, {}, { blocks: true });
+      const words = [];
+      for (const bl of (data && data.blocks) || []) for (const pa of bl.paragraphs || []) for (const li of pa.lines || []) for (const w of li.words || []) words.push({ t: w.text, x: w.bbox.x0, y0: w.bbox.y0, y1: w.bbox.y1 });
+      return parseBroker(words);
     } finally { worker.terminate().catch(() => { }); }
   }
 
@@ -3484,6 +3637,10 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.114.0", items: [
+      ["", "Scan a broker screenshot", "Add an investment, Stock or ETF: a Scan a broker screenshot card. The image is grayscaled, inverted when dark, thresholded at 150 and read on the phone with the bundled Tesseract in sparse-text mode with word boxes. parseBroker groups words into lines, finds each Units/Shares/Qty line, takes the ticker from that line or the one or two above (uppercase, stop words skipped) and the Invested or Cost value from the column under that header. A review sheet lists each position with New or Update, value and a checkbox; Save sets qty and cost (USD) on existing tickers and adds new ones. Tested on Amana Positions screenshots, collapsed and expanded."],
+      ["", "Amount invested mode", "Stocks and crypto get a Number of shares / Amount invested switch. In amount mode the cost field becomes How much you invested with a currency, and qty is cost in USD divided by the live price (8 decimals); save waits for a price. Switching back fills the shares field with the computed number."]
+    ] },
     { v: "3.113.4", items: [
       ["", "Plan salary row shows the month's salary once received", "When an income entry from the salary rule exists in the viewed month, the row reads <Month>: salary received, with the real amount, the day and the next payday, instead of the rule's default amount."]
     ] },
@@ -3899,6 +4056,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.114.0", items: [
+      ["chart", "Add investments faster", "Scan a screenshot of your broker's positions and add them all in one tap, or type the amount you invested and we work out the shares."]
+    ] },
     { v: "3.113.0", items: [
       ["work", "Salary, easier to reach", "In the days before payday, Home shows your salary with Got paid: pick the day and the amount, more or less than usual. Set it up in Settings → Salary."]
     ] },

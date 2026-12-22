@@ -2222,3 +2222,26 @@ Object.assign(window.WALLET_I18N.words, {
   "salary received": ["salaire reçu", "تم استلام الراتب"],
   "on": ["le", "في"]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "Scan a broker screenshot": ["Scanner une capture du courtier", "امسح لقطة شاشة من الوسيط"],
+  "Reading the screenshot…": ["Lecture de la capture…", "جارٍ قراءة لقطة الشاشة…"],
+  "Your positions are added in one tap. Read on your phone, never uploaded.": ["Vos positions sont ajoutées en un geste. Lue sur votre téléphone, jamais envoyée.", "تُضاف مراكزك بلمسة واحدة. تُقرأ على هاتفك ولا تُرفع أبدًا."],
+  "Number of shares": ["Nombre d'actions", "عدد الأسهم"],
+  "Number of coins": ["Nombre de pièces", "عدد العملات"],
+  "Amount invested": ["Montant investi", "المبلغ المستثمر"],
+  "How much you invested": ["Combien vous avez investi", "كم استثمرت"],
+  "We work out the shares from today's price. For the exact number, use Number of shares.": ["Nous calculons les actions avec le prix du jour. Pour le nombre exact, utilisez Nombre d'actions.", "نحسب الأسهم من سعر اليوم. للعدد الدقيق استخدم عدد الأسهم."],
+  "We work out the coins from today's price. For the exact number, use Number of coins.": ["Nous calculons les pièces avec le prix du jour. Pour le nombre exact, utilisez Nombre de pièces.", "نحسب العملات من سعر اليوم. للعدد الدقيق استخدم عدد العملات."],
+  "Enter how much you invested.": ["Saisissez combien vous avez investi.", "أدخل كم استثمرت."],
+  "Getting the price… try again in a moment.": ["Récupération du prix… réessayez dans un instant.", "جارٍ جلب السعر… حاول بعد لحظة."],
+  "Couldn't read the screenshot. Add it by hand instead.": ["Impossible de lire la capture. Ajoutez-la à la main.", "تعذّرت قراءة لقطة الشاشة. أضفها يدويًا."],
+  "No positions found. Try a screenshot of your positions list.": ["Aucune position trouvée. Essayez une capture de votre liste de positions.", "لم نجد أي مراكز. جرّب لقطة شاشة لقائمة مراكزك."],
+  "From your screenshot": ["Depuis votre capture", "من لقطة الشاشة"],
+  "Check what was read from your screenshot. Funds you already have are updated.": ["Vérifiez ce qui a été lu sur votre capture. Les fonds que vous avez déjà sont mis à jour.", "تحقّق مما قُرئ من لقطة الشاشة. الصناديق الموجودة لديك تُحدَّث."],
+  "Update": ["Mise à jour", "تحديث"],
+  "paid": ["payé", "مدفوع"],
+  "Amounts paid are read in US dollars. You can edit any of them later.": ["Les montants payés sont lus en dollars US. Vous pouvez les modifier ensuite.", "تُقرأ المبالغ المدفوعة بالدولار الأميركي. يمكنك تعديلها لاحقًا."],
+  "Your investments are up to date.": ["Vos investissements sont à jour.", "استثماراتك محدّثة."],
+  "Add investments faster": ["Ajoutez vos investissements plus vite", "أضف استثماراتك أسرع"],
+  "Scan a screenshot of your broker's positions and add them all in one tap, or type the amount you invested and we work out the shares.": ["Scannez une capture des positions de votre courtier et ajoutez-les toutes en un geste, ou saisissez le montant investi et nous calculons les actions.", "امسح لقطة شاشة لمراكزك لدى الوسيط وأضفها كلها بلمسة واحدة، أو اكتب المبلغ المستثمر ونحسب الأسهم."]
+});

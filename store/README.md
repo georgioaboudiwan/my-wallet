@@ -267,6 +267,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.113.2 | Fix: amounts typed with a decimal comma (5021,89); the Home salary card keeps what you type | No listing change |
 | 3.113.3 | Deleting this month's salary brings the salary card back | No listing change |
 | 3.113.4 | Plan shows this month's salary as received, with the real amount | No listing change |
+| 3.114.0 | Add investments by scanning a broker screenshot (read on the phone) or by the amount invested | No privacy change (the screenshot never leaves the phone); consider "scan your broker screenshot" in the investments line of the description |
 
 ## Save for the native app
 
