@@ -2299,3 +2299,7 @@ Object.assign(window.WALLET_I18N.words, {
   "Photos for people": ["Des photos pour vos contacts", "صور للأشخاص"],
   "Give anyone in Shared their photo: tap the camera in Look. It's encrypted on your phone before it syncs.": ["Donnez une photo à chaque personne dans Partagé : touchez l'appareil photo dans Apparence. Elle est chiffrée sur votre téléphone avant d'être synchronisée.", "أضف صورة لأي شخص في المشترك: اضغط على الكاميرا في المظهر. تُشفَّر على هاتفك قبل المزامنة."]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "Add entries in color": ["Ajoutez vos écritures en couleur", "أضف قيودك بالألوان"],
+  "The Add screen now takes the color of what you add: red when you spend, green when you receive, blue for moves, violet for loans.": ["L'écran Ajouter prend la couleur de ce que vous ajoutez : rouge pour une dépense, vert pour un revenu, bleu pour un transfert, violet pour un prêt.", "شاشة الإضافة تأخذ الآن لون ما تضيفه: أحمر عند الصرف، أخضر عند القبض، أزرق للتحويل، بنفسجي للقروض."]
+});

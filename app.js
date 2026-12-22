@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.119.1";
+  const VERSION = "3.120.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3794,6 +3794,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.120.0", items: [
+      ["", "Add screen in the Color hero design", "The entry sheet opens as hold-sheet tx-sheet with data-tk set to the kind on every draw: expense coral red, income emerald, transfer blue, loan violet. The type tabs, amount and account/date chips sit in a bleeding hhead with the gradient; tabs and chips turn translucent white with the active one solid white in the dark shade, the amount is bold white and the dotted orb is a soft white texture. Categories, note and number pad stay on the page background. Light and dark checked."]
+    ] },
     { v: "3.119.1", items: [
       ["", "Readable navbar glass", "On phones the bottom bar glass was 34% to 14% white, so cards and text behind it showed through. It is now 82% to 66% white (dark: 86% to 78% dark green-grey), keeping the blur, and a soft fade in the page color sits behind the dock so content dissolves before reaching it."]
     ] },
@@ -4247,6 +4250,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.120.0", items: [
+      ["plus", "Add entries in color", "The Add screen now takes the color of what you add: red when you spend, green when you receive, blue for moves, violet for loans."]
+    ] },
     { v: "3.119.0", items: [
       ["people", "Photos for people", "Give anyone in Shared their photo: tap the camera in Look. It's encrypted on your phone before it syncs."]
     ] },
@@ -9995,9 +10001,10 @@
       const orbC = selOrb();
       const hero = h("div", { class: "tx-hero" + (xf ? " xfer" : ""), style: { "--orb": orbC } }, h("span", { class: "tx-orb", "aria-hidden": "true" }), h("div", { class: "tx-amount", on: { click: () => { if (panel === "chg" && f.chgField) { f.chgField = null; draw(); } else if (panel !== "none" && panel !== "chg") { panel = "none"; draw(); } } } }, display, preview), xf ? null : afterEl, xfBox, metas);
       heroEl = hero;
+      const sh = body.closest(".sheet");
+      if (sh) sh.dataset.tk = f.kind;
       const kids = [
-        top, menu,
-        hero,
+        h("div", { class: "hhead tx-head" }, top, menu, hero),
         look,
         panelEl ? h("div", { class: "panel list inline" }, panelEl) : null,
         allPanel || panel === "chg" ? null : strip,
@@ -10131,7 +10138,8 @@
         removeRow("transactions", x); if (chgT && !chgT.deleted_at) removeRow("transactions", chgT); closeSheet(); toast("Entry deleted.");
       } } }, icon("trash", "ico sm"), h("span", null, "Hold")), undefined, "Hold the trash button to delete.");
     }
-    openSheet(x ? "Edit entry" : "New entry", body, saveBtn, { fill: true, headBtn });
+    openSheet(x ? "Edit entry" : "New entry", body, saveBtn, { fill: true, headBtn, cls: "hold-sheet tx-sheet" });
+    body.closest(".sheet").dataset.tk = f.kind;
   }
 
   function balanceSheet(a) {

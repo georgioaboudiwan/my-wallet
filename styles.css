@@ -3891,3 +3891,26 @@ select.hrow-in { font-family: var(--ui); font-size: 16px; }
 @media (max-width: 899px) {
   :root[data-theme="dark"] .dock .tabs.glass { background: linear-gradient(180deg, rgb(40 48 45 / .86), rgb(26 32 30 / .78)); }
 }
+.sheet.tx-sheet[data-tk="expense"] { --h1: #ef5f58; --h2: #c23a3a; --h3: #7d1f24; --hg: #ffb3a6; }
+.sheet.tx-sheet[data-tk="income"] { --h1: #1fb37a; --h2: #0e8257; --h3: #064a33; --hg: #8ff0c6; }
+.sheet.tx-sheet[data-tk="transfer"] { --h1: #3b74d0; --h2: #1d3f8f; --h3: #142a63; --hg: #7fb0ff; }
+.sheet.tx-sheet[data-tk="loan"] { --h1: #8a6be0; --h2: #5a3fb8; --h3: #33227a; --hg: #c9b5ff; }
+.tx-sheet .sheet-head .icon-btn { background: rgb(255 255 255 / .18); color: #fff; }
+.tx-sheet .sheet-head .icon-btn .ico { color: #fff; }
+.tx-sheet .hhead.tx-head { gap: 10px; padding-bottom: 22px; }
+.tx-sheet .tx-head + * { margin-top: 0; }
+.tx-sheet .txn .tx-head .tx-type { background: rgb(255 255 255 / .16) !important; box-shadow: none; border: 0; }
+.tx-sheet .txn .tx-head .tx-tab { color: rgb(255 255 255 / .88); background: transparent; box-shadow: none; }
+.tx-sheet .txn .tx-head .tx-tab.on, .tx-sheet .txn .tx-head .tx-tab[aria-selected="true"] { background: #fff; color: var(--h2); box-shadow: 0 4px 14px rgb(0 0 0 / .15); }
+.tx-sheet .txn .tx-head .tx-hero { background: transparent; box-shadow: none; border: 0; color: #fff; }
+.tx-sheet .txn .tx-head .tx-orb { opacity: .22; filter: grayscale(1) brightness(3); }
+.tx-sheet .txn .tx-head .tx-hero .amount-display .cur, .tx-sheet .txn .tx-head .tx-hero .amount-display .val { color: #fff; -webkit-text-fill-color: #fff; background: none; }
+.tx-sheet .txn .tx-head .tx-hero .amount-display .cur { opacity: .75; }
+.tx-sheet .txn .tx-head .tx-hero .amount-display.empty .val { color: rgb(255 255 255 / .6); -webkit-text-fill-color: rgb(255 255 255 / .6); }
+.tx-sheet .txn .tx-head .tx-hero .amount-display .val::after { background: #fff; }
+.tx-sheet .txn .tx-head .preview, .tx-sheet .txn .tx-head .tx-after, .tx-sheet .txn .tx-head .tx-after b { color: rgb(255 255 255 / .9); background: none; box-shadow: none; }
+.tx-sheet .txn .tx-head .tx-hero .tx-chip { background: rgb(255 255 255 / .18) !important; border-color: transparent; color: #fff; box-shadow: none; }
+.tx-sheet .txn .tx-head .tx-hero .tx-chip > .ico.sm:first-child, .tx-sheet .txn .tx-head .tx-hero .tx-chip > .ico.sm:last-child, .tx-sheet .txn .tx-head .tx-hero .tx-chip .ico { color: #fff; background: none; }
+.tx-sheet .txn .tx-head .tx-hero .tx-chip[aria-expanded="true"], .tx-sheet .txn .tx-head .tx-hero .tx-chip.tx-rep.on { background: #fff !important; color: var(--h2); box-shadow: 0 4px 14px rgb(0 0 0 / .15) !important; }
+.tx-sheet .txn .tx-head .tx-hero .tx-chip[aria-expanded="true"] .ico, .tx-sheet .txn .tx-head .tx-hero .tx-chip.tx-rep.on .ico { color: var(--h2); }
+.tx-sheet .txn .tx-head .tx-hero .amount-display .val { font-weight: 800; }
