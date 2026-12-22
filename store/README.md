@@ -301,6 +301,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.126.0 | Lumi, the new + button: a glass ball whose + opens into eyes and follows the month's budget. Balance in the top bar is plain white text | Refresh every screenshot that shows the bottom bar |
 | 3.126.1 | Shared: brighter galaxy of people with colored bubbles, stars and a glowing center | Refresh the Shared screenshot |
 | 3.127.0 | Subcategories under each category, picked as chips when adding an entry; Insights shows the split | Listing: "subcategories" added to Add in seconds (EN, FR, AR). Refresh the Add screenshot. Privacy policy wording updated; Data safety unchanged (names are encrypted) |
+| 3.128.0 | Person, Lend, Borrow and pay back screens in the person's color; top buttons see-through on the colored band; fix for the bottom bar stuck mid-screen on iPhone; plan card on Home readable when over budget | Refresh the Shared screenshot and every screenshot that shows the top buttons |
 
 ## Save for the native app
 
