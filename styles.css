@@ -4015,3 +4015,4 @@ body main.view .home-grid > :is(.card.flush:has(> .swipe), .card.flush:has(> .lo
   body[data-view] .bento-page .ins-sum .tile small, body[data-view] .bento-page .ins-sum .tile span { opacity: .86; }
 }
 .bt > span:last-child { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+body:not([data-view])::before { content: ""; position: fixed; top: 0; left: 0; right: 0; z-index: 100; height: env(safe-area-inset-top, 0px); background: #0f3d2e; pointer-events: none; }

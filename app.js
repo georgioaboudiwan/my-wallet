@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.124.0";
+  const VERSION = "3.124.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3811,6 +3811,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.124.1", items: [
+      ["", "Status bar drawn by the page", "apple-mobile-web-app-status-bar-style is now black-translucent, so on the installed iPhone app the page draws under the clock and the colored band of the current screen fills it directly, with no theme-color lag. Screens without a band (sign-in, unlock, language) get a dark green strip under the clock so the white status text stays readable."]
+    ] },
     { v: "3.124.0", items: [
       ["", "Bento Insights", "Insights is rebuilt as a bento grid: Spent, Came in and Left over as glass chips on the orange top; a plan row; tiles for money flow (split bar by plan group plus kept), per day, biggest expense, last 6 months (mini bars), net worth and top 3 categories. Each tile opens the full chart in a sheet (money flow plus How you divided it, habits, 6 months, net worth, receipt). The spending calendar stays on the page and its day list uses floating rows with amount pills. Month summary and Year in review are tiles; Ask Gio and the repeat card stay. Insights tour steps point at the new tiles."],
       ["", "Status bar lag", "theme-color tags are swapped again 120 ms and 500 ms after each change, because iPhone kept showing the previous screen color."]
