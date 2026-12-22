@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.124.1";
+  const VERSION = "3.124.2";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3811,6 +3811,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.124.2", items: [
+      ["", "Header always solid band color", "iPhone tints the strip under the clock from the sticky header background and only re-reads it on scroll. The header on phones is now always a solid band color (--h1) instead of transparent until scrolled, the band gradient holds --h1 for the header height so there is no seam, html gets the band color, and after a screen change at the top of the page the app scrolls 1 px and back so iPhone re-reads the color at once."]
+    ] },
     { v: "3.124.1", items: [
       ["", "Status bar drawn by the page", "apple-mobile-web-app-status-bar-style is now black-translucent, so on the installed iPhone app the page draws under the clock and the colored band of the current screen fills it directly, with no theme-color lag. Screens without a band (sign-in, unlock, language) get a dark green strip under the clock so the white status text stays readable."]
     ] },
@@ -6864,8 +6867,10 @@
     const band = innerWidth < 900 && document.body.dataset.view ? getComputedStyle(document.body).getPropertyValue("--h1").trim() : "";
     const swap = () => document.querySelectorAll('meta[name="theme-color"]').forEach(m => { const n = m.cloneNode(); n.content = band || m.dataset.base || m.content; m.replaceWith(n); });
     const metas = [...document.querySelectorAll('meta[name="theme-color"]')];
+    document.documentElement.style.backgroundColor = band;
     if (metas.every(m => m.content === (band || m.dataset.base || m.content))) return;
     swap();
+    if (band && window.scrollY === 0) requestAnimationFrame(() => { window.scrollTo(0, 1); requestAnimationFrame(() => window.scrollTo(0, 0)); });
     clearTimeout(paintBar.t1); clearTimeout(paintBar.t2);
     paintBar.t1 = setTimeout(swap, 120);
     paintBar.t2 = setTimeout(swap, 500);
