@@ -273,6 +273,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.115.1 | Investments saved before 3.115 can be taken out of an account by picking Paid from | No listing change |
 | 3.116.0 | Admin-only switch to keep a readable copy of the admin's own data for Claude | No listing change: shown and allowed only on the admin account, nothing changes for users |
 | 3.116.1 | Admin-only: loan amounts in Claude's copy use the right sign | No listing change |
+| 3.117.0 | Investments: type the amount sent and the fee is worked out and saved; portfolio shows the gain after fees | No listing change |
 
 ## Save for the native app
 

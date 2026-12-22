@@ -1663,6 +1663,7 @@ main.view.set-snap { transition: transform .25s var(--ease); }
 .hold-scan .is-scan-ico { background: #3b74d0; color: #fff; box-shadow: none; }
 .hold-scan .is-spin { border-color: var(--line); border-top-color: #3b74d0; }
 .brk-row .row-sub { white-space: normal; }
+.sent-cur { display: grid; place-items: center; color: var(--muted); font-weight: 650; }
 .hold-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--sunk); color: var(--muted); font-size: 11px; font-weight: 700; vertical-align: 2px; }
 .hold-type.on { border-color: var(--accent); background: var(--accent-soft); }
 .hold-type:disabled { opacity: .35; }

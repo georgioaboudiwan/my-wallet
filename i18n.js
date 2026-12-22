@@ -2260,3 +2260,15 @@ Object.assign(window.WALLET_I18N.words, {
   "Turned off. Claude's copy is deleted.": ["Désactivé. La copie de Claude est supprimée.", "تم الإيقاف. حُذفت نسخة Claude."],
   "Turned off. The copy is deleted next time you're online.": ["Désactivé. La copie sera supprimée à votre prochaine connexion.", "تم الإيقاف. ستُحذف النسخة عند اتصالك التالي."]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "Amount sent": ["Montant envoyé", "المبلغ المُرسل"],
+  "What left your account, fees included. The difference is saved as a fee.": ["Ce qui est sorti de votre compte, frais compris. La différence est enregistrée comme frais.", "ما خرج من حسابك مع الرسوم. يُسجَّل الفرق كرسوم."],
+  "The amount sent is less than what you paid.": ["Le montant envoyé est inférieur à ce que vous avez payé.", "المبلغ المُرسل أقل مما دفعته."],
+  "Fee": ["Frais", "الرسوم"],
+  "Fees": ["Frais", "رسوم"],
+  "fees": ["de frais", "رسوم"],
+  "after": ["après", "بعد"],
+  "Investment fee": ["Frais d'investissement", "رسوم استثمار"],
+  "Investment fees, worked out for you": ["Les frais d'investissement, calculés pour vous", "رسوم الاستثمار، محسوبة لك"],
+  "When you add or scan an investment, type the amount that left your account. The fee is saved on its own, and your portfolio shows your gain after fees.": ["Quand vous ajoutez ou scannez un investissement, saisissez le montant sorti de votre compte. Les frais sont enregistrés à part, et votre portefeuille montre votre gain après frais.", "عند إضافة استثمار أو مسحه اكتب المبلغ الذي خرج من حسابك. تُسجَّل الرسوم وحدها، وتعرض محفظتك ربحك بعد الرسوم."]
+});

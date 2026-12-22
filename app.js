@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.116.1";
+  const VERSION = "3.117.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -416,7 +416,7 @@
   const acc = id => S.data.accounts.get(id);
   const LOAN_CATS = { __lent: { id: "__lent", name: "Lent & paid for others", kind: "expense", color: "#4f86f0", virtual: true }, __borrowed: { id: "__borrowed", name: "Borrowed & paid back to you", kind: "income", color: "#14b8a6", virtual: true } };
   const cat = id => S.data.categories.get(id) || LOAN_CATS[id];
-  const CAT_ICON_KEYS = { groceries: "cart", home: "home", bills: "wifi", generator: "bolt", transport: "car", parking: "park", care: "cut", health: "heart", eating: "cup", shopping: "bag", fun: "star", subs: "repeat", gifts: "gift", debt: "bank", salary: "work", freelance: "laptop", giftsin: "gift", remit: "globe", otherin: "coin" };
+  const CAT_ICON_KEYS = { groceries: "cart", home: "home", bills: "wifi", generator: "bolt", transport: "car", parking: "park", care: "cut", health: "heart", eating: "cup", shopping: "bag", fun: "star", subs: "repeat", gifts: "gift", debt: "bank", fees: "bank", salary: "work", freelance: "laptop", giftsin: "gift", remit: "globe", otherin: "coin" };
   const CAT_ICON_WORDS = [[/parking|valet|garage/i, "park"], [/hair|barber|salon|beauty|nail|spa|personal care|groom/i, "cut"], [/grocer|food|super|market/i, "cart"], [/rent|home|house|apart/i, "home"], [/bill|internet|phone|mobile|wifi/i, "wifi"], [/generat|electric|power|ampere/i, "bolt"], [/fuel|petrol|car|transport|taxi|uber|bus/i, "car"], [/health|doctor|pharm|medic|hospital|gym/i, "heart"], [/eat|coffee|restaurant|lunch|dinner|cafe|drink/i, "cup"], [/shop|cloth|amazon/i, "bag"], [/fun|going out|movie|party|travel|trip/i, "star"], [/subscri|netflix|spotify|apple|icloud/i, "repeat"], [/remit|abroad|transfer from|family support/i, "globe"], [/gift|family/i, "gift"], [/loan|debt|bank|repay/i, "bank"], [/salary|work|job|wage/i, "work"], [/freelance|side|client/i, "laptop"]];
   const catIconName = c => {
     if (!c) return null;
@@ -448,7 +448,8 @@
         qty: Number(x.qty) > 0 ? Number(x.qty) : 0, unit: ["g", "oz", "kg"].includes(x.unit) ? x.unit : "g", karat: [24, 22, 21, 18, 14].includes(Number(x.karat)) ? Number(x.karat) : 24,
         cost: Number(x.cost) > 0 ? Number(x.cost) : null, costCur: CUR_RE.test(x.costCur || "") ? x.costCur : null,
         value: Number(x.value) > 0 ? Number(x.value) : null, valCur: CUR_RE.test(x.valCur || "") ? x.valCur : null,
-        from: typeof x.from === "string" && ID_RE.test(x.from) ? x.from : null
+        from: typeof x.from === "string" && ID_RE.test(x.from) ? x.from : null,
+        fees: Number(x.fees) > 0 ? Number(x.fees) : null
       })) : [],
       goals: Array.isArray(d.goals) ? d.goals.filter(g => g && typeof g.id === "string" && Number(g.target) > 0).slice(0, 12).map((g, i) => ({ id: g.id.slice(0, 40), name: String(g.name || "Goal").slice(0, 40), target: Number(g.target), saved: Math.max(0, Number(g.saved) || 0), account: typeof g.account === "string" ? g.account.slice(0, 64) : "", by: /^\d{4}-\d{2}$/.test(g.by || "") ? g.by : "", boost: Array.isArray(g.boost) ? [...new Set(g.boost.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 12))].sort((p, q) => p - q) : [], bx: Number(g.bx) >= 1.1 && Number(g.bx) <= 5 ? Math.round(Number(g.bx) * 100) / 100 : 1.75, color: /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : COLORS[i % COLORS.length] })) : [],
       buckets: Array.isArray(d.buckets) && d.buckets.length
@@ -2385,7 +2386,8 @@
     for (const x of list) { const v = holdMain(x); if (v != null && v > 0) by[x.type] = (by[x.type] || 0) + v; }
     let dayUSD = 0, dayBase = 0;
     for (const x of list) { const p = priceOf(x), v = holdUSD(x); if (p && p.chg != null && v) { dayUSD += v - v / (1 + p.chg / 100); dayBase += v; } }
-    return { ...t, by, day: dayBase ? convert(dayUSD, "USD", mainCur()) : null, dayPct: dayBase ? dayUSD / (dayBase - dayUSD) * 100 : null };
+    const fees = list.reduce((s2, x) => s2 + (x.fees ? convert(x.fees, x.costCur || mainCur(), mainCur()) : 0), 0);
+    return { ...t, by, fees, day: dayBase ? convert(dayUSD, "USD", mainCur()) : null, dayPct: dayBase ? dayUSD / (dayBase - dayUSD) * 100 : null };
   }
   const sgn = v => v >= 0 ? "+" : "−";
   const RM = matchMedia("(prefers-reduced-motion: reduce)");
@@ -2686,6 +2688,7 @@
               st.cost > 0 ? h("div", { class: "pf-pv" }, h("div", null, h("small", null, "You paid"), h("b", { class: "num" }, money(st.cost))), h("i", null, "→"), h("div", null, h("small", null, "Worth now"), h("b", { class: "num" }, money(st.costed != null ? st.costed : total)))) : null,
               st.cost > 0 && st.costed < total - 0.5 ? h("p", { class: "pf-pv-note" }, "Only investments where you entered what you paid.") : null,
               st.gain != null ? h("span", { class: "pf-delta num " + (st.gain >= 0 ? "up" : "down") }, `${sgn(st.gain)}${money(Math.abs(st.gain))} · ${sgn(st.gain)}${Math.abs(st.gain / st.cost * 100).toFixed(1)}%`, h("small", null, tr("all time"))) : h("span", { class: "pf-hint" }, "Add what you paid to see your gain"),
+              st.fees > 0.004 && st.gain != null ? h("span", { class: "pf-delta small num " + (st.gain - st.fees >= 0 ? "up" : "down") }, `${sgn(st.gain - st.fees)}${money(Math.abs(st.gain - st.fees))}`, h("small", null, `${tr("after")} ${money(st.fees)} ${tr("fees")}`)) : null,
               st.day != null ? h("span", { class: "pf-delta small num " + (st.day >= 0 ? "up" : "down") }, `${sgn(st.day)}${money(Math.abs(st.day))} · ${sgn(st.dayPct)}${Math.abs(st.dayPct).toFixed(2)}%`, h("small", null, tr("today"))) : null),
             total > 0 ? h("div", { class: "pf-split" }, pfRing(st.by, total, 124, PLATE_COLOR),
               h("div", { class: "pf-legend" }, HOLD_TYPES.filter(t => st.by[t]).map(t => h("div", { class: "pf-leg", style: { "--c": PLATE_COLOR[t] } }, h("i"), h("span", null, tr(HOLD_META[t][2])), h("small", { class: "num" }, `${Math.round(st.by[t] / total * 100)}%`), h("b", { class: "num" }, money(st.by[t], { whole: true })))))) : null))
@@ -2707,14 +2710,29 @@
   }
   const PF = { draw: null };
   const investFrom = id => { const a = id ? acc(id) : null; return a && !a.archived ? a.id : null; };
-  function paidFromField(f) {
+  function paidFromField(f, redraw, feeNote) {
     const list = rows("accounts").filter(a => !a.archived).sort(bySort);
-    if (!list.length) return null;
-    return h("label", { class: "field" }, h("span", null, "Paid from"),
-      h("select", { class: "input", on: { change: e => { f.from = e.target.value || null; } } },
+    if (!list.length) return [];
+    const a = f.from ? acc(f.from) : null;
+    return [h("label", { class: "field" }, h("span", null, "Paid from"),
+      h("select", { class: "input", on: { change: e => { f.from = e.target.value || null; redraw(); } } },
         h("option", { value: "", selected: !f.from }, "Not from an account"),
-        list.map(a => h("option", { value: a.id, selected: f.from === a.id }, `${a.name} · ${a.currency}`))),
-      h("small", { class: "hint" }, "Takes what you paid out of that account and counts it as saving in your Plan."));
+        list.map(o => h("option", { value: o.id, selected: f.from === o.id }, `${o.name} · ${o.currency}`))),
+      h("small", { class: "hint" }, "Takes what you paid out of that account and counts it as saving in your Plan.")),
+      a ? h("div", { class: "field" }, h("span", { class: "label" }, `${tr("Amount sent")} (${tr("optional")})`),
+        h("div", { class: "row-inputs" }, h("input", { class: "input num", inputmode: "decimal", value: f.sent || "", placeholder: "0", on: { input: e => { f.sent = e.target.value; if (feeNote) feeNote(); } } }), h("span", { class: "input mini-select sent-cur" }, a.currency)),
+        h("small", { class: "hint" }, "What left your account, fees included. The difference is saved as a fee.")) : null].filter(Boolean);
+  }
+  function feeItems(accId, fee, cur, note) {
+    const a = acc(accId);
+    if (!a || !(fee > 0.004)) return [];
+    const amount = roundCur(convert(fee, cur || mainCur(), a.currency), a.currency);
+    if (!(amount > 0)) return [];
+    const items = [];
+    let c = rows("categories").find(k => k.kind === "expense" && /\bfees?\b|frais|رسوم/i.test(k.name));
+    if (!c) { c = { id: `${S.uid}:cat:fees`, name: "Fees", kind: "expense", bucket: "needs", color: "#6b7a8f", budget: null, sort: rows("categories").length }; items.push({ t: "categories", r: c }); }
+    items.push({ t: "transactions", r: { id: `fee-${newId()}`, kind: "expense", amount, currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: null, to_amount: null, category_id: c.id, note: note ? String(note).slice(0, 200) : null, occurred_on: today(), rule_id: null, receipt: null, created_at: new Date().toISOString() } });
+    return items;
   }
   function investTx(hid, accId, cost, cur, note) {
     const a = acc(accId);
@@ -2799,7 +2817,7 @@
         h("label", { class: "field" }, h("span", null, "Name (optional)"), h("input", { id: "h-gname", class: "input", value: f.name, placeholder: "Gold coin, bracelet, bar…", maxlength: "40", on: { input: e => { f.name = e.target.value; } } })));
       if (f.type !== "other" && !byAmt()) kids.push(h("div", { class: "field" }, h("span", { class: "label" }, "What you paid in total (optional)"),
         h("div", { class: "row-inputs" }, h("input", { id: "h-cost", class: "input num", inputmode: "decimal", value: f.cost, placeholder: "0", on: { input: e => { f.cost = e.target.value; } } }), curSelect("h-costcur", f.costCur, k => { f.costCur = k; }))));
-      if (f.type !== "other") kids.push(paidFromField(f));
+      if (f.type !== "other") kids.push(...paidFromField(f, draw));
       kids.push(preview, err);
       if (x) kids.push(h("button", { type: "button", class: "btn alt danger-text", on: { click: () => { saveSettings({ holdings: settings().holdings.filter(y => y.id !== x.id) }); closeSheet(); if (PF.draw && document.querySelector(".pf-sheet")) setTimeout(PF.draw, 50); toast("Removed."); } } }, "Remove"));
       body.replaceChildren(...kids);
@@ -2812,13 +2830,21 @@
       if (byAmt() && !(c.qty > 0)) return fail(err, navigator.onLine ? "Getting the price… try again in a moment." : "Prices show when you're online.");
       if (c.type === "other" ? !c.value : !(c.qty > 0)) return fail(err, c.type === "other" ? "Enter what it's worth." : "Enter how much you have.");
       if (c.type === "other" && !c.name.trim()) return fail(err, "Give it a name.");
-      const item = { id: c.id, type: c.type, sym: c.type === "crypto" || c.type === "stock" ? c.sym : "", name: c.name.trim(), qty: c.type === "other" ? 0 : c.qty, unit: c.unit, karat: c.karat, cost: c.cost, costCur: c.costCur, value: c.type === "other" ? c.value : null, valCur: c.type === "other" ? c.valCur : null, from: c.type === "other" ? null : f.from };
+      const item = { id: c.id, type: c.type, sym: c.type === "crypto" || c.type === "stock" ? c.sym : "", name: c.name.trim(), qty: c.type === "other" ? 0 : c.qty, unit: c.unit, karat: c.karat, cost: c.cost, costCur: c.costCur, value: c.type === "other" ? c.value : null, valCur: c.type === "other" ? c.valCur : null, from: c.type === "other" ? null : f.from, fees: x ? x.fees || null : null };
       const list = st.holdings.filter(y => y.id !== item.id);
       if (!x && list.length >= 60) return fail(err, "You can track up to 60 investments.");
       const prevCost = x && x.cost && x.from ? convert(x.cost, x.costCur || mainCur(), c.costCur || mainCur()) : 0;
-      const tx = item.from && c.cost ? investTx(item.id, item.from, c.cost - prevCost, c.costCur, holdTitle(item)) : null;
+      const paid = c.cost ? c.cost - prevCost : 0;
+      const fa = item.from ? acc(item.from) : null;
+      const sent = fa ? parseAmt(f.sent) : null;
+      const paidAcc = fa && paid > 0 ? convert(paid, c.costCur || mainCur(), fa.currency) : 0;
+      if (sent && sent < paidAcc - 0.004) return fail(err, "The amount sent is less than what you paid.");
+      const fee = sent ? sent - paidAcc : 0;
+      if (fee > 0.004) item.fees = roundCur((x && x.fees || 0) + convert(fee, fa.currency, c.costCur || mainCur()), c.costCur || mainCur());
+      const tx = item.from && c.cost ? investTx(item.id, item.from, paid, c.costCur, holdTitle(item)) : null;
       saveSettings({ holdings: x ? st.holdings.map(y => y.id === item.id ? item : y) : [...list, item] });
-      if (tx) putMany([tx]);
+      const moves = [tx, ...(fee > 0.004 ? feeItems(fa.id, fee, fa.currency, `${tr("Investment fee")} · ${holdTitle(item)}`) : [])].filter(Boolean);
+      if (moves.length) putMany(moves);
       if (item.type !== "other") store.set("lastAcc:invest", item.from);
       track("add", "invest_" + c.type);
       closeSheet();
@@ -2834,7 +2860,20 @@
   function brokerSheet(found) {
     const has = sym => settings().holdings.find(y => y.type === "stock" && String(y.sym).toUpperCase() === sym);
     const on = new Set(found.map(p => p.sym));
-    const pick = { from: investFrom(store.get("lastAcc:invest", null)) };
+    const pick = { from: investFrom(store.get("lastAcc:invest", null)), sent: "" };
+    const feeEl = h("p", { class: "sal-preview" });
+    const paidNow = () => found.filter(p => on.has(p.sym)).reduce((t, p) => {
+      const y = settings().holdings.find(q => q.type === "stock" && String(q.sym).toUpperCase() === p.sym);
+      return t + (p.cost ? Math.max(0, p.cost - (y && y.cost && y.from ? convert(y.cost, y.costCur || mainCur(), "USD") : 0)) : 0);
+    }, 0);
+    const paintFee = () => {
+      const a = pick.from ? acc(pick.from) : null;
+      const sent = a ? parseAmt(pick.sent) : null;
+      const paid = a ? convert(paidNow(), "USD", a.currency) : 0;
+      feeEl.hidden = !sent;
+      if (feeEl.hidden) return;
+      feeEl.replaceChildren(icon("coin", "ico sm"), h("span", null, sent >= paid - 0.004 ? `${tr("Fee")}: ${fmt(sent - paid, a.currency, { show: true })}` : tr("The amount sent is less than what you paid.")));
+    };
     const body = h("div", { class: "form" });
     const btn = h("button", { type: "button", class: "btn", on: { click: () => save() } });
     const draw = () => {
@@ -2849,12 +2888,20 @@
             h("span", { class: "amt num" }, v != null ? money(v) : ""));
         })),
         h("p", { class: "hint" }, "Amounts paid are read in US dollars. You can edit any of them later."),
-        paidFromField(pick));
+        ...paidFromField(pick, draw, () => paintFee()), feeEl);
+      paintFee();
       const n = on.size;
       btn.disabled = !n;
       btn.textContent = n ? `${tr("Save")} ${n}` : tr("Pick at least one");
     };
     const save = () => {
+      const fa = pick.from ? acc(pick.from) : null;
+      const sentAll = fa ? parseAmt(pick.sent) : null;
+      const paidAll = fa ? convert(paidNow(), "USD", fa.currency) : 0;
+      if (sentAll && sentAll < paidAll - 0.004) return toast("The amount sent is less than what you paid.", "error");
+      const feeAll = sentAll ? sentAll - paidAll : 0;
+      const paidUSD = paidNow();
+      const costUSD = found.filter(p => on.has(p.sym)).reduce((t, p) => t + (p.cost || 0), 0) || 1;
       const list = [...settings().holdings];
       const txs = [];
       for (const p of found) {
@@ -2872,7 +2919,11 @@
         }
         const tx = hid && pick.from ? investTx(hid, pick.from, paid, "USD", p.sym) : null;
         if (tx) txs.push(tx);
+        const k = list.findIndex(y => y.id === hid);
+        const share = paidUSD > 0 ? Math.max(0, paid) / paidUSD : (p.cost || 0) / costUSD;
+        if (k >= 0 && feeAll > 0.004 && share > 0) list[k] = { ...list[k], fees: roundCur((list[k].fees || 0) + convert(feeAll * share, fa.currency, list[k].costCur || "USD"), list[k].costCur || "USD") };
       }
+      if (feeAll > 0.004) txs.push(...feeItems(fa.id, feeAll, fa.currency, `${tr("Investment fee")} · ${found.filter(p => on.has(p.sym)).map(p => p.sym).join(", ")}`));
       saveSettings({ holdings: list });
       if (txs.length) putMany(txs);
       store.set("lastAcc:invest", pick.from);
@@ -3696,6 +3747,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.117.0", items: [
+      ["", "Amount sent and investment fees", "With an account picked in Paid from, Add an investment and the screenshot review show an optional Amount sent (account currency). Fee = amount sent minus what is paid now (the increase in cost, or the full cost the first time); with nothing new paid, the whole amount is the fee. The fee is saved as an expense in a Fees category (an existing fee/frais category is reused, else <uid>:cat:fees is created, bucket needs) with note Investment fee · tickers, and added to holding.fees (split by what each fund was paid, or by cost when nothing new was paid). Sent below paid is refused. The review shows a live Fee line; the Portfolio hero adds the gain after fees."]
+    ] },
     { v: "3.116.1", items: [
       ["", "Claude snapshot: loan signs", "people[].owes_you now uses netMine, so it matches To collect and To repay for people added as I owe them; loan lines are you_gave (positive when you gave money)."]
     ] },
@@ -4131,6 +4185,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.117.0", items: [
+      ["chart", "Investment fees, worked out for you", "When you add or scan an investment, type the amount that left your account. The fee is saved on its own, and your portfolio shows your gain after fees."]
+    ] },
     { v: "3.115.0", items: [
       ["chart", "Say where the money came from", "When you add or scan an investment, pick the account you paid from. It comes out of that account, doesn't count as spending, and counts as saving in your Plan."]
     ] },
