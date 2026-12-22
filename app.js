@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.122.2";
+  const VERSION = "3.122.3";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -1436,7 +1436,7 @@
       const full = stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .set-card");
       const a = stack.firstElementChild, b = a && a.nextElementSibling;
       const top = el => { let t = 0; for (let n = el; n; n = n.offsetParent) t += n.offsetTop; return t; };
-      const bottom = full ? top(full) + full.offsetHeight + 22 : b ? top(b) + 44 : a ? top(a) + a.offsetHeight + 22 : 0;
+      const bottom = full ? top(full) + full.offsetHeight + 22 : b && b.matches(".card, section") ? top(b) + 44 : b ? top(b) + b.offsetHeight + 30 : a ? top(a) + a.offsetHeight + 30 : 0;
       document.body.style.setProperty("--band", `${Math.max(0, Math.round(bottom))}px`);
     });
   }
@@ -3810,6 +3810,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.122.3", items: [
+      ["", "More room under the colored top", "The + button change from 3.122.2 is undone (back to 60 px with the original morph). Instead, when the block under the first one is not a card (Activity's filter chips), the colored band ends 30 px below it instead of right at its edge, so the chips have room on the color."]
+    ] },
     { v: "3.122.2", items: [
       ["", "More room around the + button", "The living + blob in the bottom bar is 52 px instead of 60 px (glow 62 px), sits 2 px higher, and morphs between rounder shapes (blobMorphSoft), so it no longer reaches the Activity and Insights tabs or the bar edge while it moves."]
     ] },
