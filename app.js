@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.116.0";
+  const VERSION = "3.116.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3696,6 +3696,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.116.1", items: [
+      ["", "Claude snapshot: loan signs", "people[].owes_you now uses netMine, so it matches To collect and To repay for people added as I owe them; loan lines are you_gave (positive when you gave money)."]
+    ] },
     { v: "3.116.0", items: [
       ["", "Let Claude read my data (admin only)", "Settings → Security: a switch shown only when is_admin() is true. When on (settings.claudeShare), after each sync and on admin check the phone upserts a readable snapshot to public.claude_snapshot (one row per user): accounts with balances, 12 months of totals by category, entries of the last 12 months (up to 6000), categories, plan, repeating rules, people with loans, investments with value and paid from. Skipped when unchanged. Turning it off deletes the row (retried on the next sync if offline). RLS: select, insert and update need auth.uid() = user_id and is_admin(); delete needs only the owner; anon revoked; cascade on account deletion."]
     ] },
@@ -8689,7 +8692,7 @@
       categories: rows("categories").sort(bySort).map(c => ({ name: c.name, kind: c.kind, group: c.bucket ? groupInfo(c.bucket).name : undefined, budget: Number(c.budget) > 0 ? Number(c.budget) : undefined })),
       plan: { groups: planGroups().map(g => ({ name: g.name, percent: g.pct, saving: !!g.save })), income_mode: st.incomeMode, monthly_income: fixedIncome(today().slice(0, 7)) || undefined },
       repeating: rows("rules").map(r => ({ kind: r.kind, amount: Number(r.amount), currency: r.currency, account: accName(r.account_id), category: catName(r.category_id) || undefined, note: r.note || undefined, day: r.day, next: r.next_on, active: r.active !== false })),
-      people: rows("people").map(p => ({ name: p.name, currency: p.currency, owes_you: roundCur(lb.get(p.id) || 0, p.currency), loans: loanRows().filter(e => e.person_id === p.id && e.occurred_on >= since).map(e => ({ date: e.occurred_on, amount: Number(e.amount), note: e.note || undefined })) })),
+      people: rows("people").map(p => ({ name: p.name, currency: p.currency, owes_you: roundCur(netMine(p, lb.get(p.id) || 0), p.currency), loans: loanRows().filter(e => e.person_id === p.id && e.occurred_on >= since).map(e => ({ date: e.occurred_on, you_gave: roundCur(netMine(p, Number(e.amount)), p.currency), note: e.note || undefined })) })),
       investments: holdings().map(x => { const v = holdUSD(x); return { name: holdTitle(x), type: x.type, quantity: x.type === "other" ? undefined : x.qty, unit: x.type === "gold" || x.type === "silver" ? x.unit : undefined, karat: x.type === "gold" ? x.karat : undefined, paid: x.cost || undefined, paid_currency: x.cost ? x.costCur || mainCur() : undefined, worth_usd: v != null ? Math.round(v * 100) / 100 : undefined, paid_from: x.from ? accName(x.from) || undefined : undefined }; })
     };
   }
