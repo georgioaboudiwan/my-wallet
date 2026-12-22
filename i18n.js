@@ -2252,3 +2252,11 @@ Object.assign(window.WALLET_I18N.words, {
   "Say where the money came from": ["Indiquez d'où vient l'argent", "حدّد من أين جاء المال"],
   "When you add or scan an investment, pick the account you paid from. It comes out of that account, doesn't count as spending, and counts as saving in your Plan.": ["Quand vous ajoutez ou scannez un investissement, choisissez le compte qui a payé. Le montant en sort, ne compte pas comme dépense et compte comme épargne dans votre Plan.", "عند إضافة استثمار أو مسحه اختر الحساب الذي دفعت منه. يُخصم المبلغ منه ولا يُحتسب مصروفًا، ويُحتسب ادخارًا في خطتك."]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "Let Claude read my data": ["Laisser Claude lire mes données", "اسمح لـ Claude بقراءة بياناتي"],
+  "On: a readable copy of your data is kept for Claude, only on your account": ["Activé : une copie lisible de vos données est gardée pour Claude, seulement sur votre compte", "مفعّل: تُحفظ نسخة مقروءة من بياناتك لـ Claude، على حسابك فقط"],
+  "Off: your data stays encrypted on your phone": ["Désactivé : vos données restent chiffrées sur votre téléphone", "متوقف: تبقى بياناتك مشفّرة على هاتفك"],
+  "Claude can now read your data.": ["Claude peut maintenant lire vos données.", "يمكن لـ Claude الآن قراءة بياناتك."],
+  "Turned off. Claude's copy is deleted.": ["Désactivé. La copie de Claude est supprimée.", "تم الإيقاف. حُذفت نسخة Claude."],
+  "Turned off. The copy is deleted next time you're online.": ["Désactivé. La copie sera supprimée à votre prochaine connexion.", "تم الإيقاف. ستُحذف النسخة عند اتصالك التالي."]
+});

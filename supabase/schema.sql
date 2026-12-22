@@ -117,3 +117,16 @@ create policy "receipts delete own" on storage.objects for delete to authenticat
 alter table public.transactions drop constraint if exists transactions_kind_check;
 alter table public.transactions add constraint transactions_kind_check check (kind = any (array['expense'::text, 'income'::text, 'transfer'::text, 'loan_out'::text, 'loan_in'::text, 'invest'::text]));
 alter table public.rules add column if not exists remind smallint check (remind is null or remind between 0 and 14);
+
+create table if not exists public.claude_snapshot (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  data jsonb not null,
+  updated_at timestamptz not null default now(),
+  constraint claude_snapshot_size check (octet_length(data::text) < 4000000)
+);
+alter table public.claude_snapshot enable row level security;
+revoke all on public.claude_snapshot from anon;
+create policy claude_snapshot_select on public.claude_snapshot for select to authenticated using (user_id = (select auth.uid()) and (select public.is_admin()));
+create policy claude_snapshot_insert on public.claude_snapshot for insert to authenticated with check (user_id = (select auth.uid()) and (select public.is_admin()));
+create policy claude_snapshot_update on public.claude_snapshot for update to authenticated using (user_id = (select auth.uid()) and (select public.is_admin())) with check (user_id = (select auth.uid()) and (select public.is_admin()));
+create policy claude_snapshot_delete on public.claude_snapshot for delete to authenticated using (user_id = (select auth.uid()));

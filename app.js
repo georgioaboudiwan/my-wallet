@@ -439,6 +439,7 @@
       loanDue: d.loanDue && typeof d.loanDue === "object" ? Object.fromEntries(Object.entries(d.loanDue).filter(([k, v]) => typeof k === "string" && DATE_RE.test(String(v)))) : {},
       autoRates: d.autoRates !== false,
       strictVault: d.strictVault === true,
+      claudeShare: d.claudeShare === true,
       noteRequired: d.noteRequired !== false,
       manualRates: Array.isArray(d.manualRates) ? d.manualRates.filter(c => CUR_RE.test(c)) : [],
       ratesAt: DATE_RE.test(d.ratesAt || "") ? d.ratesAt : "",
@@ -642,6 +643,7 @@
       loadLinked().then(processPendingJoin);
       publishKey().then(() => loadGroups()).then(processGroupJoin).catch(() => { });
       if (changed) { save(); scheduleRender(); }
+      pushClaude();
     } catch (e) {
       S.syncError = true;
       if (navigator.onLine) reportError("sync_down", e && (e.message || e.code || e));
@@ -6469,7 +6471,10 @@
           toast("Done. Keep your recovery key safe: it is now the only way back in.");
         } } }, h("span", { class: "knob" }))),
       nav("Recovery key", "Create a new key if you lost the old one", newRecoveryKey, "shield"),
-      nav("Privacy and your data", "What is stored and who can see it", privacySheet, "eye")));
+      nav("Privacy and your data", "What is stored and who can see it", privacySheet, "eye"),
+      ADMIN.allowed ? h("div", { class: "row" }, h("span", { class: "dot neutral" }, icon("chat", "ico sm")),
+        h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Let Claude read my data"), h("span", { class: "row-sub wrap" }, st.claudeShare ? "On: a readable copy of your data is kept for Claude, only on your account" : "Off: your data stays encrypted on your phone")),
+        h("button", { type: "button", class: "switch", role: "switch", "aria-checked": String(st.claudeShare), "aria-label": "Let Claude read my data", on: { click: () => setClaudeShare(!st.claudeShare) } }, h("span", { class: "knob" }))) : null));
     out.append(group("Account",
       h("div", { class: "row" }, h("span", { class: "row-main" }, h("span", { class: "row-title" }, S.email || "Signed in"), h("span", { class: "row-sub" }, "Your data syncs to every device you sign in on"))),
       h("button", { type: "button", class: "row-btn danger", on: { click: () => { if (armed) signOut(); else { S.armed = "signout"; render(); } } } },
@@ -8655,12 +8660,67 @@
 
   const ADMIN = { allowed: null, data: null, loading: false, error: null };
 
+  const CLAUDE = { sig: "", busy: false };
+  const claudeOn = () => ADMIN.allowed && settings().claudeShare === true;
+  function claudeSnapshot() {
+    const since = ymd(new Date(Date.now() - 366 * 864e5));
+    const bal = balances();
+    const lb = loanBalances();
+    const accName = id => { const a = acc(id); return a ? a.name : null; };
+    const catName = id => { const c = cat(id); return c ? c.name : null; };
+    const st = settings();
+    const months = [];
+    for (let k = 11; k >= 0; k--) {
+      const m = shiftMonth(today().slice(0, 7), -k);
+      const ms = monthStats(m);
+      months.push({ month: m, spent: Math.round(ms.spent * 100) / 100, came_in: Math.round(ms.income * 100) / 100, invested: Math.round((ms.invested || 0) * 100) / 100, by_category: Object.fromEntries([...ms.byCat].map(([id, v]) => [catName(id) || "Uncategorized", Math.round(v * 100) / 100])) });
+    }
+    return {
+      app_version: VERSION,
+      main_currency: mainCur(),
+      rates_per_usd: st.rates,
+      amounts_in: "each item's own currency; month totals in main_currency",
+      accounts: rows("accounts").sort(bySort).map(a => ({ name: a.name, kind: a.kind, currency: a.currency, balance: roundCur(bal.get(a.id) || 0, a.currency), archived: !!a.archived })),
+      months,
+      entries: rows("transactions").filter(x => x.occurred_on >= since).sort(byRecent).slice(0, 6000).map(x => ({ date: x.occurred_on, kind: x.kind, amount: Number(x.amount), currency: x.currency, account: accName(x.account_id), to_account: x.to_account_id ? accName(x.to_account_id) : undefined, to_amount: x.to_amount != null ? Number(x.to_amount) : undefined, category: catName(x.category_id) || undefined, note: x.note || undefined, monthly: x.rule_id ? true : undefined })),
+      categories: rows("categories").sort(bySort).map(c => ({ name: c.name, kind: c.kind, group: c.bucket ? groupInfo(c.bucket).name : undefined, budget: Number(c.budget) > 0 ? Number(c.budget) : undefined })),
+      plan: { groups: planGroups().map(g => ({ name: g.name, percent: g.pct, saving: !!g.save })), income_mode: st.incomeMode, monthly_income: fixedIncome(today().slice(0, 7)) || undefined },
+      repeating: rows("rules").map(r => ({ kind: r.kind, amount: Number(r.amount), currency: r.currency, account: accName(r.account_id), category: catName(r.category_id) || undefined, note: r.note || undefined, day: r.day, next: r.next_on, active: r.active !== false })),
+      people: rows("people").map(p => ({ name: p.name, currency: p.currency, owes_you: roundCur(lb.get(p.id) || 0, p.currency), loans: loanRows().filter(e => e.person_id === p.id && e.occurred_on >= since).map(e => ({ date: e.occurred_on, amount: Number(e.amount), note: e.note || undefined })) })),
+      investments: holdings().map(x => { const v = holdUSD(x); return { name: holdTitle(x), type: x.type, quantity: x.type === "other" ? undefined : x.qty, unit: x.type === "gold" || x.type === "silver" ? x.unit : undefined, karat: x.type === "gold" ? x.karat : undefined, paid: x.cost || undefined, paid_currency: x.cost ? x.costCur || mainCur() : undefined, worth_usd: v != null ? Math.round(v * 100) / 100 : undefined, paid_from: x.from ? accName(x.from) || undefined : undefined }; })
+    };
+  }
+  async function pushClaude() {
+    if (CLAUDE.busy || !ADMIN.allowed || !S.session || !navigator.onLine) return;
+    CLAUDE.busy = true;
+    try {
+      if (!claudeOn()) {
+        if (store.get("claudeDel", false)) { const { error } = await sb.from("claude_snapshot").delete().eq("user_id", S.uid); if (!error) store.set("claudeDel", false); }
+        return;
+      }
+      const data = claudeSnapshot();
+      const sig = JSON.stringify(data);
+      if (sig === CLAUDE.sig || sig.length > 3.8e6) return;
+      const { error } = await sb.from("claude_snapshot").upsert({ user_id: S.uid, data, updated_at: new Date().toISOString() });
+      if (!error) CLAUDE.sig = sig;
+    } catch { } finally { CLAUDE.busy = false; }
+  }
+  async function setClaudeShare(on) {
+    if (!navigator.onLine) return toast("Connect to the internet to change this.", "error");
+    saveSettings({ claudeShare: on });
+    CLAUDE.sig = "";
+    if (on) { store.set("claudeDel", false); await pushClaude(); return toast("Claude can now read your data."); }
+    store.set("claudeDel", true);
+    await pushClaude();
+    toast(store.get("claudeDel", false) ? "Turned off. The copy is deleted next time you're online." : "Turned off. Claude's copy is deleted.");
+  }
+
   async function checkAdmin() {
     if (ADMIN.checking || !sb || !S.session) return;
     ADMIN.checking = true;
     try { const { data } = await sb.rpc("is_admin"); ADMIN.allowed = data === true; } catch { ADMIN.allowed = false; }
     ADMIN.checking = false;
-    if (ADMIN.allowed) mailRelease();
+    if (ADMIN.allowed) { mailRelease(); pushClaude(); }
     if (S.view === "settings" && ADMIN.allowed) render();
   }
 
