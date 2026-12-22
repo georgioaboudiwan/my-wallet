@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.124.3";
+  const VERSION = "3.124.4";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3812,6 +3812,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.124.4", items: [
+      ["", "Page background back to normal", "3.124.2 set the html background to the band color; since body has no background of its own, the whole page below the band turned that color and made text hard to read. That line is removed; the solid header still tints the status bar."]
+    ] },
     { v: "3.124.3", items: [
       ["", "Shared hero on the pink band", "On phones the dark Loans with people card is now see-through on the pink band like the Home hero: glass To collect and To repay boxes, white text, no border or shadow. The band ends halfway down the Split a bill, Lend or borrow and By item buttons, so Groups and People sit on the light background."]
     ] },
@@ -6871,7 +6874,6 @@
     const band = innerWidth < 900 && document.body.dataset.view ? getComputedStyle(document.body).getPropertyValue("--h1").trim() : "";
     const swap = () => document.querySelectorAll('meta[name="theme-color"]').forEach(m => { const n = m.cloneNode(); n.content = band || m.dataset.base || m.content; m.replaceWith(n); });
     const metas = [...document.querySelectorAll('meta[name="theme-color"]')];
-    document.documentElement.style.backgroundColor = band;
     if (metas.every(m => m.content === (band || m.dataset.base || m.content))) return;
     swap();
     if (band && window.scrollY === 0) requestAnimationFrame(() => { window.scrollTo(0, 1); requestAnimationFrame(() => window.scrollTo(0, 0)); });
