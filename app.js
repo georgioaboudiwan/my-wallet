@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.122.1";
+  const VERSION = "3.122.2";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3810,6 +3810,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.122.2", items: [
+      ["", "More room around the + button", "The living + blob in the bottom bar is 52 px instead of 60 px (glow 62 px), sits 2 px higher, and morphs between rounder shapes (blobMorphSoft), so it no longer reaches the Activity and Insights tabs or the bar edge while it moves."]
+    ] },
     { v: "3.122.1", items: [
       ["", "Band no longer jumps; Activity chips on the color", "fitBand measured with getBoundingClientRect while the screen's rise animation was still moving it, so the band first covered the top card and then slid back. It now uses layout offsets (offsetTop chain), which ignore the animation, and the height transition is removed. Activity filter chips on the violet band are translucent white with white text, the active one solid white."]
     ] },
