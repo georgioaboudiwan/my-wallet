@@ -2353,3 +2353,19 @@ Object.assign(window.WALLET_I18N.words, {
   "A new Insights page": ["Une nouvelle page Analyses", "صفحة تحليلات جديدة"],
   "Your month now fits on one screen in colorful tiles: money flow, per day, biggest expense, 6 months, net worth and top categories. Tap a tile to see the full chart.": ["Votre mois tient maintenant sur un écran en tuiles colorées : flux d'argent, par jour, plus grosse dépense, 6 mois, patrimoine et principales catégories. Touchez une tuile pour voir le graphique complet.", "شهرك صار في شاشة واحدة ببطاقات ملوّنة: مسار المال، المصروف اليومي، أكبر مصروف، 6 أشهر، صافي الثروة وأهم الفئات. اضغط على أي بطاقة لترى الرسم الكامل."]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "Subcategories": ["Sous-catégories", "الفئات الفرعية"],
+  "Subcategory": ["Sous-catégorie", "فئة فرعية"],
+  "Subcategories (optional)": ["Sous-catégories (facultatif)", "الفئات الفرعية (اختياري)"],
+  "New subcategory": ["Nouvelle sous-catégorie", "فئة فرعية جديدة"],
+  "Subcategory name": ["Nom de la sous-catégorie", "اسم الفئة الفرعية"],
+  "By subcategory": ["Par sous-catégorie", "حسب الفئة الفرعية"],
+  "No subcategory": ["Sans sous-catégorie", "بدون فئة فرعية"],
+  "New in": ["Nouvelle dans", "جديدة في"],
+  "Give the subcategory a name.": ["Donnez un nom à la sous-catégorie.", "أعطِ الفئة الفرعية اسمًا."],
+  "You already have a subcategory with that name.": ["Vous avez déjà une sous-catégorie avec ce nom.", "لديك فئة فرعية بهذا الاسم."],
+  "A category can have up to 20 subcategories.": ["Une catégorie peut avoir jusqu'à 20 sous-catégories.", "يمكن أن تحتوي الفئة على 20 فئة فرعية كحد أقصى."],
+  "They all count in this category's total and budget. If you remove one, its entries stay in the category.": ["Elles comptent toutes dans le total et le budget de cette catégorie. Si vous en retirez une, ses opérations restent dans la catégorie.", "تُحسب كلها ضمن مجموع هذه الفئة وميزانيتها. إذا أزلت واحدة، تبقى عملياتها في الفئة."],
+  "Split a category into smaller ones, like Groceries into Supermarket and Bakery. Pick a category when you add an entry, then tap + Subcategory. Insights shows how each category splits.": ["Divisez une catégorie en plus petites, comme Courses en Supermarché et Boulangerie. Choisissez une catégorie en ajoutant une opération, puis touchez + Sous-catégorie. Analyses montre la répartition de chaque catégorie.", "قسّم الفئة إلى فئات أصغر، مثل البقالة إلى سوبرماركت ومخبز. اختر فئة عند إضافة عملية، ثم اضغط + فئة فرعية. وتعرض التحليلات تقسيم كل فئة."]
+});
+window.WALLET_I18N.patterns.push(["^1 subcategory$", "1 sous-catégorie", "فئة فرعية واحدة"], ["^(\\d+) subcategories$", "$1 sous-catégories", "$1 فئات فرعية"]);

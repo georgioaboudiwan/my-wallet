@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.126.1";
+  const VERSION = "3.127.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -416,6 +416,22 @@
   const acc = id => S.data.accounts.get(id);
   const LOAN_CATS = { __lent: { id: "__lent", name: "Lent & paid for others", kind: "expense", color: "#4f86f0", virtual: true }, __borrowed: { id: "__borrowed", name: "Borrowed & paid back to you", kind: "income", color: "#14b8a6", virtual: true } };
   const cat = id => S.data.categories.get(id) || LOAN_CATS[id];
+  const MAX_SUBS = 20, SUB_LEN = 30;
+  const SUB_ID = /^[A-Za-z0-9-]{1,40}$/;
+  const subName = v => String(v || "").trim().replace(/\s+/g, " ").slice(0, SUB_LEN);
+  const cleanSubs = list => {
+    const out = [];
+    for (const o of Array.isArray(list) ? list : []) {
+      const name = o && typeof o.name === "string" ? subName(o.name) : "";
+      if (name && SUB_ID.test(String(o.id)) && !out.some(k => k.id === o.id) && out.length < MAX_SUBS) out.push({ id: String(o.id), name });
+    }
+    return out.length ? out : null;
+  };
+  const subsOf = c => c && Array.isArray(c.subs) ? c.subs : [];
+  const subOf = x => x && x.sub ? subsOf(cat(x.category_id)).find(o => o.id === x.sub) || null : null;
+  const subCount = c => { const n = subsOf(c).length; return n ? `${n} ${n === 1 ? "subcategory" : "subcategories"}` : null; };
+  const withSub = (name, x) => { const o = subOf(x); return o ? `${tr(name)} · ${o.name}` : name; };
+  const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
   const CAT_ICON_KEYS = { groceries: "cart", home: "home", bills: "wifi", generator: "bolt", transport: "car", parking: "park", care: "cut", health: "heart", eating: "cup", shopping: "bag", fun: "star", subs: "repeat", gifts: "gift", debt: "bank", fees: "bank", salary: "work", freelance: "laptop", giftsin: "gift", remit: "globe", otherin: "coin" };
   const CAT_ICON_WORDS = [[/parking|valet|garage/i, "park"], [/hair|barber|salon|beauty|nail|spa|personal care|groom/i, "cut"], [/grocer|food|super|market/i, "cart"], [/rent|home|house|apart/i, "home"], [/bill|internet|phone|mobile|wifi/i, "wifi"], [/generat|electric|power|ampere/i, "bolt"], [/fuel|petrol|car|transport|taxi|uber|bus/i, "car"], [/health|doctor|pharm|medic|hospital|gym/i, "heart"], [/eat|coffee|restaurant|lunch|dinner|cafe|drink/i, "cup"], [/shop|cloth|amazon/i, "bag"], [/fun|going out|movie|party|travel|trip/i, "star"], [/subscri|netflix|spotify|apple|icloud/i, "repeat"], [/remit|abroad|transfer from|family support/i, "globe"], [/gift|family/i, "gift"], [/loan|debt|bank|repay/i, "bank"], [/salary|work|job|wage/i, "work"], [/freelance|side|client/i, "laptop"]];
   const catIconName = c => {
@@ -733,6 +749,16 @@
     TRACK.mute = false;
   }
 
+  function addSub(c, value) {
+    const cur = S.data.categories.get(c.id) || c, name = subName(value), list = subsOf(cur);
+    if (!name) return { error: "Give the subcategory a name." };
+    const same = list.find(o => sameName(o.name, name));
+    if (same) return { id: same.id };
+    if (list.length >= MAX_SUBS) return { error: "A category can have up to 20 subcategories." };
+    const id = newId().slice(0, 13);
+    put("categories", { ...cur, subs: [...list, { id, name }] });
+    return { id };
+  }
   const catKey = n => String(n || "").trim().toLowerCase();
   function missingDefaultCats(kind) {
     const have = new Set();
@@ -815,7 +841,7 @@
     const items = [];
     let row = null;
     if (amount > 0 && !S.data.transactions.has(id)) {
-      row = { id, kind: "income", amount: roundCur(amount, a.currency), currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: null, to_amount: null, category_id: r.category_id, note: r.note, occurred_on: DATE_RE.test(on || "") && on <= today() && on <= r.next_on ? on : r.next_on <= today() ? r.next_on : today(), rule_id: r.id, receipt: null, created_at: new Date().toISOString() };
+      row = { id, kind: "income", amount: roundCur(amount, a.currency), currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: null, to_amount: null, category_id: r.category_id, sub: r.sub || null, note: r.note, occurred_on: DATE_RE.test(on || "") && on <= today() && on <= r.next_on ? on : r.next_on <= today() ? r.next_on : today(), rule_id: r.id, receipt: null, created_at: new Date().toISOString() };
       items.push({ t: "transactions", r: row });
     }
     items.push({ t: "rules", r: { ...r, next_on: nextMonthDay(r.next_on, r.day) } });
@@ -1091,7 +1117,7 @@
       while (next <= t && n < 24) {
         const id = `${r.id}@${next}`;
         if (!S.data.transactions.has(id)) {
-          items.push({ t: "transactions", r: { id, kind: r.kind, amount: Number(r.amount), currency: r.currency, rate: rateOf(r.currency), account_id: r.account_id, to_account_id: null, to_amount: null, category_id: r.category_id, note: r.note, occurred_on: next, rule_id: r.id, created_at: new Date().toISOString() } });
+          items.push({ t: "transactions", r: { id, kind: r.kind, amount: Number(r.amount), currency: r.currency, rate: rateOf(r.currency), account_id: r.account_id, to_account_id: null, to_amount: null, category_id: r.category_id, sub: r.sub || null, note: r.note, occurred_on: next, rule_id: r.id, created_at: new Date().toISOString() } });
         }
         next = nextMonthDay(next, r.day);
         n++;
@@ -1861,7 +1887,7 @@
       sign = "−";
       cls += " neg";
     } else {
-      title = c ? c.name : (x.kind === "income" ? "Income" : "Uncategorized");
+      title = c ? withSub(c.name, x) : (x.kind === "income" ? "Income" : "Uncategorized");
       dot = h("span", { class: "dot", style: { background: c ? c.color : "#5b7083" } }, c ? catGlyph(c, "ico sm") : title.charAt(0).toUpperCase());
       sign = x.kind === "income" ? "+" : "−";
       cls += x.kind === "income" ? " pos" : " neg";
@@ -1882,7 +1908,7 @@
 
   function confirmDelete(x) {
     const c = cat(x.category_id), a = acc(x.account_id), to = acc(x.to_account_id);
-    const what = x.kind === "transfer" ? `${a ? a.name : "Account"} → ${to ? to.name : "Account"}` : x.kind === "invest" ? tr("Invested") : c ? c.name : x.kind === "income" ? "Income" : "Uncategorized";
+    const what = x.kind === "transfer" ? `${a ? a.name : "Account"} → ${to ? to.name : "Account"}` : x.kind === "invest" ? tr("Invested") : c ? withSub(c.name, x) : x.kind === "income" ? "Income" : "Uncategorized";
     const btn = h("button", { type: "button", class: "btn danger", on: { click: () => {
       const cur = S.data.transactions.get(x.id);
       if (cur) removeRow("transactions", cur);
@@ -2167,7 +2193,7 @@
   }
 
   function payBill(r) {
-    txnSheet(null, { kind: "expense", amount: String(Number(r.amount)), account: r.account_id, category: r.category_id, note: r.note || "", bill: r.id });
+    txnSheet(null, { kind: "expense", amount: String(Number(r.amount)), account: r.account_id, category: r.category_id, sub: r.sub || null, note: r.note || "", bill: r.id });
   }
 
   const BILL_TEMPLATES = () => (mainCur() === "LBP"
@@ -3838,6 +3864,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.127.0", items: [
+      ["", "Subcategories", "Up to 20 per category, one level. The list is kept in the category (subs) and each entry or repeating rule keeps the chosen one (sub), both inside the encrypted part, so there is no database change. category_id stays the main category: budgets, Plan, alerts and all totals are unchanged. A removed subcategory simply stops showing and its entries stay in the category. Added in the add sheet (chips under the category, New), the category sheet, entry titles, Activity search, the month receipt and month sheets, CSV, backup and restore, Gio and the copy for Claude."]
+    ] },
     { v: "3.126.1", items: [
       ["", "Brighter people galaxy", "On the pink band the orbit is drawn in a light style: twinkling stars, a soft white disc and white rings, people as glossy green (to collect) or rose (to repay) bubbles with a white ring, white trails and halo, and a pulsing warm sun in the middle. Desktop keeps the dark card style."]
     ] },
@@ -4346,6 +4375,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.127.0", items: [
+      ["tag", "Subcategories", "Split a category into smaller ones, like Groceries into Supermarket and Bakery. Pick a category when you add an entry, then tap + Subcategory. Insights shows how each category splits."]
+    ] },
     { v: "3.126.0", items: [
       ["plus", "Meet Lumi", "The + button is now Lumi, a little glass friend. Its glowing + opens into eyes that look around, and its color follows your month: blue on track, amber when you spend fast, red when you are over."]
     ] },
@@ -4776,12 +4808,12 @@
       const all = [...rows("transactions"), ...loanOnlyTx()].filter(x => x.kind !== "transfer");
       const hit = all.filter(x => {
         const c = cat(x.category_id), a = acc(x.account_id);
-        const hay = `${x.note || ""} ${c ? tr(c.name) + " " + c.name : ""} ${a ? a.name : ""} ${x.kind === "loan_out" || x.kind === "loan_in" ? loanTitle(x) : ""}`.toLowerCase();
+        const hay = `${x.note || ""} ${c ? tr(c.name) + " " + c.name : ""} ${(subOf(x) || {}).name || ""} ${a ? a.name : ""} ${x.kind === "loan_out" || x.kind === "loan_in" ? loanTitle(x) : ""}`.toLowerCase();
         return words.some(w => hay.includes(w));
       }).sort(byRecent);
       if (hit.length) {
         const sum = hit.reduce((t, x) => t + (x.kind === "income" || x.kind === "loan_in" ? 1 : -1) * toMain(Number(x.amount), x.currency), 0);
-        L.push(`Entries matching the question (all time, ${hit.length} found, net ${M(sum)}; newest first): ` + hit.slice(0, 40).map(x => { const c = cat(x.category_id); return `${x.occurred_on} ${c ? tr(c.name) : x.kind}${x.note ? ` "${String(x.note).slice(0, 40)}"` : ""} ${x.kind === "income" || x.kind === "loan_in" ? "+" : "-"}${fmt(Number(x.amount), x.currency, { show: true })}`; }).join("; ") + ".");
+        L.push(`Entries matching the question (all time, ${hit.length} found, net ${M(sum)}; newest first): ` + hit.slice(0, 40).map(x => { const c = cat(x.category_id); return `${x.occurred_on} ${c ? withSub(c.name, x) : x.kind}${x.note ? ` "${String(x.note).slice(0, 40)}"` : ""} ${x.kind === "income" || x.kind === "loan_in" ? "+" : "-"}${fmt(Number(x.amount), x.currency, { show: true })}`; }).join("; ") + ".");
       }
     }
     const yr = m.slice(0, 4);
@@ -4801,6 +4833,12 @@
     L.push(`Settings: language ${LANG}, appearance ${themePref()}, app lock ${lockCfg() ? "on" : "off"}, daily reminder ${PUSH && PUSH.time ? PUSH.time : "off"}, add without opening the app ${store.get("quickToken", null) ? "on" : "off"}, profiles on this phone ${profiles().length || 1}.`);
     const names = k => rows("categories").filter(c => c.kind === k).sort(bySort).map(c => tr(c.name)).join(", ");
     L.push(`Expense categories: ${names("expense")}. Income categories: ${names("income")}.`);
+    const withSubs = rows("categories").filter(c => subsOf(c).length).sort(bySort);
+    if (withSubs.length) {
+      L.push("Subcategories: " + withSubs.map(c => `${tr(c.name)} (${subsOf(c).map(o => o.name).join(", ")})`).join("; ") + ".");
+      const parts = withSubs.map(c => { const sp = subSplit(m, c.id, c.kind); return sp ? `${tr(c.name)}: ${sp.map(o => `${o.name} ${M(o.v)}`).join(", ")}` : null; }).filter(Boolean);
+      if (parts.length) L.push("This month by subcategory: " + parts.join("; ") + ".");
+    }
     if (accs.length) L.push("Account names: " + accs.map(a => a.name).join(", ") + ".");
     if (rows("people").length) L.push("People: " + rows("people").map(p => p.name).join(", ") + ".");
     return L.join("\n").slice(0, 15800);
@@ -4824,13 +4862,17 @@
       return { kind: "loan", amount, account: account ? account.id : null, person: p ? p.id : null, lmode: a.type === "got" ? "in" : "out", note: a.note || "", date, who: p ? p.name : a.person };
     }
     const kind = a.type === "income" ? "income" : "expense";
-    const c = byName(rows("categories").filter(o => o.kind === kind), a.category, o => tr(o.name)) || byName(rows("categories").filter(o => o.kind === kind), a.category, o => o.name);
-    return { kind, amount, account: account ? account.id : null, category: c ? c.id : null, note: a.note || "", date };
+    const kinds = rows("categories").filter(o => o.kind === kind), want = subName(a.category), exact = kinds.find(o => sameName(tr(o.name), want) || sameName(o.name, want));
+    const owner = exact || !want ? null : kinds.find(o => subsOf(o).some(k => sameName(k.name, want)));
+    const c = exact || owner || byName(kinds, a.category, o => tr(o.name)) || byName(kinds, a.category, o => o.name);
+    const said = ` ${String(a.note || "").toLowerCase()} `;
+    const sub = c ? subsOf(c).find(k => owner ? sameName(k.name, want) : said.includes(` ${k.name.toLowerCase()} `)) : null;
+    return { kind, amount, account: account ? account.id : null, category: c ? c.id : null, sub: sub ? sub.id : null, note: a.note || "", date };
   }
   function aiActionCard(a) {
     const pr = aiPreset(a);
     const ac = acc(pr.account), c = pr.category ? cat(pr.category) : null;
-    const what = pr.kind === "loan" ? (pr.lmode === "in" ? `${pr.who || tr("Someone")} ${tr("gave me")}` : `${tr("I gave")} ${pr.who || tr("someone")}`) : c ? tr(c.name) : tr(pr.kind === "income" ? "Income" : "Expense");
+    const what = pr.kind === "loan" ? (pr.lmode === "in" ? `${pr.who || tr("Someone")} ${tr("gave me")}` : `${tr("I gave")} ${pr.who || tr("someone")}`) : c ? withSub(c.name, { category_id: c.id, sub: pr.sub }) : tr(pr.kind === "income" ? "Income" : "Expense");
     const sign = pr.kind === "income" || (pr.kind === "loan" && pr.lmode === "in") ? "+" : "−";
     return h("div", { class: "ai-msg assistant ai-act" },
       h("span", { class: "ai-act-top" }, h("strong", null, what), h("b", { class: "num" }, `${sign}${fmt(Number(pr.amount), ac ? ac.currency : (a.currency || mainCur()), { show: true })}`)),
@@ -5455,11 +5497,11 @@
           h("div", { class: "rcpt-head" }, h("strong", null, ...brandMark()), h("span", null, `${tr("Receipt")} · ${monthName(m)}`), h("small", { class: "num" }, `#${no} · ${dfmt({ day: "numeric", month: "short" }).format(stamp)} ${String(stamp.getHours()).padStart(2, "0")}:${String(stamp.getMinutes()).padStart(2, "0")}`)),
           h("div", { class: "rcpt-rule" }),
           h("ul", { class: "rcpt-items" }, cats.map(([id, v], i) => {
-            const c = cat(id), pct = v / s.spent * 100;
+            const c = cat(id), pct = v / s.spent * 100, split = c && !c.virtual && subSplit(m, id, "expense");
             return h("li", { style: { "--c": c ? c.color : "#5b7083", "--p": pct.toFixed(1) + "%", "--i": String(i) } },
-              h("button", { type: "button", on: { click: () => { if (c && c.virtual) return go("people"); S.filter = { q: c ? c.name : "", kind: "expense", account: null }; go("activity"); } } },
+              h("button", { type: "button", on: { click: () => { if (c && c.virtual) return go("people"); if (split) return catMonthSheet(m, id, "expense"); S.filter = { q: c ? c.name : "", kind: "expense", account: null }; go("activity"); } } },
                 h("span", { class: "rcpt-line" + (c && c.virtual ? " is-loan" : "") }, h("span", { class: "rcpt-name" }, c ? c.name : "Uncategorized"), c && c.virtual ? h("em", { class: "loan-tag" }, "Loan") : null, h("i", { class: "rcpt-dots" }), h("b", { class: "num" }, money(v))),
-                h("span", { class: "rcpt-meta num" }, h("span", { class: "rcpt-bar" }), `${cnt.get(id) || 0} × · ${Math.round(pct)}%`)));
+                h("span", { class: "rcpt-meta num" }, h("span", { class: "rcpt-bar" }), `${cnt.get(id) || 0} × · ${Math.round(pct)}%`, split ? h("span", { class: "rcpt-more" }, "By subcategory", icon("fwd", "ico sm")) : null)));
           })),
           h("div", { class: "rcpt-rule" }),
           h("div", { class: "rcpt-total" }, h("span", null, "Total spent"), h("b", { class: "num" }, money(s.spent))),
@@ -5915,7 +5957,7 @@
         if (S.filter.account && x.account_id !== S.filter.account && x.to_account_id !== S.filter.account) return false;
         if (!q) return true;
         const c = cat(x.category_id), a = acc(x.account_id), b = acc(x.to_account_id);
-        return [x.note, c && c.name, a && a.name, b && b.name, String(x.amount), isLoanTx(x) ? loanTitle(x) : null].some(v => v && String(v).toLowerCase().includes(q));
+        return [x.note, c && c.name, (subOf(x) || {}).name, a && a.name, b && b.name, String(x.amount), isLoanTx(x) ? loanTitle(x) : null].some(v => v && String(v).toLowerCase().includes(q));
       }).sort(byRecent);
       const fa = S.filter.account && !q && S.filter.kind === "all" ? acc(S.filter.account) : null;
       const sel = S.filter.account ? acc(S.filter.account) : null;
@@ -5975,6 +6017,31 @@
       h("button", { type: "button", class: "icon-btn", "aria-label": "Next month", disabled: m >= last, on: { click: () => { S.month = shiftMonth(m, 1); render(); } } }, icon("fwd")));
   }
 
+  function subSplit(m, id, kind) {
+    const c = cat(id), sums = new Map();
+    if (!subsOf(c).length) return null;
+    for (const x of rows("transactions")) {
+      if (x.kind !== kind || x.category_id !== id || monthOf(x.occurred_on) !== m) continue;
+      const o = subOf(x), k = o ? o.id : "";
+      sums.set(k, (sums.get(k) || 0) + txMain(x));
+    }
+    if (![...sums.keys()].some(Boolean)) return null;
+    return [...sums].sort((p, q) => !p[0] - !q[0] || q[1] - p[1]).map(([k, v]) => ({ name: k ? subsOf(c).find(o => o.id === k).name : tr("No subcategory"), none: !k, v }));
+  }
+
+  function catMonthSheet(m, id, kind, back) {
+    const c = cat(id), split = subSplit(m, id, kind);
+    if (!c || !split) return;
+    const list = rows("transactions").filter(x => x.kind === kind && x.category_id === id && monthOf(x.occurred_on) === m).sort(byRecent);
+    const total = split.reduce((t, o) => t + o.v, 0), top = Math.max(...split.map(o => o.v)) || 1;
+    openSheet(`${tr(c.name)} · ${monthName(m)}`, h("div", { class: "mk-sheet" },
+      back ? h("button", { type: "button", class: "link-btn mk-back", on: { click: back } }, icon("back", "ico sm"), "Back") : null,
+      h("div", { class: "mk-hero k-" + kind }, h("small", null, kind === "income" ? "Came in" : "Spent"), h("strong", { class: "num" }, money(total)), h("span", null, `${list.length} ${tr(list.length === 1 ? "entry" : "entries")}`)),
+      h("section", { class: "card flush mk-cats" }, h("div", { class: "card-head" }, h("h2", null, "By subcategory")),
+        split.map(o => h("div", { class: "mk-cat" + (o.none ? " none" : "") }, h("span", { class: "mk-cat-top" }, h("i", { style: { background: c.color } }), h("span", null, o.name), h("b", { class: "num" }, money(o.v, { whole: true })), h("small", { class: "num" }, `${Math.round(o.v / (total || 1) * 100)}%`)), h("span", { class: "bar" }, h("span", { style: { width: (o.v / top * 100) + "%", background: c.color } }))))),
+      h("section", { class: "card flush" }, h("div", { class: "card-head" }, h("h2", null, "Entries")), list.map(txnRow))), null, { fill: true });
+  }
+
   function monthKindSheet(m, kind) {
     const s = monthStats(m);
     const kinds = kind === "expense" ? ["expense", "loan_out"] : kind === "income" ? ["income", "loan_in"] : ["expense", "loan_out", "income", "loan_in"];
@@ -5994,7 +6061,7 @@
         h("button", { type: "button", class: "mk-half in", on: { click: () => monthKindSheet(m, "income") } }, h("small", null, "Came in"), h("b", { class: "num" }, money(s.income, { whole: true })), h("i", { style: { width: (s.income + s.spent ? s.income / Math.max(s.income, s.spent) * 100 : 0) + "%" } })),
         h("button", { type: "button", class: "mk-half out", on: { click: () => monthKindSheet(m, "expense") } }, h("small", null, "Spent"), h("b", { class: "num" }, money(s.spent, { whole: true })), h("i", { style: { width: (s.income + s.spent ? s.spent / Math.max(s.income, s.spent) * 100 : 0) + "%" } }))) : null,
       kind !== "both" && breakdown.length ? h("section", { class: "card flush mk-cats" }, h("div", { class: "card-head" }, h("h2", null, kind === "income" ? "Where it came from" : "By category")),
-        breakdown.map(([k, v]) => { const c = cat(k.slice(2)); const color = c ? c.color : "#5b7083"; return h("div", { class: "mk-cat" }, h("span", { class: "mk-cat-top" }, h("i", { style: { background: color } }), h("span", null, c ? c.name : kind === "income" ? "Other income" : "Uncategorized"), c && c.virtual ? h("em", { class: "loan-tag" }, "Loan") : null, h("b", { class: "num" }, money(v, { whole: true })), h("small", { class: "num" }, `${Math.round(v / (total || 1) * 100)}%`)), h("span", { class: "bar" }, h("span", { style: { width: (v / bigK * 100) + "%", background: color } }))); })) : null,
+        breakdown.map(([k, v]) => { const c = cat(k.slice(2)); const color = c ? c.color : "#5b7083"; const split = c && !c.virtual && subSplit(m, c.id, kind); return h(split ? "button" : "div", split ? { type: "button", class: "mk-cat has-subs", on: { click: () => catMonthSheet(m, c.id, kind, () => monthKindSheet(m, kind)) } } : { class: "mk-cat" }, h("span", { class: "mk-cat-top" }, h("i", { style: { background: color } }), h("span", null, c ? c.name : kind === "income" ? "Other income" : "Uncategorized"), c && c.virtual ? h("em", { class: "loan-tag" }, "Loan") : null, h("b", { class: "num" }, money(v, { whole: true })), h("small", { class: "num" }, `${Math.round(v / (total || 1) * 100)}%`), split ? icon("fwd", "ico sm") : null), h("span", { class: "bar" }, h("span", { style: { width: (v / bigK * 100) + "%", background: color } }))); })) : null,
       list.length ? h("section", { class: "card flush" }, h("div", { class: "card-head" }, h("h2", null, "Entries")), list.map(txnRow)) : h("p", { class: "empty" }, kind === "income" ? `Nothing came in during ${monthName(m)}.` : `No spending in ${monthName(m)}.`));
     openSheet(title, body, null, { fill: true });
   }
@@ -6772,7 +6839,7 @@
       };
       const catRows = kind => rows("categories").filter(c => c.kind === kind).sort(bySort).map(c => h("div", { class: "cat-line" }, h("button", { type: "button", class: "row", on: { click: () => categorySheet(c) } },
         h("span", { class: "dot", style: { background: c.color } }, catGlyph(c, "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, c.name), h("span", { class: "row-sub" }, kind === "expense" ? [groupInfo(groupOf(c)).name, Number(c.budget) ? `${money(Number(c.budget), { whole: true })} a month` : null].filter(Boolean).join(" · ") : "Income"))), notePill(c)));
+        h("span", { class: "row-main" }, h("span", { class: "row-title" }, c.name), h("span", { class: "row-sub" }, kind === "expense" ? [groupInfo(groupOf(c)).name, Number(c.budget) ? `${money(Number(c.budget), { whole: true })} a month` : null, subCount(c)].filter(Boolean).join(" · ") : ["Income", subCount(c)].filter(Boolean).join(" · ")))), notePill(c)));
       const catSugs = kind => { const list = missingDefaultCats(kind); return list.length ? h("div", { class: "cat-sugs" }, h("span", { class: "cat-sugs-h" }, "Ready-made categories you can add"), h("div", { class: "chips wrap" }, list.map(d => h("button", { type: "button", class: "chip cat-sug", style: { "--c": d.color }, on: { click: () => { addDefaultCat(d); toast(`${tr(d.name)} ${tr("added to your categories.")}`); } } }, icon("plus", "ico sm"), h("span", null, d.name))))) : null; };
       return [
         setGroup("Spending categories", ...catRows("expense"), catSugs("expense"), h("button", { type: "button", class: "row-btn", on: { click: () => categorySheet(null, "expense") } }, "Add category")),
@@ -9070,8 +9137,8 @@
       amounts_in: "each item's own currency; month totals in main_currency",
       accounts: rows("accounts").sort(bySort).map(a => ({ name: a.name, kind: a.kind, currency: a.currency, balance: roundCur(bal.get(a.id) || 0, a.currency), archived: !!a.archived })),
       months,
-      entries: rows("transactions").filter(x => x.occurred_on >= since).sort(byRecent).slice(0, 6000).map(x => ({ date: x.occurred_on, kind: x.kind, amount: Number(x.amount), currency: x.currency, account: accName(x.account_id), to_account: x.to_account_id ? accName(x.to_account_id) : undefined, to_amount: x.to_amount != null ? Number(x.to_amount) : undefined, category: catName(x.category_id) || undefined, note: x.note || undefined, monthly: x.rule_id ? true : undefined })),
-      categories: rows("categories").sort(bySort).map(c => ({ name: c.name, kind: c.kind, group: c.bucket ? groupInfo(c.bucket).name : undefined, budget: Number(c.budget) > 0 ? Number(c.budget) : undefined })),
+      entries: rows("transactions").filter(x => x.occurred_on >= since).sort(byRecent).slice(0, 6000).map(x => ({ date: x.occurred_on, kind: x.kind, amount: Number(x.amount), currency: x.currency, account: accName(x.account_id), to_account: x.to_account_id ? accName(x.to_account_id) : undefined, to_amount: x.to_amount != null ? Number(x.to_amount) : undefined, category: catName(x.category_id) || undefined, subcategory: (subOf(x) || {}).name, note: x.note || undefined, monthly: x.rule_id ? true : undefined })),
+      categories: rows("categories").sort(bySort).map(c => ({ name: c.name, kind: c.kind, group: c.bucket ? groupInfo(c.bucket).name : undefined, budget: Number(c.budget) > 0 ? Number(c.budget) : undefined, subcategories: subsOf(c).length ? subsOf(c).map(o => o.name) : undefined })),
       plan: { groups: planGroups().map(g => ({ name: g.name, percent: g.pct, saving: !!g.save })), income_mode: st.incomeMode, monthly_income: fixedIncome(today().slice(0, 7)) || undefined },
       repeating: rows("rules").map(r => ({ kind: r.kind, amount: Number(r.amount), currency: r.currency, account: accName(r.account_id), category: catName(r.category_id) || undefined, note: r.note || undefined, day: r.day, next: r.next_on, active: r.active !== false })),
       people: rows("people").map(p => ({ name: p.name, currency: p.currency, owes_you: roundCur(netMine(p, lb.get(p.id) || 0), p.currency), loans: loanRows().filter(e => e.person_id === p.id && e.occurred_on >= since).map(e => ({ date: e.occurred_on, you_gave: roundCur(netMine(p, Number(e.amount)), p.currency), note: e.note || undefined })) })),
@@ -9527,7 +9594,7 @@
       y0 = null;
       if (e.touches.length !== 1) return;
       const inBody = body.contains(e.target);
-      if (inBody && (body.scrollTop > 0 || e.target.closest("input, textarea, .keypad, .chips, .cat-grid, .tx-sugs, .acc-fan"))) return;
+      if (inBody && (body.scrollTop > 0 || e.target.closest("input, textarea, .keypad, .chips, .cat-grid, .tx-sugs, .tx-subs, .acc-fan"))) return;
       y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; t0 = Date.now(); fromBody = inBody; live = false;
     }, { passive: true });
     sheet.addEventListener("touchmove", e => {
@@ -9725,7 +9792,7 @@
     kids.push(h("div", { class: "isl-top" },
       h("span", { class: "isl-ico" + (income ? " in" : ""), style: c && c.color ? { "--c": c.color } : null }, c ? catGlyph(c, "ico sm") : icon(income ? "up" : "down", "ico sm")),
       h("span", { class: "isl-main" },
-        h("span", { class: "isl-title" }, h("span", { class: "isl-name" }, c ? c.name : income ? "Income" : "Expense"), " ", h("b", { class: "num " + (income ? "pos" : "neg") }, (income ? "+" : "−") + fmt(row.amount, row.currency, { show: true }))),
+        h("span", { class: "isl-title" }, h("span", { class: "isl-name" }, c ? withSub(c.name, row) : income ? "Income" : "Expense"), " ", h("b", { class: "num " + (income ? "pos" : "neg") }, (income ? "+" : "−") + fmt(row.amount, row.currency, { show: true }))),
         h("span", { class: "isl-sub" }, [a ? a.name : null, dayLabel(row.occurred_on)].filter(Boolean).join(" · "))),
       undo));
     const warn = d.crossed || d.overPlan;
@@ -9821,8 +9888,8 @@
     const lastAcc = k => { const id = store.get("lastAcc:" + k, null); return acc(id) && !acc(id).archived ? id : null; };
     const defAcc = () => { const id = storedSettings().defAcc; return id && acc(id) && !acc(id).archived ? id : null; };
     const f = x
-      ? { kind: x.kind, amount: String(Number(x.amount)), account: x.account_id, to: x.to_account_id, toAmount: x.to_amount != null ? String(Number(x.to_amount)) : "", toTouched: true, category: x.category_id, date: x.occurred_on, note: x.note || "", repeat: false }
-      : { kind: "expense", amount: "", account: null, to: null, toAmount: "", toTouched: false, category: null, date: today(), note: "", repeat: false };
+      ? { kind: x.kind, amount: String(Number(x.amount)), account: x.account_id, to: x.to_account_id, toAmount: x.to_amount != null ? String(Number(x.to_amount)) : "", toTouched: true, category: x.category_id, sub: x.sub || null, date: x.occurred_on, note: x.note || "", repeat: false }
+      : { kind: "expense", amount: "", account: null, to: null, toAmount: "", toTouched: false, category: null, sub: null, date: today(), note: "", repeat: false };
     f.receipt = x ? x.receipt || null : null;
     f.blob = null;
     let scanning = false;
@@ -9867,7 +9934,7 @@
     const err = h("p", { class: "form-err", role: "alert" });
     const saveBtn = h("button", { type: "submit", class: "btn", form: "txn-form" });
     let panel = "none";
-    let typeMenu = false, attn = false, catQ = "", stripX = 0, stripIds = null;
+    let typeMenu = false, attn = false, catQ = "", stripX = 0, stripIds = null, subX = { id: null, x: 0 };
     const needsNote = () => noteRule(f) && !x && f.kind !== "transfer";
     const isCross = () => { const fa = acc(f.account), ft = f.kind === "transfer" ? acc(f.to) : null; return !!(fa && ft && ft.currency !== fa.currency); };
     const canSave = () => {
@@ -9895,6 +9962,7 @@
         f.to = other ? other.id : null;
       }
       if (f.kind !== "transfer" && f.category && (!cat(f.category) || cat(f.category).kind !== f.kind)) f.category = null;
+      if (f.sub && !subsOf(cat(f.category)).some(o => o.id === f.sub)) f.sub = null;
       if (!x && !f.repeatTouched) {
         const sal = f.kind === "income" && isSalaryCat(cat(f.category));
         if (sal && !f.repeat && !rows("rules").some(r => r.active && isSalaryRule(r))) { f.repeat = true; f.repeatAuto = true; }
@@ -10094,13 +10162,13 @@
       // One screen: categories (or people) always visible right above the number pad, tap any to switch.
       const pulse = () => { saveBtn.classList.remove("ready"); void saveBtn.offsetWidth; saveBtn.classList.add("ready"); };
       const focusNote = () => { if (!parseAmt(f.amount)) return; const n = document.getElementById("f-note"); if (n) n.focus(); };
-      const pickCat = id => { f.category = id; attn = false; err.textContent = ""; catQ = ""; panel = "none"; draw(); if (needsNote() && !f.note.trim()) focusNote(); else pulse(); };
+      const pickCat = id => { if (id !== f.category) { f.sub = null; f.subNew = null; } f.category = id; attn = false; err.textContent = ""; catQ = ""; panel = "none"; draw(); if (needsNote() && !f.note.trim()) focusNote(); else pulse(); };
       const stripBox = (items, allBtn) => {
         const sc = h("div", { class: "tx-strip-scroll", on: { scroll: e => { stripX = e.currentTarget.scrollLeft; } } }, items);
         requestAnimationFrame(() => { sc.scrollLeft = stripX; });
         return h("div", { class: "tx-strip" + (attn ? " attn" : "") }, sc, allBtn);
       };
-      let strip = null, allPanel = null, loanMode = null, newPerson = null;
+      let strip = null, allPanel = null, loanMode = null, newPerson = null, subRow = null;
       if (f.kind === "expense" || f.kind === "income") {
         const cats = rows("categories").filter(c => c.kind === f.kind).sort((p, q) => (usage.get(q.id) || 0) - (usage.get(p.id) || 0) || bySort(p, q));
         if (!stripIds || stripIds.kind !== f.kind) stripIds = { kind: f.kind, ids: cats.slice(0, 8).map(c => c.id) };
@@ -10126,6 +10194,31 @@
               pickCat(c.id);
             } } }, h("span", { class: "bubble-ico" }, catGlyph(d, "ico")), h("span", { class: "bubble-name" }, d.name), h("i", { class: "ct-plus" }, icon("plus", "ico sm")))))) : null,
             shown.length || more.length ? null : h("p", { class: "hint center" }, "No category with that name."));
+        }
+        const sc = cat(f.category);
+        if (sc && f.subNew != null) {
+          const addNew = () => {
+            const res = addSub(sc, f.subNew);
+            if (res.error) return fail(err, res.error, document.getElementById("f-subnew"));
+            f.sub = res.id; f.subNew = null; err.textContent = "";
+            clearTimeout(body.__noteT); body.classList.remove("noting");
+            draw(); pulse();
+          };
+          subRow = h("div", { class: "tx-subnew", style: { "--c": sc.color } },
+            h("input", { id: "f-subnew", class: "note-input", maxlength: String(SUB_LEN), autocomplete: "off", enterkeyhint: "done", placeholder: `${tr("New in")} ${tr(sc.name)}`, "aria-label": "New subcategory", value: f.subNew, on: {
+              input: e => { f.subNew = e.target.value; err.textContent = ""; },
+              keydown: e => { if (e.key === "Enter") { e.preventDefault(); addNew(); } },
+              focus: () => { clearTimeout(body.__noteT); body.classList.add("noting"); },
+              blur: () => { clearTimeout(body.__noteT); body.__noteT = setTimeout(() => body.classList.remove("noting"), 120); } } }),
+            h("button", { type: "button", class: "tx-sub on", on: { mousedown: e => e.preventDefault(), click: addNew } }, "Add"),
+            h("button", { type: "button", class: "tx-all-x", "aria-label": "Close", on: { mousedown: e => e.preventDefault(), click: () => { f.subNew = null; err.textContent = ""; body.classList.remove("noting"); draw(); } } }, icon("close", "ico sm")));
+        } else if (sc) {
+          const list = subsOf(sc);
+          subRow = h("div", { class: "tx-subs", role: "group", "aria-label": "Subcategory", style: { "--c": sc.color }, on: { scroll: e => { subX = { id: sc.id, x: e.currentTarget.scrollLeft }; } } },
+            list.map(o => h("button", { type: "button", class: "tx-sub" + (o.id === f.sub ? " on" : ""), "aria-pressed": String(o.id === f.sub), on: { click: () => { f.sub = o.id === f.sub ? null : o.id; draw(); } } }, o.name)),
+            list.length < MAX_SUBS ? h("button", { type: "button", class: "tx-sub add", "aria-label": "New subcategory", on: { click: () => { f.subNew = ""; if (panel !== "none") panel = "none"; draw(); const n = document.getElementById("f-subnew"); if (n) n.focus(); } } }, icon("plus", "ico sm"), list.length ? "New" : "Subcategory") : null);
+          const el = subRow;
+          requestAnimationFrame(() => { el.scrollLeft = subX.id === sc.id ? subX.x : 0; });
         }
       } else if (isLoan) {
         const lb = loanBalances();
@@ -10190,6 +10283,7 @@
         look,
         panelEl ? h("div", { class: "panel list inline" }, panelEl) : null,
         allPanel || panel === "chg" ? null : strip,
+        allPanel || panel === "chg" ? null : subRow,
         loanMode,
         allPanel || newPerson || panel === "chg" ? null : noteRow,
         allPanel || newPerson || panel === "chg" ? null : sugs,
@@ -10267,6 +10361,7 @@
         to_account_id: f.kind === "transfer" ? f.to : null,
         to_amount: f.kind === "transfer" ? roundCur(toAmount, acc(f.to).currency) : null,
         category_id: f.kind === "transfer" ? null : f.category,
+        sub: f.kind === "transfer" ? null : f.sub || null,
         note: f.note.trim().slice(0, 200) || null,
         occurred_on: f.date,
         receipt: f.kind === "transfer" ? null : f.receipt,
@@ -10279,7 +10374,7 @@
         const day = Math.min(28, Number(f.date.slice(8)) || 1);
         const ruleId = newId();
         row.rule_id = ruleId;
-        items.push({ t: "rules", r: { id: ruleId, kind: f.kind, amount: row.amount, currency: row.currency, account_id: row.account_id, category_id: row.category_id, note: row.note, day, next_on: nextMonthDay(f.date, day), active: true } });
+        items.push({ t: "rules", r: { id: ruleId, kind: f.kind, amount: row.amount, currency: row.currency, account_id: row.account_id, category_id: row.category_id, sub: row.sub, note: row.note, day, next_on: nextMonthDay(f.date, day), active: true } });
       }
       items.unshift({ t: "transactions", r: row });
       const chgRow = chg && chg.oa ? { id: `${row.id}~chg`, kind: "transfer", amount: roundCur(chg.otherVal, a.currency), currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: chg.oa.id, to_amount: roundCur(chg.other, chg.oa.currency), category_id: null, note: (row.note ? `Change · ${row.note}` : "Change").slice(0, 200), occurred_on: row.occurred_on, rule_id: null, receipt: null, created_at: row.created_at } : null;
@@ -10418,9 +10513,19 @@
   }
 
   function categorySheet(c, kind) {
-    const f = { name: c ? c.name : "", kind: c ? c.kind : kind || "expense", bucket: c ? groupOf(c) : groupOf(null), color: c ? c.color : COLORS[rows("categories").length % COLORS.length], budget: c && Number(c.budget) ? String(Number(c.budget)) : "" };
+    const f = { name: c ? c.name : "", kind: c ? c.kind : kind || "expense", bucket: c ? groupOf(c) : groupOf(null), color: c ? c.color : COLORS[rows("categories").length % COLORS.length], budget: c && Number(c.budget) ? String(Number(c.budget)) : "", subs: subsOf(c).map(o => ({ ...o })), subNew: "" };
     const body = h("form", { class: "form", novalidate: true });
     const err = h("p", { class: "form-err", role: "alert" });
+    const takeSub = () => {
+      const name = subName(f.subNew);
+      if (!name) return true;
+      if (f.subs.some(o => sameName(subName(o.name), name))) { fail(err, "You already have a subcategory with that name.", document.getElementById("f-csub")); return false; }
+      if (f.subs.length >= MAX_SUBS) { fail(err, "A category can have up to 20 subcategories."); return false; }
+      f.subs.push({ id: newId().slice(0, 13), name });
+      f.subNew = ""; err.textContent = "";
+      return true;
+    };
+    const addTyped = () => { if (takeSub()) { draw(); const n = document.getElementById("f-csub"); if (n) n.focus(); } };
     const draw = () => {
       const kids = [h("label", { class: "field" }, h("span", null, "Name"), h("input", { id: "f-cname", class: "input", maxlength: "40", autocomplete: "off", value: f.name, on: { input: e => { f.name = e.target.value; } } }))];
       if (!c) kids.push(seg([["expense", "Spending"], ["income", "Income"]], f.kind, k => { f.kind = k; draw(); }, "Category type"));
@@ -10429,6 +10534,15 @@
           h("div", { class: "field" }, h("span", { class: "label" }, "Part of your plan"), h("div", { class: "chips wrap" }, planGroups().map(g => h("button", { type: "button", class: "chip", "aria-pressed": String(f.bucket === g.id), on: { click: () => { f.bucket = g.id; draw(); } } }, h("span", { class: "swatch", style: { background: g.color } }), `${g.name} · ${g.pct}%`)))),
           h("label", { class: "field" }, h("span", null, `Monthly budget in ${curSymbol(mainCur())} (optional)`), h("input", { id: "f-cbudget", class: "input num", inputmode: "decimal", autocomplete: "off", placeholder: "No budget", value: f.budget, on: { input: e => { f.budget = e.target.value; } } })));
       }
+      kids.push(h("div", { class: "field" }, h("span", { class: "label" }, "Subcategories (optional)"),
+        h("div", { class: "sub-list", style: { "--c": f.color } },
+          f.subs.map(o => h("div", { class: "sub-item" }, h("i", { "aria-hidden": "true" }),
+            h("input", { id: `f-csub-${o.id}`, class: "note-input", maxlength: String(SUB_LEN), autocomplete: "off", "aria-label": "Subcategory name", value: o.name, on: { input: e => { o.name = e.target.value; }, keydown: e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } } } }),
+            h("button", { type: "button", class: "tx-all-x", "aria-label": `${tr("Remove")} ${o.name}`, on: { click: () => { f.subs = f.subs.filter(k => k !== o); draw(); } } }, icon("close", "ico sm")))),
+          f.subs.length < MAX_SUBS ? h("div", { class: "sub-item new" }, icon("plus", "ico sm"),
+            h("input", { id: "f-csub", class: "note-input", maxlength: String(SUB_LEN), autocomplete: "off", enterkeyhint: "done", placeholder: "New subcategory", "aria-label": "New subcategory", value: f.subNew, on: { input: e => { f.subNew = e.target.value; err.textContent = ""; }, keydown: e => { if (e.key === "Enter") { e.preventDefault(); addTyped(); } } } }),
+            h("button", { type: "button", class: "tx-sub on", on: { mousedown: e => e.preventDefault(), click: addTyped } }, "Add")) : null),
+        h("p", { class: "hint" }, "They all count in this category's total and budget. If you remove one, its entries stay in the category.")));
       kids.push(h("div", { class: "field" }, h("span", { class: "label" }, "Color"), h("div", { class: "swatches" }, COLORS.map(col => h("button", { type: "button", "aria-label": `Color ${col}`, "aria-pressed": String(f.color === col), style: { background: col }, on: { click: () => { f.color = col; draw(); } } })))), err, h("button", { type: "submit", class: "btn" }, c ? "Save category" : "Add category"));
       if (c) kids.push(holdify(h("button", { type: "button", class: "btn danger", on: { click: () => { removeRow("categories", c); closeSheet(); toast("Category deleted. Its entries show as Uncategorized."); } } }, "Hold to delete category"), undefined, "Hold the button to delete."));
       keepFocus(() => body.replaceChildren(...kids.filter(Boolean)));
@@ -10439,8 +10553,13 @@
       if (!name || name.length > 40) { fail(err, "Give the category a name."); return; }
       let budget = null;
       if (f.kind === "expense" && f.budget.trim()) { budget = parseAmt(f.budget); if (!budget) { fail(err, "Enter the budget as a number, like 150."); return; } }
+      if (!takeSub()) return;
+      const names = f.subs.map(o => subName(o.name).toLowerCase());
+      if (names.some(n => !n)) { fail(err, "Give the subcategory a name."); return; }
+      if (new Set(names).size !== names.length) { fail(err, "You already have a subcategory with that name."); return; }
+      const subs = cleanSubs(f.subs);
       const maxSort = Math.max(-1, ...rows("categories").map(r => r.sort || 0));
-      put("categories", c ? { ...c, name, bucket: f.kind === "expense" ? f.bucket : null, color: f.color, budget } : { id: newId(), name, kind: f.kind, bucket: f.kind === "expense" ? f.bucket : null, color: f.color, budget, sort: maxSort + 1 });
+      put("categories", c ? { ...c, name, bucket: f.kind === "expense" ? f.bucket : null, color: f.color, budget, subs } : { id: newId(), name, kind: f.kind, subs, bucket: f.kind === "expense" ? f.bucket : null, color: f.color, budget, sort: maxSort + 1 });
       closeSheet();
       toast(c ? "Category saved." : "Category added.");
     });
@@ -10721,17 +10840,17 @@
       if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
       return `"${s.replace(/"/g, '""')}"`;
     };
-    const lines = [["Date", "Type", "Amount", "Currency", `In ${mainCur()}`, "Account", "To account", "Received", "Category", "Plan group", "Note"].map(cell).join(",")];
+    const lines = [["Date", "Type", "Amount", "Currency", `In ${mainCur()}`, "Account", "To account", "Received", "Category", "Subcategory", "Plan group", "Note"].map(cell).join(",")];
     for (const x of rows("transactions").sort(byRecent)) {
       const c = cat(x.category_id), a = acc(x.account_id), b = acc(x.to_account_id);
-      lines.push([x.occurred_on, x.kind, x.amount, x.currency, Math.round(txMain(x) * 100) / 100, a && a.name, b && b.name, x.to_amount, c && c.name, c && c.bucket, x.note].map(cell).join(","));
+      lines.push([x.occurred_on, x.kind, x.amount, x.currency, Math.round(txMain(x) * 100) / 100, a && a.name, b && b.name, x.to_amount, c && c.name, (subOf(x) || {}).name, c && c.bucket, x.note].map(cell).join(","));
     }
     shareFile(`wallet-${today()}.csv`, "﻿" + lines.join("\r\n"), "text/csv");
   }
 
   function exportBackup() {
     const data = { app: "my-wallet", version: 1, exported_at: new Date().toISOString() };
-    for (const t of TABLES) data[t] = rows(t).map(r => clean(t, r)).map(({ user_id, ...rest }) => rest);
+    for (const t of TABLES) data[t] = rows(t).map(r => ({ ...clean(t, r), ...(r.subs ? { subs: r.subs } : null), ...(r.sub ? { sub: r.sub } : null) })).map(({ user_id, ...rest }) => rest);
     shareFile(`wallet-backup-${today()}.json`, JSON.stringify(data, null, 1), "application/json");
   }
 
@@ -10758,6 +10877,8 @@
           if (!r || typeof r !== "object" || !ID_RE.test(String(r.id)) || !VALID[t](r)) continue;
           const row = Object.fromEntries(COLS[t].filter(c => c !== "user_id" && c !== "deleted_at").map(c => [c, r[c] ?? DEFAULTS[c] ?? null]));
           if (t === "settings") row.id = settingsId();
+          if (t === "categories") row.subs = cleanSubs(r.subs);
+          if (t === "transactions" || t === "rules") row.sub = SUB_ID.test(String(r.sub || "")) ? String(r.sub) : null;
           if (t === "transactions" && row.receipt && !String(row.receipt).startsWith(S.uid + "/")) row.receipt = null;
           items.push({ t, r: row });
         }
@@ -10968,9 +11089,9 @@
   }
   const SECRET = {
     accounts: { name: "•", opening_balance: 0 },
-    categories: { name: "•", budget: null },
-    transactions: { amount: 1, to_amount: null, rate: 1, note: null },
-    rules: { amount: 1, note: null },
+    categories: { name: "•", budget: null, subs: null },
+    transactions: { amount: 1, to_amount: null, rate: 1, note: null, sub: null },
+    rules: { amount: 1, note: null, sub: null },
     settings: { data: {} },
     people: { name: "•", phone: null, color: null, emoji: null, photo: null },
     loan_entries: { amount: 1, note: null, pays: null }

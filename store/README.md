@@ -45,6 +45,7 @@ ALL YOUR MONEY IN ONE PLACE
 
 ADD IN SECONDS
 • Type the amount, tap a category, done
+• Add your own subcategories for more detail
 • Notes, receipt photos and repeating bills when you need them
 • Works offline and syncs when you're back online
 
@@ -98,6 +99,7 @@ TOUT VOTRE ARGENT AU MÊME ENDROIT
 
 AJOUTEZ EN QUELQUES SECONDES
 • Tapez le montant, touchez une catégorie, c'est fait
+• Ajoutez vos propres sous-catégories pour plus de détail
 • Notes, photos de reçus et factures récurrentes si besoin
 • Fonctionne hors ligne et se synchronise ensuite
 
@@ -139,6 +141,7 @@ PRIVÉ PAR CONCEPTION
 
 أضف بثوانٍ
 • اكتب المبلغ، اختر الفئة، وانتهى
+• أضف فئاتك الفرعية لتفاصيل أكثر
 • ملاحظات وصور إيصالات وفواتير متكررة عند الحاجة
 • يعمل بدون إنترنت ويتزامن لاحقًا
 
@@ -297,6 +300,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.125.0 | Settings rebuilt with five tabs: You, Money, App, Safety, Help | Refresh the Settings screenshot if the listing uses one |
 | 3.126.0 | Lumi, the new + button: a glass ball whose + opens into eyes and follows the month's budget. Balance in the top bar is plain white text | Refresh every screenshot that shows the bottom bar |
 | 3.126.1 | Shared: brighter galaxy of people with colored bubbles, stars and a glowing center | Refresh the Shared screenshot |
+| 3.127.0 | Subcategories under each category, picked as chips when adding an entry; Insights shows the split | Listing: "subcategories" added to Add in seconds (EN, FR, AR). Refresh the Add screenshot. Privacy policy wording updated; Data safety unchanged (names are encrypted) |
 
 ## Save for the native app
 
