@@ -3915,7 +3915,7 @@ body:not([data-view])::before { content: ""; position: fixed; top: 0; left: 0; r
   body[data-view="people"] .sp-aura .aura-note .ico { color: #fff; }
   body[data-view="people"] .sp-aura .aura-net-row { color: rgb(255 255 255 / .82); border-top-color: rgb(255 255 255 / .22); }
   body[data-view="people"] .sp-aura .aura-net-row b { color: #fff; }
-  body[data-view="people"] .sp-aura .orb-box { margin: 0 -8px; }
+  body[data-view="people"] .sp-aura .orb-box { margin: 0 -8px; height: 200px; }
   body[data-view="people"] .aura-acts .sp-act { box-shadow: 0 12px 30px rgb(97 24 56 / .18); }
 }
 .sx { gap: 18px; }

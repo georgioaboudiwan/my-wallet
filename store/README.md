@@ -296,6 +296,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.124.4 | Fix: page background no longer takes the screen color | No listing change |
 | 3.125.0 | Settings rebuilt with five tabs: You, Money, App, Safety, Help | Refresh the Settings screenshot if the listing uses one |
 | 3.126.0 | Lumi, the new + button: a glass ball whose + opens into eyes and follows the month's budget. Balance in the top bar is plain white text | Refresh every screenshot that shows the bottom bar |
+| 3.126.1 | Shared: brighter galaxy of people with colored bubbles, stars and a glowing center | Refresh the Shared screenshot |
 
 ## Save for the native app
 

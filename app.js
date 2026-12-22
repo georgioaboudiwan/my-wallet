@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.126.0";
+  const VERSION = "3.126.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3838,6 +3838,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.126.1", items: [
+      ["", "Brighter people galaxy", "On the pink band the orbit is drawn in a light style: twinkling stars, a soft white disc and white rings, people as glossy green (to collect) or rose (to repay) bubbles with a white ring, white trails and halo, and a pulsing warm sun in the middle. Desktop keeps the dark card style."]
+    ] },
     { v: "3.126.0", items: [
       ["", "Lumi, the new + button", "Replaces the green and gold blob. Two CSS bars rest as a + and open into eyes for 4 seconds on a tab change, a mood change and every 25 seconds while the app is visible, with no endless animation. The balance that docks in the top bar on Home is now plain white text on the band with a small second line, instead of a green and gold pill. spendMood() compares this month's spending with the plan (without saving groups), or with category budgets when there is no plan. Holding the button keeps the eyes open while the quick menu shows. Still with reduced motion. The mood is also in the button's label for screen readers."]
     ] },
@@ -8349,7 +8352,7 @@
     const card = c.closest(".sp-aura"), read = card?.querySelector(".orb-read");
     if (!card) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1), ctx = c.getContext("2d");
-    let W = 0, H = 0, list = [], phi = -0.6, vel = 0, raf = 0, vis = true, last = 0, drag = null, sel = -1, pos = [];
+    let W = 0, H = 0, list = [], stars = [], phi = -0.6, vel = 0, raf = 0, vis = true, last = 0, drag = null, sel = -1, pos = [];
     const AUTO = 0.14, TAU = Math.PI * 2;
     const size = () => { const r = c.parentElement.getBoundingClientRect(); W = r.width; H = r.height; c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); c.style.width = W + "px"; c.style.height = H + "px"; };
     const load = () => {
@@ -8357,6 +8360,7 @@
       const n = list.length, max = Math.max(1, ...list.map(o => Math.abs(o.v)));
       list.forEach((o, i) => { o.ring = n < 3 ? 1 : i % 3; o.t = i / Math.max(1, n) * TAU + o.ring * 0.7; o.s = 0.75 + 0.35 * Math.sqrt(Math.abs(o.v) / max); });
       sel = -1; if (read) read.hidden = true;
+      stars = Array.from({ length: 30 }, (_, i) => { const fr = v => v - Math.floor(v); return { x: fr(Math.sin(i * 12.9898 + 1) * 43758.5453), y: fr(Math.sin(i * 78.233 + 2) * 43758.5453), r: 0.6 + (i % 3) * 0.45, p: i * 1.7 }; });
     };
     const geo = ring => { const rx = Math.min(W / 2 - 26, 70 + ring * 46 * (W / 360)); return { rx, ry: rx * 0.3 }; };
     const draw = () => {
@@ -8364,6 +8368,7 @@
       if (W < 80 || H < 40) return;
       const cx = W / 2, cy = H / 2 + 4, rings = new Set(list.map(o => o.ring));
       if (!rings.size) rings.add(1);
+      if (innerWidth < 900 && document.body.dataset.view) return drawBand(cx, cy, rings);
       for (const k of rings) { const { rx, ry } = geo(k); const g = ctx.createLinearGradient(cx - rx, 0, cx + rx, 0); g.addColorStop(0, "rgba(217,185,107,.05)"); g.addColorStop(.5, "rgba(217,185,107,.42)"); g.addColorStop(1, "rgba(217,185,107,.05)"); ctx.strokeStyle = g; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, TAU); ctx.stroke(); }
       pos = list.map((o, i) => { const { rx, ry } = geo(o.ring), a = o.t + phi * (1 - o.ring * 0.18); const z = Math.sin(a); return { i, o, a, x: cx + rx * Math.cos(a), y: cy + ry * z, z, k: 0.78 + 0.22 * (z + 1) / 2 }; });
       const bead = p => {
@@ -8381,6 +8386,35 @@
       back.forEach(bead);
       const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 26); g.addColorStop(0, "rgba(242,214,140,.55)"); g.addColorStop(1, "rgba(242,214,140,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 26, 0, TAU); ctx.fill();
       ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.PI / 4); const gd = ctx.createLinearGradient(-6, -6, 6, 6); gd.addColorStop(0, "#fff3cf"); gd.addColorStop(.5, "#d9b96b"); gd.addColorStop(1, "#8a6a26"); ctx.fillStyle = gd; ctx.fillRect(-5.5, -5.5, 11, 11); ctx.restore();
+      front.forEach(bead);
+    };
+    const drawBand = (cx, cy, rings) => {
+      const t = performance.now() / 1000;
+      for (const st of stars) { ctx.globalAlpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.6 + st.p)); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(st.x * W, st.y * H, st.r, 0, TAU); ctx.fill(); }
+      ctx.globalAlpha = 1;
+      const outer = geo(Math.max(...rings));
+      const disc = ctx.createRadialGradient(cx, cy, 0, cx, cy, outer.rx);
+      disc.addColorStop(0, "rgba(255,255,255,.16)"); disc.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(1, outer.ry / outer.rx); ctx.fillStyle = disc; ctx.beginPath(); ctx.arc(0, 0, outer.rx, 0, TAU); ctx.fill(); ctx.restore();
+      for (const k of rings) { const { rx, ry } = geo(k); const g = ctx.createLinearGradient(cx - rx, 0, cx + rx, 0); g.addColorStop(0, "rgba(255,255,255,.12)"); g.addColorStop(.5, "rgba(255,255,255,.7)"); g.addColorStop(1, "rgba(255,255,255,.12)"); ctx.strokeStyle = g; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, TAU); ctx.stroke(); }
+      pos = list.map((o, i) => { const { rx, ry } = geo(o.ring), a = o.t + phi * (1 - o.ring * 0.18); const z = Math.sin(a); return { i, o, a, x: cx + rx * Math.cos(a), y: cy + ry * z, z, k: 0.8 + 0.2 * (z + 1) / 2 }; });
+      const bead = p => {
+        const { o, x, y, z, k } = p, inn = o.v > 0, r = 15 * o.s * k, on = p.i === sel, { rx, ry } = geo(o.ring);
+        ctx.lineCap = "round";
+        for (let j = 1; j <= 16; j++) { const b = p.a - j * 0.04 * Math.sign(vel || 1), a2 = p.a - (j - 1) * 0.04 * Math.sign(vel || 1); ctx.strokeStyle = `rgba(255,255,255,${(0.55 * (1 - j / 16) * (0.5 + 0.5 * (z + 1) / 2)).toFixed(3)})`; ctx.lineWidth = 2.4 * k; ctx.beginPath(); ctx.moveTo(cx + rx * Math.cos(a2), cy + ry * Math.sin(a2)); ctx.lineTo(cx + rx * Math.cos(b), cy + ry * Math.sin(b)); ctx.stroke(); }
+        if (on) { ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 1.2; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]); }
+        const halo = ctx.createRadialGradient(x, y, r * .6, x, y, r * 2.2); halo.addColorStop(0, `rgba(255,255,255,${on ? .55 : .3})`); halo.addColorStop(1, "rgba(255,255,255,0)"); ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(x, y, r * 2.2, 0, TAU); ctx.fill();
+        ctx.save(); ctx.shadowColor = "rgba(60,10,35,.35)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+        const f = ctx.createLinearGradient(x, y - r, x, y + r); f.addColorStop(0, inn ? "#3fe0a6" : "#ff8fab"); f.addColorStop(1, inn ? "#0f9a68" : "#d6336c"); ctx.fillStyle = f; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.restore();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = on ? 3 : 2; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+        const sh = ctx.createRadialGradient(x - r * .35, y - r * .45, 0, x - r * .35, y - r * .45, r * .9); sh.addColorStop(0, "rgba(255,255,255,.55)"); sh.addColorStop(1, "rgba(255,255,255,0)"); ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+        ctx.globalAlpha = 0.7 + 0.3 * (z + 1) / 2; ctx.fillStyle = "#fff"; ctx.font = `700 ${Math.round(r * .95)}px -apple-system, Segoe UI, Roboto, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(o.i, x, y + 0.5); ctx.globalAlpha = 1;
+      };
+      const back = pos.filter(p => p.z < 0).sort((p, q) => p.z - q.z), front = pos.filter(p => p.z >= 0).sort((p, q) => p.z - q.z);
+      back.forEach(bead);
+      const pr = 30 + 5 * Math.sin(t * 2);
+      const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, pr); glow.addColorStop(0, "rgba(255,240,200,.85)"); glow.addColorStop(.35, "rgba(255,214,150,.45)"); glow.addColorStop(1, "rgba(255,214,150,0)"); ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, pr, 0, TAU); ctx.fill();
+      const core = ctx.createRadialGradient(cx - 2, cy - 3, 0, cx, cy, 10); core.addColorStop(0, "#ffffff"); core.addColorStop(.55, "#ffe6a8"); core.addColorStop(1, "#f2b84b"); ctx.fillStyle = core; ctx.beginPath(); ctx.arc(cx, cy, 9, 0, TAU); ctx.fill();
       front.forEach(bead);
     };
     const tick = now => {
