@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.132.0";
+  const VERSION = "3.133.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -1535,7 +1535,7 @@
       const stack = shell.main.firstElementChild;
       if (!stack) return;
       const acts = stack.querySelector(":scope > .aura-wrap > .aura-acts");
-      const full = acts || stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .sx-tabs, :scope > .pl-hero");
+      const full = acts || stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .sx-tabs, :scope > .pl-hero, :scope > .nh-hero");
       const a = stack.firstElementChild, b = a && a.nextElementSibling;
       const top = el => { let t = 0; for (let n = el; n; n = n.offsetParent) t += n.offsetTop; return t; };
       const bottom = acts ? top(acts) + 44 : full ? top(full) + full.offsetHeight + 22 : b && b.matches(".card, section") ? top(b) + 44 : b ? top(b) + b.offsetHeight + 30 : a ? top(a) + a.offsetHeight + 30 : 0;
@@ -1587,6 +1587,7 @@
     renderStatus();
     paintBell();
     maybeTour();
+    maybeAskHome();
     maybeWhatsNew();
     maybeMonthlyReport();
     budgetWatch();
@@ -1610,7 +1611,7 @@
   }
   function dockCheck() {
     if (!shell) return;
-    const hero = shell.top.classList.contains("has-bal") && document.querySelector(".wallet");
+    const hero = shell.top.classList.contains("has-bal") && document.querySelector(".wallet, .nh-hero");
     const docked = !!hero && hero.getBoundingClientRect().bottom < shell.top.getBoundingClientRect().bottom + 8;
     if (shell.top.classList.contains("docked") === docked) return;
     if (docked) fitDockBal();
@@ -3728,7 +3729,7 @@
     const foot = h("div", { class: "onboard-foot" }, back, next);
     const finish = skipped => {
       S.onboarding = false;
-      if (skipped) { saveSettings({ onboarded: true }); return closeSheet(); }
+      if (skipped) { saveSettings({ onboarded: true, homeStyle: "new" }); return closeSheet(); }
       if (f.cur !== mainCur()) setMainCurrency(f.cur);
       const income = parseAmt(f.income);
       const items = [];
@@ -3737,7 +3738,7 @@
         if (v) items.push({ t: "accounts", r: { ...a, opening_balance: roundCur(v, a.currency) } });
       }
       if (items.length) putMany(items);
-      saveSettings({ onboarded: true, ...(income ? { incomeMode: "fixed", incomeSteps: { [thisMonth()]: income } } : {}) });
+      saveSettings({ onboarded: true, homeStyle: "new", ...(income ? { incomeMode: "fixed", incomeSteps: { [thisMonth()]: income } } : {}) });
       closeSheet();
       toast("You're all set.");
     };
@@ -3910,6 +3911,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.133.0", items: [
+      ["", "New Home, optional", "homeStyle in the synced settings: new or old. Users who are already set up are asked once per app open, at most 3 times per device, until they pick (homeAskSheet, after the first sync and before What's new). New users get the new Home when onboarding ends. The choice is in Settings > App. The new Home reuses the forecast, plan, bills and loans data, and opens Accounts, Forecast or Goals in place. Over plan on the new Home means the spending groups only, like Safe to spend and the + button line: money given to people and savings are not counted, so it can differ from the plan card on the classic Home."]
+    ] },
     { v: "3.132.0", items: [
       ["", "Gio redesigned as a daily brief", "assistantSheet is a hold-sheet in the color of the screen it opens from. gioBrief() works out up to four lines on the phone (safe to spend, spent, people, next bill), so opening Gio sends nothing and uses no question. The keyboard no longer opens by itself. Expenses Gio understands can be added from the chat with Undo; anything that needs a check (income, loans, missing category or note, likely duplicates, unusual amounts) still opens Review and save. The dotted sphere and the bar orb are removed, and New chat now appears as soon as there is a message."]
     ] },
@@ -4441,6 +4445,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.133.0", items: [
+      ["home", "A new Home", "Home can now start with an answer: how your month is going, where you'll end it and what's next. Pick New or Classic, and switch anytime in Settings → App."]
+    ] },
     { v: "3.132.0", items: [
       ["star", "A new Gio", "Gio now opens with your money at a glance: what you can spend, what you spent, who owes you and your next bill. Tap a line to ask about it. Say “coffee 5 dollars” and add it right in the chat."]
     ] },
@@ -4833,7 +4840,7 @@
     const attempt = () => {
       WHATS.timer = 0;
       if (cmpVer(CHANGES[0].v, changesSeen()) <= 0) return;
-      if (S.onboarding || TOUR.el || document.querySelector(".overlay, .lock, .viewer, .tour")) { if (++tries < 60) WHATS.timer = setTimeout(attempt, 800); return; }
+      if (S.onboarding || TOUR.el || (S.view === "home" && homeAskDue()) || document.querySelector(".overlay, .lock, .viewer, .tour")) { if (++tries < 90) WHATS.timer = setTimeout(attempt, 800); return; }
       whatsNewSheet(false);
     };
     WHATS.timer = setTimeout(attempt, 1400);
@@ -5761,6 +5768,97 @@
         : `Your usual ${money(f.daily, { whole: true })} a day, plus bills, repeating entries and loans due.`));
   }
 
+  const homeStyle = () => storedSettings().homeStyle === "new" ? "new" : "old";
+  const homeAskDue = () => !!(S.session && VAULT.key && storedSettings().onboarded && !storedSettings().homeStyle && !S.homeAsked && store.get("homeAskN", 0) < 3);
+  function maybeAskHome() {
+    if (S.view !== "home" || !homeAskDue() || maybeAskHome.t) return;
+    let tries = 0;
+    const attempt = () => {
+      maybeAskHome.t = 0;
+      if (S.view !== "home" || !homeAskDue()) return;
+      if (S.onboarding || S.syncing || TOUR.el || (!S.syncedAt && navigator.onLine && tries < 15) || document.querySelector(".overlay, .lock, .viewer, .tour")) { if (++tries < 80) maybeAskHome.t = setTimeout(attempt, 700); return; }
+      S.homeAsked = true;
+      store.set("homeAskN", store.get("homeAskN", 0) + 1);
+      homeAskSheet();
+    };
+    maybeAskHome.t = setTimeout(attempt, 900);
+  }
+  function homeAskSheet() {
+    const pick = k => { saveSettings({ homeStyle: k }); closeSheet(); track("home", k); render(); window.scrollTo(0, 0); toast("Saved. You can switch anytime in Settings → App."); };
+    const card = (k, title, text, art) => h("button", { type: "button", class: "ha-card", on: { click: () => pick(k) } }, h("span", { class: "ha-art ha-" + k, "aria-hidden": "true" }, art), h("strong", null, title), h("small", null, text));
+    const bars = n => Array.from({ length: n }, () => h("i"));
+    openSheet("Which Home do you want?", h("div", { class: "form" },
+      h("div", { class: "ha-pair" },
+        card("new", "New", "Starts with an answer: how your month is going and how it will end.", [h("b", null, h("u"), h("u"), icon("chart", "ico sm")), ...bars(3)]),
+        card("old", "Classic", "Starts with your total balance, then everything on one page.", [h("b", null, h("u", { class: "thin" }), h("em")), h("span", { class: "ha-tiles" }, bars(3)), ...bars(2)])),
+      h("p", { class: "hint" }, "Your entries and settings stay the same. You can switch anytime in Settings → App.")));
+  }
+
+  function homeChart(f) {
+    const W = innerWidth >= 900 ? 860 : 340, H = innerWidth >= 900 ? 130 : 84, P = 7, n = f.pts.length, vals = f.pts.map(p => p.v), hi = Math.max(...vals), lo = Math.min(...vals), span = hi - lo || 1;
+    const X = i => P + i * (W - 2 * P) / (n - 1), Y = v => P + (hi - v) / span * (H - 2 * P);
+    const el = (tag, at) => { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); return e; };
+    const ti = Math.max(0, f.pts.findIndex(p => p.d === f.t));
+    const path = (a, b) => f.pts.slice(a, b).map((p, i) => `${i ? "L" : "M"}${X(a + i).toFixed(1)},${Y(p.v).toFixed(1)}`).join(" ");
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "nh-chart", "aria-hidden": "true" });
+    svg.append(el("path", { d: path(0, ti + 1), class: "nh-past" }), el("path", { d: path(ti, n), class: "nh-next" }), el("circle", { cx: X(n - 1).toFixed(1), cy: Y(f.last.v).toFixed(1), r: "5.5", class: "nh-end" }));
+    const day = d => dfmt({ day: "numeric", month: "short" }).format(new Date(d + "T12:00:00"));
+    const x = X(ti) / W * 100;
+    return h("div", { class: "nh-fc" }, svg, h("div", { class: "nh-days" }, x > 20 ? h("span", null, day(`${thisMonth()}-01`)) : null, h("span", { class: "nh-today", style: { left: `${Math.max(7, Math.min(innerWidth < 360 ? 68 : 74, x)).toFixed(1)}%` } }, "Today"), h("span", { class: "nh-last" }, day(f.end))));
+  }
+
+  function homeHero(m, safe, total, invested) {
+    const p = planFor(m), over = safe ? -safe.left : 0, { mood } = spendState(), f = forecastData();
+    const W = v => money(v, { whole: true });
+    const bad = !!safe && safe.left < 0.5, tone = bad ? "over" : mood === "fast" ? "fast" : "calm";
+    const title = !(p.base > 0) ? `You have ${W(total)}` : over > 0.5 ? `You're ${W(over)} over plan` : bad ? `Your spending money for ${monthName(m)} is used up` : mood === "fast" ? `You're spending fast. ${W(safe.perDay)} a day is left` : `You're on track. You can spend ${W(safe.perDay)} a day`;
+    const line = !f ? "Add a few more entries to see where your month is heading." : f.firstNeg ? `At this pace, you'll go below zero on ${dayLabel(f.firstNeg.d)}.` : `At this pace, you'll end ${monthName(monthOf(f.end))} with ${W(f.last.v)}.`;
+    const toPlan = () => { S.month = m; go("plan"); };
+    return h("section", { class: "nh-hero" },
+      p.base > 0 ? h("span", { class: "nh-tag " + tone }, h("i"), monthName(m)) : null,
+      h("h2", null, title),
+      h("p", { class: "nh-line" }, line),
+      f && f.pts.length > 2 ? homeChart(f) : null,
+      h("button", { type: "button", class: "nh-go", on: { click: !(p.base > 0) || !bad ? toPlan : () => overSheet(m) } }, !(p.base > 0) ? "Set up your monthly plan" : bad ? "See what pushed you over" : "See your plan"),
+      h("div", { class: "nh-bal" }, h("span", null, "Balance"), h("b", { class: "num" }, money(total)), invested > 0 ? h("button", { type: "button", class: "nh-inv num", on: { click: () => portfolioSheet() } }, `+ ${W(invested)} ${tr("invested")}`) : null, eyeButton()));
+  }
+
+  function overSheet(m) {
+    const p = planFor(m), s = p.s, W = v => money(v, { whole: true }), spend = p.buckets.filter(b => !b.g.save), sum = k => spend.reduce((t, b) => t + b[k], 0);
+    const groups = spend.filter(b => b.actual > b.planned + 0.5).sort((a, b) => (b.actual - b.planned) - (a.actual - a.planned));
+    const cats = [...s.byCat].filter(([id, v]) => { const c = cat(id); return v > 0 && c && !c.virtual && spend.some(b => b.k === groupOf(c)); }).sort((a, b) => b[1] - a[1]).slice(0, 6), top = cats.length ? cats[0][1] : 1;
+    openSheet("What pushed you over", h("div", { class: "form hold-form" },
+      h("div", { class: "hhead" }, h("div", { class: "hhero" }, h("span", { class: "hhero-sub" }, `Spent in ${monthName(m)}`), h("strong", { class: "hhero-big num" }, W(sum("actual"))), h("span", { class: "hhero-pill num" }, `Your plan was ${W(sum("planned"))}`))),
+      groups.length ? h("section", { class: "hcard" }, groups.map(b => h("div", { class: "ov-row", style: { "--c": b.g.color } }, h("i"), h("span", null, h("strong", null, b.g.name), h("small", { class: "num" }, `${W(b.actual)} of ${W(b.planned)}`)), h("b", { class: "num" }, `${W(b.actual - b.planned)} over`)))) : null,
+      cats.length ? h("div", null, h("span", { class: "hlabel" }, "Biggest this month"), h("section", { class: "hcard" }, cats.map(([id, v]) => {
+        const c = cat(id);
+        return h("button", { type: "button", class: "ov-row tap", style: { "--c": c.color }, on: { click: () => { closeSheet(); S.filter = { q: c.name, kind: "expense", account: null }; go("activity"); } } },
+          h("i"), h("span", null, h("strong", null, c.name), h("span", { class: "ov-bar" }, h("i", { style: { width: (v / top * 100).toFixed(1) + "%" } }))), h("b", { class: "num" }, W(v)));
+      }))) : null,
+      s.loanOut > 0.5 ? h("p", { class: "hint hcard-note" }, `The ${W(s.loanOut)} you gave to people isn't counted in your plan.`) : null), h("button", { type: "button", class: "btn", on: { click: () => { closeSheet(); S.month = m; go("plan"); } } }, "Open my plan"), { cls: "hold-sheet ov-sheet" });
+  }
+
+  function homeRows(m, safe, spentToday) {
+    const W = v => money(v, { whole: true });
+    const row = (ic, c, title, sub, val, fn) => h("button", { type: "button", class: "nh-row", on: { click: fn } }, h("span", { class: "nh-ic", style: { "--c": c } }, icon(ic, "ico")), h("strong", null, title), h("small", null, sub), h("b", { class: "num" }, val));
+    const out = [];
+    out.push(safe
+      ? row("coin", safe.left < 0 ? "#c23a3a" : "#0e8257", safe.left > 0 ? "Safe to spend a day" : "Nothing left to spend", `${tr("Spent today")}: ${W(spentToday)}`, W(safe.perDay), () => { S.month = m; go("plan"); })
+      : row("coin", "#0e8257", "Spent today", `${tr("This month")}: ${W(monthStats(m).spent)}`, W(spentToday), () => { S.filter = { q: "", kind: "all", account: null }; go("activity"); }));
+    const next = upcomingRules(30).find(x => x.kind !== "income");
+    if (next) { const c = cat(next.category_id), a = acc(next.account_id); out.push(row("cal", "#d97a1c", next.note || (c ? c.name : "Bill"), [dayLabel(next.next_on), a ? a.name : null].filter(Boolean).join(" · "), fmt(Number(next.amount), next.currency, { compact: true }), upcomingAll)); }
+    const lb = loanBalances(), t = owedTotals();
+    const who = [...rows("people").map(p => [p.name, toMain(netMine(p, lb.get(p.id) || 0), p.currency)]), ...[...GROUPS.list.values()].filter(g => g.joined).map(g => [g.meta.name, toMain(myGroupBalance(g), g.meta.currency)])];
+    const mine = t.owed > 0.5, list = who.filter(x => mine ? x[1] > 0.5 : x[1] < -0.5).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+    if (list.length) out.push(row("people", "#a82f60", mine ? "To collect" : "To repay", document.createTextNode(list.slice(0, 2).map(x => x[0]).join(", ") + (list.length > 2 ? ` +${list.length - 2}` : "")), W(mine ? t.owed : t.owe), () => go("people")));
+    return out;
+  }
+
+  function homeMore(open) {
+    const tile = (k, ic, label, fn) => h("button", { type: "button", class: "nh-tile" + (open === k ? " on" : ""), "aria-expanded": fn ? null : String(open === k), on: { click: fn || (() => { store.set("homeOpen", open === k ? null : k); render(); }) } }, icon(ic, "ico"), h("span", null, label));
+    return h("section", { class: "nh-more" }, h("h2", null, "More"), h("div", { class: "nh-tiles" }, tile("acc", "bank", "Accounts"), tile("fc", "chart", "Forecast"), tile("goals", "piggy", "Goals"), tile("plan", "plan", "Plan", () => { S.month = thisMonth(); go("plan"); })));
+  }
+
   function viewHome() {
     const st = settings();
     const bal = balances();
@@ -6001,6 +6099,16 @@
 
     const goals = goalsCard(false);
 
+    if (homeStyle() === "new") {
+      out.classList.add("nh");
+      const open = store.get("homeOpen", null);
+      out.append(...[
+        homeHero(m, safe, total, pfVal), start, pay, mEnd, needsCat, news, recap,
+        ...homeRows(m, safe, spentToday), homeMore(open),
+        open === "acc" ? accCard : open === "fc" ? forecastCard() || h("section", { class: "card" }, h("p", { class: "empty" }, "Add a few more entries to see where your month is heading.")) : open === "goals" ? goalsCard(true) : null
+      ].filter(Boolean));
+      return out;
+    }
     out.append(...[
       wallet, start, tiles,
       budgets, pay, mEnd, needsCat, news, recap,
@@ -6913,6 +7021,7 @@
         setGroup("Look",
           setChoice("sun", "#7a5cd6", "Theme", [["system", "Automatic", "phone"], ["light", "Light", "sun"], ["dark", "Dark", "moon"]], themePref(), setTheme),
           setChoice("globe", "#0d7a59", "Language", Object.entries(LANGS), LANG, setLang),
+          setChoice("home", "#3b74d0", "Home screen", [["new", "New", "chart"], ["old", "Classic", "list"]], homeStyle(), k => { saveSettings({ homeStyle: k }); render(); }),
           setSwitch("eyeOff", "#5b7083", "Start with amounts hidden", "Handy in public. Tap the eye at the top to show them.", ss.hideOnStart, flip("hideOnStart"))),
         reminderGroup(setGroup),
         setGroup("Checks and alerts",

@@ -2414,7 +2414,26 @@ Object.assign(window.WALLET_I18N.words, {
   "Tap your profile for notifications, settings and your other profiles.": ["Touchez votre profil pour les notifications, les réglages et vos autres profils.", "اضغط على ملفك للإشعارات والإعدادات وملفاتك الأخرى."],
   "A calmer top bar": ["Une barre du haut plus calme", "شريط علوي أهدأ"],
   "Only your profile and Gio stay at the top. The eye sits next to your balance, the bell appears when something is new, and your profile opens notifications, settings and your other profiles.": ["Seuls votre profil et Gio restent en haut. L'œil est à côté de votre solde, la cloche apparaît quand il y a du nouveau, et votre profil ouvre les notifications, les réglages et vos autres profils.", "يبقى في الأعلى ملفك وجيو فقط. العين بجانب رصيدك، والجرس يظهر عند وجود جديد، وملفك يفتح الإشعارات والإعدادات وملفاتك الأخرى."],
-  "new": ["nouveau", "جديد"]
+  "new": ["nouveau", "جديد"],
+  "Which Home do you want?": ["Quel accueil préférez-vous ?", "أي شاشة رئيسية تريد؟"],
+  "Classic": ["Classique", "الكلاسيكية"],
+  "Starts with an answer: how your month is going and how it will end.": ["Commence par une réponse : où en est votre mois et comment il finira.", "تبدأ بإجابة: كيف يسير شهرك وكيف سينتهي."],
+  "Starts with your total balance, then everything on one page.": ["Commence par votre solde total, puis tout sur une page.", "تبدأ برصيدك الإجمالي، ثم كل شيء في صفحة واحدة."],
+  "Your entries and settings stay the same. You can switch anytime in Settings → App.": ["Vos opérations et réglages ne changent pas. Vous pouvez changer à tout moment dans Réglages → App.", "عملياتك وإعداداتك تبقى كما هي. يمكنك التبديل في أي وقت من الإعدادات ← التطبيق."],
+  "Saved. You can switch anytime in Settings → App.": ["Enregistré. Vous pouvez changer à tout moment dans Réglages → App.", "تم الحفظ. يمكنك التبديل في أي وقت من الإعدادات ← التطبيق."],
+  "Add a few more entries to see where your month is heading.": ["Ajoutez quelques opérations pour voir où va votre mois.", "أضف بعض العمليات لترى إلى أين يتجه شهرك."],
+  "See what pushed you over": ["Voir ce qui a dépassé", "ما الذي سبّب التجاوز"],
+  "See your plan": ["Voir votre plan", "عرض خطتك"],
+  "What pushed you over": ["Ce qui a dépassé", "سبب التجاوز"],
+  "Biggest this month": ["Les plus gros ce mois-ci", "الأكبر هذا الشهر"],
+  "Open my plan": ["Ouvrir mon plan", "افتح خطتي"],
+  "Nothing left to spend": ["Plus rien à dépenser", "لم يبقَ شيء للصرف"],
+  "Safe to spend a day": ["À dépenser par jour", "المتاح يوميًا"],
+  "Home screen": ["Écran d'accueil", "الشاشة الرئيسية"],
+  "Goals": ["Objectifs", "الأهداف"],
+  "This month": ["Ce mois-ci", "هذا الشهر"],
+  "A new Home": ["Un nouvel accueil", "شاشة رئيسية جديدة"],
+  "Home can now start with an answer: how your month is going, where you'll end it and what's next. Pick New or Classic, and switch anytime in Settings → App.": ["L'accueil peut maintenant commencer par une réponse : où en est votre mois, comment il finira et ce qui arrive. Choisissez Nouveau ou Classique, et changez à tout moment dans Réglages → App.", "يمكن للشاشة الرئيسية أن تبدأ بإجابة: كيف يسير شهرك وكيف سينتهي وما القادم. اختر الجديدة أو الكلاسيكية، وبدّل في أي وقت من الإعدادات ← التطبيق."]
 });
 window.WALLET_I18N.patterns.push(["^1 subcategory$", "1 sous-catégorie", "فئة فرعية واحدة"], ["^(\\d+) subcategories$", "$1 sous-catégories", "$1 فئات فرعية"]);
 window.WALLET_I18N.patterns.unshift(
@@ -2427,7 +2446,17 @@ window.WALLET_I18N.patterns.unshift(
   ["^You're (\\S+) over plan this month$", "Vous dépassez le plan de $1 ce mois-ci", "تجاوزت الخطة بـ $1 هذا الشهر"],
   ["^(\\S+) now uses (\\S+)\\.$", "$1 utilise maintenant $2.", "$1 يستخدم الآن $2."],
   ["^Use what I logged: (.+)$", "Utiliser ce que j'ai enregistré : $1", "استخدم ما سجّلته: $1"],
-  ["^Income logged in (.+)$", "Revenus enregistrés en $1", "الدخل المسجّل في $1"]
+  ["^Income logged in (.+)$", "Revenus enregistrés en $1", "الدخل المسجّل في $1"],
+  ["^You have (.+)$", "Vous avez $1", "لديك $1"],
+  ["^You're (.+) over plan$", "Vous dépassez le plan de $1", "تجاوزت الخطة بـ $1"],
+  ["^Your spending money for (.+) is used up$", "Votre argent à dépenser pour $1 est épuisé", "انتهى المال المخصص للصرف في $1"],
+  ["^You're spending fast\\. (.+) a day is left$", "Vous dépensez vite. Il reste $1 par jour", "تصرف بسرعة. بقي $1 في اليوم"],
+  ["^You're on track\\. You can spend (.+) a day$", "Tout va bien. Vous pouvez dépenser $1 par jour", "أنت ضمن الخطة. يمكنك صرف $1 في اليوم"],
+  ["^At this pace, you'll end (.+) with (.+)\\.$", "À ce rythme, vous finirez $1 avec $2.", "بهذه الوتيرة، ستنهي $1 ومعك $2."],
+  ["^At this pace, you'll go below zero on (.+)\\.$", "À ce rythme, vous passerez sous zéro le $1.", "بهذه الوتيرة، ستصبح تحت الصفر في $1."],
+  ["^Your plan was (.+)$", "Votre plan était de $1", "كانت خطتك $1"],
+  ["^Spent in (.+)$", "Dépensé en $1", "صُرف في $1"],
+  ["^The (.+) you gave to people isn't counted in your plan\\.$", "Les $1 donnés à des personnes ne comptent pas dans votre plan.", "مبلغ $1 الذي أعطيته لأشخاص غير محسوب في خطتك."]
 );
 window.WALLET_I18N.patterns.unshift(
   ["^(\\S+) a day safe to spend$", "$1 par jour à dépenser", "$1 في اليوم متاح للصرف"],

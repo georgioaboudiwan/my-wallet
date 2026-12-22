@@ -306,6 +306,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.130.0 | Plan screen in the colored design: amount and split on the gold top, a colored tile per group | Refresh the Plan screenshot |
 | 3.131.0 | Calmer top bar (profile and Gio, eye next to the balance, bell only when something is new); Shared recolored without green; + button shadow fix on iPhone | Refresh every screenshot (the top bar changed on all screens) |
 | 3.132.0 | Gio opens as a daily brief in the screen's color; expenses can be added from the chat with Undo | Refresh the Gio screenshot. No privacy change: the brief is worked out on the phone |
+| 3.133.0 | New Home that starts with how the month is going and how it will end; existing users choose New or Classic, new users start on New | Regenerate the Home screenshot with the new Home; consider "know how your month will end" in the description |
 
 ## Save for the native app
 
