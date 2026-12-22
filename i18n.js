@@ -1,5 +1,9 @@
 window.WALLET_I18N = {
   words: {
+    "Spending fast this month": ["Vous dépensez vite ce mois-ci", "إنفاقك سريع هذا الشهر"],
+    "Over budget this month": ["Budget dépassé ce mois-ci", "تجاوزت ميزانية هذا الشهر"],
+    "Meet Lumi": ["Voici Lumi", "تعرّف على لومي"],
+    "The + button is now Lumi, a little glass friend. Its glowing + opens into eyes that look around, and its color follows your month: blue on track, amber when you spend fast, red when you are over.": ["Le bouton + devient Lumi, un petit ami de verre. Son + lumineux s'ouvre en deux yeux qui regardent autour, et sa couleur suit votre mois : bleu si tout va bien, ambre si vous dépensez vite, rouge si vous dépassez.", "زر + أصبح لومي، صديق زجاجي صغير. علامة + المضيئة تنفتح كعينين تنظران حولك، ولونه يتبع شهرك: أزرق إذا كنت ضمن الخطة، كهرماني إذا كنت تصرف بسرعة، وأحمر إذا تجاوزت."],
     "Backup": ["Sauvegarde", "النسخ الاحتياطي"],
     "Connect to the internet to change this.": ["Connectez-vous à Internet pour modifier ceci.", "اتصل بالإنترنت لتغيير هذا."],
     "A forgotten password can now be reset by email.": ["Un mot de passe oublié peut maintenant être réinitialisé par e-mail.", "يمكن الآن إعادة تعيين كلمة المرور المنسية بالبريد الإلكتروني."],

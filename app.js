@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.125.0";
+  const VERSION = "3.126.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -1275,6 +1275,37 @@
     f.classList.remove("open");
     setTimeout(() => f.remove(), 220);
   }
+  function spendMood() {
+    const m = thisMonth(), p = planFor(m);
+    let total = 0, used = 0;
+    if (p.base > 0) for (const b of p.buckets) { if (!b.g.save) { total += b.planned; used += b.actual; } }
+    if (!(total > 0)) {
+      total = 0; used = 0;
+      const st = monthStats(m);
+      for (const c of rows("categories")) if (c.kind === "expense" && Number(c.budget) > 0) { total += Number(c.budget); used += st.byCat.get(c.id) || 0; }
+    }
+    if (!(total > 0)) return "calm";
+    const share = used / total, time = Number(today().slice(8)) / daysInMonth(m);
+    return share > 1 ? "over" : share > 0.25 && share > time + 0.12 ? "fast" : "calm";
+  }
+  const LUMI_SAYS = { calm: "", fast: "Spending fast this month", over: "Over budget this month" };
+  function lumiWake() {
+    const el = document.querySelector(".tab-add .lumi");
+    if (!el || RM.matches || document.visibilityState !== "visible" || el.classList.contains("awake") || document.querySelector(".overlay")) return;
+    el.classList.add("awake");
+    setTimeout(() => el.classList.remove("awake"), 4300);
+  }
+  function paintLumi() {
+    const add = document.querySelector(".tab-add");
+    if (!add) return;
+    const mood = spendMood(), was = add.dataset.mood;
+    if (was !== mood) {
+      add.dataset.mood = mood;
+      add.setAttribute("aria-label", [tr("Add. Press and hold for more choices"), tr(LUMI_SAYS[mood])].filter(Boolean).join(". "));
+    }
+    if (was !== mood || add.dataset.on !== S.view) { add.dataset.on = S.view; setTimeout(lumiWake, 900); }
+  }
+  setInterval(lumiWake, 25000);
   function addFan() {
     if (document.querySelector(".add-fan")) return;
     const go2 = fn => () => { closeFan(); fn(); };
@@ -1333,7 +1364,7 @@
       pointerup: () => clearTimeout(holdT), pointerleave: () => clearTimeout(holdT), pointercancel: () => clearTimeout(holdT),
       contextmenu: e => e.preventDefault(),
       click: () => { if (held) { held = false; return; } if (document.querySelector(".add-fan")) return closeFan(); txnSheet(null); }
-    } }, h("span", { class: "tab-add-ring" }, icon("plus")));
+    } }, h("span", { class: "lumi", "aria-hidden": "true" }, h("i"), h("i")));
     const lens = h("span", { class: "lens", "aria-hidden": "true" });
     const brand = h("div", { class: "side-brand" }, h("img", { src: "icons/icon-192-c.png", alt: "" }), h("span", null, ...brandMark()));
     const sideAdd = h("button", { type: "button", class: "side-add", on: { click: () => txnSheet(null) } }, icon("plus", "ico"), "New entry");
@@ -1481,6 +1512,7 @@
     shell.lens.style.opacity = tabIndex < 0 ? "0" : "1";
     if (tabIndex >= 0) shell.lens.style.transform = `translateX(${tabIndex * 100}%)`;
     paintSplitBadge();
+    paintLumi();
     renderStatus();
     paintBell();
     maybeTour();
@@ -1498,9 +1530,8 @@
       const [amt, safe] = shell.dockBal.children;
       shell.dockTexts = [money(S.homeTotal), money(S.homeTotal, { whole: true }), money(S.homeTotal, { whole: true, compact: true })];
       if (!shell.dockTexts.includes(amt.textContent)) amt.textContent = shell.dockTexts[0];
-      const sf = S.homeSafe ? `${money(S.homeSafe.perDay, { whole: true })} ${tr("a day")}` : "";
+      const sf = S.homeSafe ? `${money(S.homeSafe.perDay, { whole: true })} ${tr("a day")}` : tr("Total balance");
       if (safe.textContent !== sf) safe.textContent = sf;
-      safe.hidden = !sf;
     }
     shell.top.classList.toggle("has-bal", on);
     if (on && shell.top.classList.contains("docked")) fitDockBal();
@@ -2599,11 +2630,6 @@
     a.onfinish = () => sp.remove();
   }, { passive: true });
 
-  document.addEventListener("click", e => {
-    const b = !RM.matches && e.target.closest && e.target.closest(".tab-add");
-    const r = b && b.querySelector(".tab-add-ring");
-    if (r) r.animate([{ transform: "scale(1)" }, { transform: "scale(1.24, .8)" }, { transform: "scale(.86, 1.16)" }, { transform: "scale(1.08, .94)" }, { transform: "scale(.97, 1.03)" }, { transform: "scale(1)" }], { duration: 700, easing: "ease-out" });
-  }, true);
   if (window.visualViewport) {
     const vv = window.visualViewport, de = document.documentElement;
     let vr = 0;
@@ -3812,6 +3838,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.126.0", items: [
+      ["", "Lumi, the new + button", "Replaces the green and gold blob. Two CSS bars rest as a + and open into eyes for 4 seconds on a tab change, a mood change and every 25 seconds while the app is visible, with no endless animation. The balance that docks in the top bar on Home is now plain white text on the band with a small second line, instead of a green and gold pill. spendMood() compares this month's spending with the plan (without saving groups), or with category budgets when there is no plan. Holding the button keeps the eyes open while the quick menu shows. Still with reduced motion. The mood is also in the button's label for screen readers."]
+    ] },
     { v: "3.125.0", items: [
       ["", "Settings rebuilt with tabs", "viewSettings is split into SET_DRAW (five tabs plus the Accounts, Categories, Repeating and Currency pages). SET_LINKS maps old page ids so existing links still open the right tab. Theme, language, alerts and note settings change in place, duplicates are merged, whole switch rows are tappable, going back restores the scroll position, and search also matches descriptions. Old card, tile and list styles removed, and missing French and Arabic strings added."]
     ] },
@@ -4314,6 +4343,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.126.0", items: [
+      ["plus", "Meet Lumi", "The + button is now Lumi, a little glass friend. Its glowing + opens into eyes that look around, and its color follows your month: blue on track, amber when you spend fast, red when you are over."]
+    ] },
     { v: "3.125.0", items: [
       ["gear", "Settings, rebuilt", "Settings now has five tabs: You, Money, App, Safety and Help. Change your theme, language and alerts right there, with fewer taps."]
     ] },

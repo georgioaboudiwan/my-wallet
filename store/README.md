@@ -295,6 +295,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.124.3 | Shared screen: loans summary now sits on the pink top, Groups and People on the light background | Refresh the Shared screenshot |
 | 3.124.4 | Fix: page background no longer takes the screen color | No listing change |
 | 3.125.0 | Settings rebuilt with five tabs: You, Money, App, Safety, Help | Refresh the Settings screenshot if the listing uses one |
+| 3.126.0 | Lumi, the new + button: a glass ball whose + opens into eyes and follows the month's budget. Balance in the top bar is plain white text | Refresh every screenshot that shows the bottom bar |
 
 ## Save for the native app
 
