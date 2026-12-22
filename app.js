@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.114.0";
+  const VERSION = "3.114.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -364,6 +364,13 @@
   const parseAmt = raw => {
     const s = decComma(raw).replace(/[,\s]/g, "").replace(/^[^\d.]+/, "");
     if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+    const v = Number(s);
+    return v > 0 && v < 1e13 ? v : null;
+  };
+  const parseQty = raw => {
+    const t = String(raw || "").replace(/\s/g, "");
+    const s = /^\d+,(\d{1,2}|\d{4,8})$/.test(t) ? t.replace(",", ".") : t.replace(/,/g, "");
+    if (!/^\d*\.?\d{1,8}$/.test(s) && !/^\d+\.$/.test(s)) return null;
     const v = Number(s);
     return v > 0 && v < 1e13 ? v : null;
   };
@@ -2297,7 +2304,7 @@
   }
 
   const PRICE_TTL = 10 * 60 * 1000;
-  let priceLoading = false;
+  let priceBusy = null, priceFailAt = 0;
   const holdings = () => settings().holdings;
   const holdKey = x => x.type === "gold" || x.type === "silver" ? `metal:${x.type}` : x.type === "crypto" ? `crypto:${x.sym}` : x.type === "stock" ? `stock:${String(x.sym).toUpperCase()}` : null;
   const priceOf = x => { const k = holdKey(x); return k ? (store.get("prices", {})[k] || null) : null; };
@@ -2326,12 +2333,14 @@
     return { value, cost, costed, missing, gain: cost ? costed - cost : null };
   }
   async function loadPrices(force, extra) {
+    while (priceBusy) await priceBusy;
     const keys = [...new Set([...holdings().map(holdKey), ...(extra || [])].filter(Boolean))];
-    if (!keys.length || priceLoading || !S.session || !navigator.onLine) return;
+    if (!keys.length || !S.session || !navigator.onLine) return;
     const cache = store.get("prices", {});
     const stale = keys.filter(k => !cache[k] || Date.now() - new Date(cache[k].at).getTime() > PRICE_TTL);
-    if (!force && !stale.length) return;
-    priceLoading = true;
+    if (!force && (!stale.length || Date.now() - priceFailAt < 30000)) return;
+    let done;
+    priceBusy = new Promise(r => { done = r; });
     try {
       const { data, error } = await sb.functions.invoke("prices", { body: { keys: force ? keys : stale } });
       if (!error && data && data.prices) {
@@ -2339,8 +2348,8 @@
         for (const [k, v] of Object.entries(data.prices)) if (v && Number(v.usd) >= 0) next[k] = { usd: Number(v.usd), chg: Number.isFinite(Number(v.chg)) ? Number(v.chg) : null, at: v.at || new Date().toISOString() };
         store.set("prices", next);
         render();
-      }
-    } catch { } finally { priceLoading = false; }
+      } else priceFailAt = Date.now();
+    } catch { priceFailAt = Date.now(); } finally { priceBusy = null; done(); }
   }
   const holdIcon = x => { const [ic, c] = HOLD_META[x.type]; return h("span", { class: "dot", style: { background: x.type === "crypto" ? "#e8892b" : c } }, x.type === "crypto" ? h("span", { class: "hold-tick" }, (CRYPTOS.find(k => k[0] === x.sym) || [, "?"])[1].slice(0, 4)) : x.type === "stock" ? h("span", { class: "hold-tick" }, String(x.sym).toUpperCase().slice(0, 4)) : icon(ic, "ico sm")); };
   const holdTitle = x => x.name || (x.type === "crypto" ? (CRYPTOS.find(k => k[0] === x.sym) || [, , x.sym])[2] : x.type === "stock" ? String(x.sym).toUpperCase() : tr(HOLD_META[x.type][2]));
@@ -2697,7 +2706,7 @@
     f.mode = "qty";
     const byAmt = () => f.mode === "amount" && (f.type === "stock" || f.type === "crypto");
     const current = () => {
-      const c = { ...f, qty: parseAmt(f.qty) || 0, cost: parseAmt(f.cost) || null, value: parseAmt(f.value) || null, sym: f.type === "stock" ? f.sym.toUpperCase().trim() : f.sym };
+      const c = { ...f, qty: parseQty(f.qty) || 0, cost: parseAmt(f.cost) || null, value: parseAmt(f.value) || null, sym: f.type === "stock" ? f.sym.toUpperCase().trim() : f.sym };
       if (byAmt()) {
         const p = priceOf(c);
         const usd = c.cost ? convert(c.cost, c.costCur || mainCur(), "USD") : 0;
@@ -3637,6 +3646,10 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.114.1", items: [
+      ["", "Share counts with up to 8 decimals", "The investment quantity field used parseAmt, which only accepts 2 decimals, so fractional shares like 0.74568991 failed with Enter how much you have. New parseQty accepts up to 8 decimals and a decimal comma."],
+      ["", "Price loads queue instead of being skipped", "loadPrices returned early while another load was running, so the screenshot review asked for VT and QQQM prices and never got them. Calls now wait for the running load, then fetch what is still stale; a failed load pauses non-forced retries for 30 s."]
+    ] },
     { v: "3.114.0", items: [
       ["", "Scan a broker screenshot", "Add an investment, Stock or ETF: a Scan a broker screenshot card. The image is grayscaled, inverted when dark, thresholded at 150 and read on the phone with the bundled Tesseract in sparse-text mode with word boxes. parseBroker groups words into lines, finds each Units/Shares/Qty line, takes the ticker from that line or the one or two above (uppercase, stop words skipped) and the Invested or Cost value from the column under that header. A review sheet lists each position with New or Update, value and a checkbox; Save sets qty and cost (USD) on existing tickers and adds new ones. Tested on Amana Positions screenshots, collapsed and expanded."],
       ["", "Amount invested mode", "Stocks and crypto get a Number of shares / Amount invested switch. In amount mode the cost field becomes How much you invested with a currency, and qty is cost in USD divided by the live price (8 decimals); save waits for a price. Switching back fills the shares field with the computed number."]
