@@ -4016,3 +4016,19 @@ body main.view .home-grid > :is(.card.flush:has(> .swipe), .card.flush:has(> .lo
 }
 .bt > span:last-child { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 body:not([data-view])::before { content: ""; position: fixed; top: 0; left: 0; right: 0; z-index: 100; height: env(safe-area-inset-top, 0px); background: #0f3d2e; pointer-events: none; }
+@media (max-width: 899px) {
+  body[data-view="people"] .sp-aura { padding: 6px 4px 4px; border-radius: 0; border: 0 !important; outline: 0; background: transparent !important; box-shadow: none !important; clip-path: none; -webkit-mask-image: none; transform: none !important; }
+  body[data-view="people"] .sp-aura::before, body[data-view="people"] .sp-aura::after, body[data-view="people"] .sp-aura .fx-glare { display: none !important; }
+  body[data-view="people"] .sp-aura .aura-label { color: rgb(255 255 255 / .9); }
+  body[data-view="people"] .sp-aura .aura-count { color: rgb(255 255 255 / .8); }
+  body[data-view="people"] .sp-aura .aura-big { background: rgb(255 255 255 / .16); border-color: rgb(255 255 255 / .26); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  body[data-view="people"] .sp-aura .aura-big :is(small, span, em) { color: rgb(255 255 255 / .85); }
+  body[data-view="people"] .sp-aura .aura-big.in strong { color: #c9ffe6; }
+  body[data-view="people"] .sp-aura .aura-big.out strong { color: #fff; }
+  body[data-view="people"] .sp-aura .aura-note { color: rgb(255 255 255 / .82); }
+  body[data-view="people"] .sp-aura .aura-note .ico { color: #fff; }
+  body[data-view="people"] .sp-aura .aura-net-row { color: rgb(255 255 255 / .82); border-top-color: rgb(255 255 255 / .22); }
+  body[data-view="people"] .sp-aura .aura-net-row b { color: #fff; }
+  body[data-view="people"] .sp-aura .orb-box { margin: 0 -8px; }
+  body[data-view="people"] .aura-acts .sp-act { box-shadow: 0 12px 30px rgb(97 24 56 / .18); }
+}

@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.124.2";
+  const VERSION = "3.124.3";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -1433,10 +1433,11 @@
       if (!shell || !document.body.dataset.view || !shell.main.isConnected) return;
       const stack = shell.main.firstElementChild;
       if (!stack) return;
-      const full = stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .set-card");
+      const acts = stack.querySelector(":scope > .aura-wrap > .aura-acts");
+      const full = acts || stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .set-card");
       const a = stack.firstElementChild, b = a && a.nextElementSibling;
       const top = el => { let t = 0; for (let n = el; n; n = n.offsetParent) t += n.offsetTop; return t; };
-      const bottom = full ? top(full) + full.offsetHeight + 22 : b && b.matches(".card, section") ? top(b) + 44 : b ? top(b) + b.offsetHeight + 30 : a ? top(a) + a.offsetHeight + 30 : 0;
+      const bottom = acts ? top(acts) + 44 : full ? top(full) + full.offsetHeight + 22 : b && b.matches(".card, section") ? top(b) + 44 : b ? top(b) + b.offsetHeight + 30 : a ? top(a) + a.offsetHeight + 30 : 0;
       document.body.style.setProperty("--band", `${Math.max(0, Math.round(bottom))}px`);
     });
   }
@@ -3811,6 +3812,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.124.3", items: [
+      ["", "Shared hero on the pink band", "On phones the dark Loans with people card is now see-through on the pink band like the Home hero: glass To collect and To repay boxes, white text, no border or shadow. The band ends halfway down the Split a bill, Lend or borrow and By item buttons, so Groups and People sit on the light background."]
+    ] },
     { v: "3.124.2", items: [
       ["", "Header always solid band color", "iPhone tints the strip under the clock from the sticky header background and only re-reads it on scroll. The header on phones is now always a solid band color (--h1) instead of transparent until scrolled, the band gradient holds --h1 for the header height so there is no seam, html gets the band color, and after a screen change at the top of the page the app scrolls 1 px and back so iPhone re-reads the color at once."]
     ] },

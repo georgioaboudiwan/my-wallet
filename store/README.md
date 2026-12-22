@@ -292,6 +292,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.124.0 | New Insights page in colorful tiles; tap a tile for the full chart. Status bar color fix | Refresh the Insights screenshot |
 | 3.124.1 | Top of the screen under the clock now always matches the screen color | Check status bar style in the native shell matches (light text on colored top) |
 | 3.124.2 | Top bar always in the screen color, so the strip under the clock matches at launch and on every tab | No listing change |
+| 3.124.3 | Shared screen: loans summary now sits on the pink top, Groups and People on the light background | Refresh the Shared screenshot |
 
 ## Save for the native app
 
