@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.114.1";
+  const VERSION = "3.115.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -446,7 +446,8 @@
         id: x.id.slice(0, 40), type: x.type, sym: String(x.sym || "").replace(/[^A-Za-z0-9.^=_-]/g, "").slice(0, 40), name: String(x.name || "").slice(0, 40),
         qty: Number(x.qty) > 0 ? Number(x.qty) : 0, unit: ["g", "oz", "kg"].includes(x.unit) ? x.unit : "g", karat: [24, 22, 21, 18, 14].includes(Number(x.karat)) ? Number(x.karat) : 24,
         cost: Number(x.cost) > 0 ? Number(x.cost) : null, costCur: CUR_RE.test(x.costCur || "") ? x.costCur : null,
-        value: Number(x.value) > 0 ? Number(x.value) : null, valCur: CUR_RE.test(x.valCur || "") ? x.valCur : null
+        value: Number(x.value) > 0 ? Number(x.value) : null, valCur: CUR_RE.test(x.valCur || "") ? x.valCur : null,
+        from: typeof x.from === "string" && ID_RE.test(x.from) ? x.from : null
       })) : [],
       goals: Array.isArray(d.goals) ? d.goals.filter(g => g && typeof g.id === "string" && Number(g.target) > 0).slice(0, 12).map((g, i) => ({ id: g.id.slice(0, 40), name: String(g.name || "Goal").slice(0, 40), target: Number(g.target), saved: Math.max(0, Number(g.saved) || 0), account: typeof g.account === "string" ? g.account.slice(0, 64) : "", by: /^\d{4}-\d{2}$/.test(g.by || "") ? g.by : "", boost: Array.isArray(g.boost) ? [...new Set(g.boost.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 12))].sort((p, q) => p - q) : [], bx: Number(g.bx) >= 1.1 && Number(g.bx) <= 5 ? Math.round(Number(g.bx) * 100) / 100 : 1.75, color: /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : COLORS[i % COLORS.length] })) : [],
       buckets: Array.isArray(d.buckets) && d.buckets.length
@@ -1159,6 +1160,10 @@
         const to = acc(x.to_account_id);
         const saveGroup = planGroups().find(g => g.save);
         if (saveGroup && to && to.kind === "savings" && !(from && from.kind === "savings")) s.buckets[saveGroup.id] = (s.buckets[saveGroup.id] || 0) + u;
+      } else if (x.kind === "invest") {
+        s.invested = (s.invested || 0) + u;
+        const saveGroup = planGroups().find(g => g.save);
+        if (saveGroup) s.buckets[saveGroup.id] = (s.buckets[saveGroup.id] || 0) + u;
       }
     }
     if (memo.size > 60) memo.clear();
@@ -1797,6 +1802,11 @@
       const to = acc(x.to_account_id);
       title = `${a ? a.name : "Account"} → ${to ? to.name : "Account"}`;
       dot = h("span", { class: "dot neutral" }, icon("swap", "ico sm"));
+    } else if (x.kind === "invest") {
+      title = "Invested";
+      dot = h("span", { class: "dot", style: { background: HOLD_META.stock[1] } }, icon("chart", "ico sm"));
+      sign = "−";
+      cls += " neg";
     } else {
       title = c ? c.name : (x.kind === "income" ? "Income" : "Uncategorized");
       dot = h("span", { class: "dot", style: { background: c ? c.color : "#5b7083" } }, c ? catGlyph(c, "ico sm") : title.charAt(0).toUpperCase());
@@ -1811,7 +1821,7 @@
     return h("div", { class: "swipe", id: "tx-" + x.id, "data-sw": x.id },
       h("button", { type: "button", class: "sw-act sw-edit", tabindex: "-1", "aria-hidden": "true" }, h("span", { class: "sw-in" }, icon("pencil", "ico sm"), "Edit")),
       h("button", { type: "button", class: "sw-act sw-del", tabindex: "-1", "aria-hidden": "true" }, h("span", { class: "sw-in" }, icon("trash", "ico sm"), "Delete")),
-      h("button", { type: "button", class: "row sw-front", on: { click: () => txnSheet(x) } },
+      h("button", { type: "button", class: "row sw-front", on: { click: () => x.kind === "invest" ? portfolioSheet() : txnSheet(x) } },
         dot,
         h("span", { class: "row-main" }, h("span", { class: "row-title" }, title), sub ? h("span", { class: "row-sub" }, sub) : null),
         h("span", { class: cls }, sign + fmt(Number(x.amount), x.currency), other)));
@@ -1819,7 +1829,7 @@
 
   function confirmDelete(x) {
     const c = cat(x.category_id), a = acc(x.account_id), to = acc(x.to_account_id);
-    const what = x.kind === "transfer" ? `${a ? a.name : "Account"} → ${to ? to.name : "Account"}` : c ? c.name : x.kind === "income" ? "Income" : "Uncategorized";
+    const what = x.kind === "transfer" ? `${a ? a.name : "Account"} → ${to ? to.name : "Account"}` : x.kind === "invest" ? tr("Invested") : c ? c.name : x.kind === "income" ? "Income" : "Uncategorized";
     const btn = h("button", { type: "button", class: "btn danger", on: { click: () => {
       const cur = S.data.transactions.get(x.id);
       if (cur) removeRow("transactions", cur);
@@ -1893,7 +1903,7 @@
       const el = act.closest(".swipe"), x = S.data.transactions.get(el.dataset.sw);
       swShut(el);
       if (!x) return;
-      if (act.classList.contains("sw-del")) confirmDelete(x); else txnSheet(x);
+      if (act.classList.contains("sw-del")) confirmDelete(x); else if (x.kind === "invest") portfolioSheet(); else txnSheet(x);
     }, true);
   }
 
@@ -2694,12 +2704,30 @@
     loadPrices(false).then(() => { if (body.isConnected) draw(); });
   }
   const PF = { draw: null };
+  const investFrom = id => { const a = id ? acc(id) : null; return a && !a.archived ? a.id : null; };
+  function paidFromField(f) {
+    const list = rows("accounts").filter(a => !a.archived).sort(bySort);
+    if (!list.length) return null;
+    return h("label", { class: "field" }, h("span", null, "Paid from"),
+      h("select", { class: "input", on: { change: e => { f.from = e.target.value || null; } } },
+        h("option", { value: "", selected: !f.from }, "Not from an account"),
+        list.map(a => h("option", { value: a.id, selected: f.from === a.id }, `${a.name} · ${a.currency}`))),
+      h("small", { class: "hint" }, "Takes what you paid out of that account and counts it as saving in your Plan."));
+  }
+  function investTx(hid, accId, cost, cur, note) {
+    const a = acc(accId);
+    if (!a || !(cost > 0.004)) return null;
+    const amount = roundCur(convert(cost, cur || mainCur(), a.currency), a.currency);
+    if (!(amount > 0)) return null;
+    return { t: "transactions", r: { id: `inv-${hid}-${Date.now().toString(36)}`.slice(0, 160), kind: "invest", amount, currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: null, to_amount: null, category_id: null, note: note ? String(note).slice(0, 200) : null, occurred_on: today(), rule_id: null, receipt: null, created_at: new Date().toISOString() } };
+  }
   function holdingSheet(x, stack) {
     if (stack === undefined) stack = !!document.querySelector(".pf-sheet");
     const st = settings();
     const f = x ? { ...x, cost: x.cost ? String(x.cost) : "", value: x.value ? String(x.value) : "", qty: x.qty ? trimNum(x.qty) : "" } : { id: newId(), type: "gold", sym: "", name: "", qty: "", unit: "g", karat: 21, cost: "", costCur: mainCur(), value: "", valCur: mainCur() };
     if (!f.costCur) f.costCur = mainCur();
     if (!f.valCur) f.valCur = mainCur();
+    f.from = investFrom(x ? x.from : store.get("lastAcc:invest", null));
     const body = h("form", { class: "form", on: { submit: e => { e.preventDefault(); save(); } } });
     const err = h("p", { class: "form-err", role: "alert" });
     const preview = h("p", { class: "sal-preview" });
@@ -2769,6 +2797,7 @@
         h("label", { class: "field" }, h("span", null, "Name (optional)"), h("input", { id: "h-gname", class: "input", value: f.name, placeholder: "Gold coin, bracelet, bar…", maxlength: "40", on: { input: e => { f.name = e.target.value; } } })));
       if (f.type !== "other" && !byAmt()) kids.push(h("div", { class: "field" }, h("span", { class: "label" }, "What you paid in total (optional)"),
         h("div", { class: "row-inputs" }, h("input", { id: "h-cost", class: "input num", inputmode: "decimal", value: f.cost, placeholder: "0", on: { input: e => { f.cost = e.target.value; } } }), curSelect("h-costcur", f.costCur, k => { f.costCur = k; }))));
+      if (f.type !== "other") kids.push(paidFromField(f));
       kids.push(preview, err);
       if (x) kids.push(h("button", { type: "button", class: "btn alt danger-text", on: { click: () => { saveSettings({ holdings: settings().holdings.filter(y => y.id !== x.id) }); closeSheet(); if (PF.draw && document.querySelector(".pf-sheet")) setTimeout(PF.draw, 50); toast("Removed."); } } }, "Remove"));
       body.replaceChildren(...kids);
@@ -2781,10 +2810,14 @@
       if (byAmt() && !(c.qty > 0)) return fail(err, navigator.onLine ? "Getting the price… try again in a moment." : "Prices show when you're online.");
       if (c.type === "other" ? !c.value : !(c.qty > 0)) return fail(err, c.type === "other" ? "Enter what it's worth." : "Enter how much you have.");
       if (c.type === "other" && !c.name.trim()) return fail(err, "Give it a name.");
-      const item = { id: c.id, type: c.type, sym: c.type === "crypto" || c.type === "stock" ? c.sym : "", name: c.name.trim(), qty: c.type === "other" ? 0 : c.qty, unit: c.unit, karat: c.karat, cost: c.cost, costCur: c.costCur, value: c.type === "other" ? c.value : null, valCur: c.type === "other" ? c.valCur : null };
+      const item = { id: c.id, type: c.type, sym: c.type === "crypto" || c.type === "stock" ? c.sym : "", name: c.name.trim(), qty: c.type === "other" ? 0 : c.qty, unit: c.unit, karat: c.karat, cost: c.cost, costCur: c.costCur, value: c.type === "other" ? c.value : null, valCur: c.type === "other" ? c.valCur : null, from: c.type === "other" ? null : f.from };
       const list = st.holdings.filter(y => y.id !== item.id);
       if (!x && list.length >= 60) return fail(err, "You can track up to 60 investments.");
+      const prevCost = x && x.cost ? convert(x.cost, x.costCur || mainCur(), c.costCur || mainCur()) : 0;
+      const tx = item.from && c.cost ? investTx(item.id, item.from, c.cost - prevCost, c.costCur, holdTitle(item)) : null;
       saveSettings({ holdings: x ? st.holdings.map(y => y.id === item.id ? item : y) : [...list, item] });
+      if (tx) putMany([tx]);
+      if (item.type !== "other") store.set("lastAcc:invest", item.from);
       track("add", "invest_" + c.type);
       closeSheet();
       if (PF.draw && document.querySelector(".pf-sheet")) setTimeout(PF.draw, 50);
@@ -2799,6 +2832,7 @@
   function brokerSheet(found) {
     const has = sym => settings().holdings.find(y => y.type === "stock" && String(y.sym).toUpperCase() === sym);
     const on = new Set(found.map(p => p.sym));
+    const pick = { from: investFrom(store.get("lastAcc:invest", null)) };
     const body = h("div", { class: "form" });
     const btn = h("button", { type: "button", class: "btn", on: { click: () => save() } });
     const draw = () => {
@@ -2812,20 +2846,34 @@
               h("span", { class: "row-sub" }, [`${trimNum(p.qty)} ${tr(p.qty === 1 ? "share" : "shares")}`, p.cost ? `${tr("paid")} ${fmt(p.cost, "USD", { show: true })}` : null].filter(Boolean).join(" · "))),
             h("span", { class: "amt num" }, v != null ? money(v) : ""));
         })),
-        h("p", { class: "hint" }, "Amounts paid are read in US dollars. You can edit any of them later."));
+        h("p", { class: "hint" }, "Amounts paid are read in US dollars. You can edit any of them later."),
+        paidFromField(pick));
       const n = on.size;
       btn.disabled = !n;
       btn.textContent = n ? `${tr("Save")} ${n}` : tr("Pick at least one");
     };
     const save = () => {
       const list = [...settings().holdings];
+      const txs = [];
       for (const p of found) {
         if (!on.has(p.sym)) continue;
         const i = list.findIndex(y => y.type === "stock" && String(y.sym).toUpperCase() === p.sym);
-        if (i >= 0) list[i] = { ...list[i], qty: p.qty, cost: p.cost || list[i].cost, costCur: p.cost ? "USD" : list[i].costCur };
-        else if (list.length < 60) list.push({ id: newId(), type: "stock", sym: p.sym, name: "", qty: p.qty, unit: "g", karat: 24, cost: p.cost || null, costCur: "USD", value: null, valCur: null });
+        let hid = null, paid = 0;
+        if (i >= 0) {
+          paid = p.cost ? p.cost - (list[i].cost ? convert(list[i].cost, list[i].costCur || mainCur(), "USD") : 0) : 0;
+          list[i] = { ...list[i], qty: p.qty, cost: p.cost || list[i].cost, costCur: p.cost ? "USD" : list[i].costCur, from: pick.from || list[i].from || null };
+          hid = list[i].id;
+        } else if (list.length < 60) {
+          hid = newId();
+          paid = p.cost || 0;
+          list.push({ id: hid, type: "stock", sym: p.sym, name: "", qty: p.qty, unit: "g", karat: 24, cost: p.cost || null, costCur: "USD", value: null, valCur: null, from: pick.from });
+        }
+        const tx = hid && pick.from ? investTx(hid, pick.from, paid, "USD", p.sym) : null;
+        if (tx) txs.push(tx);
       }
       saveSettings({ holdings: list });
+      if (txs.length) putMany(txs);
+      store.set("lastAcc:invest", pick.from);
       track("add", "invest_scan_save");
       closeSheet();
       if (document.querySelector(".overlay:not(.closing) .hold-scan")) closeSheet();
@@ -3646,6 +3694,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.115.0", items: [
+      ["", "Paid from for investments", "Add an investment and the screenshot review get a Paid from select (accounts or Not from an account, last choice remembered as lastAcc:invest). Saving records a new transaction kind invest (id inv-<holding>-<time>, note is the ticker) for what was paid, or for the increase in what was paid when an existing holding or scanned fund is updated. invest lowers the account balance like an expense, is left out of Spent, and adds to the plan group marked as saving in monthStats (s.invested too). Rows show Invested with the stock icon; tapping or Edit opens the portfolio, Delete works as usual. Holdings keep from. DB: transactions_kind_check now allows invest (migration transactions_kind_invest)."]
+    ] },
     { v: "3.114.1", items: [
       ["", "Share counts with up to 8 decimals", "The investment quantity field used parseAmt, which only accepts 2 decimals, so fractional shares like 0.74568991 failed with Enter how much you have. New parseQty accepts up to 8 decimals and a decimal comma."],
       ["", "Price loads queue instead of being skipped", "loadPrices returned early while another load was running, so the screenshot review asked for VT and QQQM prices and never got them. Calls now wait for the running load, then fetch what is still stale; a failed load pauses non-forced retries for 30 s."]
@@ -4069,6 +4120,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.115.0", items: [
+      ["chart", "Say where the money came from", "When you add or scan an investment, pick the account you paid from. It comes out of that account, doesn't count as spending, and counts as saving in your Plan."]
+    ] },
     { v: "3.114.0", items: [
       ["chart", "Add investments faster", "Scan a screenshot of your broker's positions and add them all in one tap, or type the amount you invested and we work out the shares."]
     ] },
@@ -10231,7 +10285,7 @@
   const VALID = {
     accounts: r => typeof r.name === "string" && r.name.length > 0 && r.name.length <= 60 && CUR_RE.test(String(r.currency)) && Object.keys(KIND_LABEL).includes(r.kind),
     categories: r => typeof r.name === "string" && r.name.length > 0 && r.name.length <= 40 && ["expense", "income"].includes(r.kind),
-    transactions: r => ["expense", "income", "transfer", "loan_out", "loan_in"].includes(r.kind) && Number(r.amount) > 0 && CUR_RE.test(String(r.currency)) && Number(r.rate) > 0 && DATE_RE.test(String(r.occurred_on)) && typeof r.account_id === "string",
+    transactions: r => ["expense", "income", "transfer", "loan_out", "loan_in", "invest"].includes(r.kind) && Number(r.amount) > 0 && CUR_RE.test(String(r.currency)) && Number(r.rate) > 0 && DATE_RE.test(String(r.occurred_on)) && typeof r.account_id === "string",
     rules: r => ["expense", "income"].includes(r.kind) && Number(r.amount) > 0 && CUR_RE.test(String(r.currency)) && Number.isInteger(r.day) && r.day >= 1 && r.day <= 28 && DATE_RE.test(String(r.next_on)),
     settings: r => !!r.data && typeof r.data === "object" && !Array.isArray(r.data),
     people: r => typeof r.name === "string" && r.name.length > 0 && r.name.length <= 40 && ["owes_me", "i_owe"].includes(r.direction) && CUR_RE.test(String(r.currency)) && (r.phone == null || PHONE_RE.test(r.phone)) && (r.share_token == null || TOKEN_RE.test(r.share_token)),

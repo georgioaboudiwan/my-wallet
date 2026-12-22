@@ -2245,3 +2245,10 @@ Object.assign(window.WALLET_I18N.words, {
   "Add investments faster": ["Ajoutez vos investissements plus vite", "أضف استثماراتك أسرع"],
   "Scan a screenshot of your broker's positions and add them all in one tap, or type the amount you invested and we work out the shares.": ["Scannez une capture des positions de votre courtier et ajoutez-les toutes en un geste, ou saisissez le montant investi et nous calculons les actions.", "امسح لقطة شاشة لمراكزك لدى الوسيط وأضفها كلها بلمسة واحدة، أو اكتب المبلغ المستثمر ونحسب الأسهم."]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "Not from an account": ["Pas depuis un compte", "ليس من حساب"],
+  "Invested": ["Investi", "استثمار"],
+  "Takes what you paid out of that account and counts it as saving in your Plan.": ["Retire ce que vous avez payé de ce compte et le compte comme épargne dans votre Plan.", "يُخصم ما دفعته من هذا الحساب ويُحتسب ادخارًا في خطتك."],
+  "Say where the money came from": ["Indiquez d'où vient l'argent", "حدّد من أين جاء المال"],
+  "When you add or scan an investment, pick the account you paid from. It comes out of that account, doesn't count as spending, and counts as saving in your Plan.": ["Quand vous ajoutez ou scannez un investissement, choisissez le compte qui a payé. Le montant en sort, ne compte pas comme dépense et compte comme épargne dans votre Plan.", "عند إضافة استثمار أو مسحه اختر الحساب الذي دفعت منه. يُخصم المبلغ منه ولا يُحتسب مصروفًا، ويُحتسب ادخارًا في خطتك."]
+});

@@ -269,6 +269,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.113.4 | Plan shows this month's salary as received, with the real amount | No listing change |
 | 3.114.0 | Add investments by scanning a broker screenshot (read on the phone) or by the amount invested | No privacy change (the screenshot never leaves the phone); consider "scan your broker screenshot" in the investments line of the description |
 | 3.114.1 | Fractional share counts (up to 8 decimals) save correctly; screenshot review shows every price | No listing change |
+| 3.115.0 | Investments: pick the account you paid from; the amount leaves that account and counts as saving in the Plan | No listing change; no new data collected |
 
 ## Save for the native app
 
