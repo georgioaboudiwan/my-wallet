@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.115.0";
+  const VERSION = "3.115.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -2813,7 +2813,7 @@
       const item = { id: c.id, type: c.type, sym: c.type === "crypto" || c.type === "stock" ? c.sym : "", name: c.name.trim(), qty: c.type === "other" ? 0 : c.qty, unit: c.unit, karat: c.karat, cost: c.cost, costCur: c.costCur, value: c.type === "other" ? c.value : null, valCur: c.type === "other" ? c.valCur : null, from: c.type === "other" ? null : f.from };
       const list = st.holdings.filter(y => y.id !== item.id);
       if (!x && list.length >= 60) return fail(err, "You can track up to 60 investments.");
-      const prevCost = x && x.cost ? convert(x.cost, x.costCur || mainCur(), c.costCur || mainCur()) : 0;
+      const prevCost = x && x.cost && x.from ? convert(x.cost, x.costCur || mainCur(), c.costCur || mainCur()) : 0;
       const tx = item.from && c.cost ? investTx(item.id, item.from, c.cost - prevCost, c.costCur, holdTitle(item)) : null;
       saveSettings({ holdings: x ? st.holdings.map(y => y.id === item.id ? item : y) : [...list, item] });
       if (tx) putMany([tx]);
@@ -2860,7 +2860,7 @@
         const i = list.findIndex(y => y.type === "stock" && String(y.sym).toUpperCase() === p.sym);
         let hid = null, paid = 0;
         if (i >= 0) {
-          paid = p.cost ? p.cost - (list[i].cost ? convert(list[i].cost, list[i].costCur || mainCur(), "USD") : 0) : 0;
+          paid = p.cost ? p.cost - (list[i].cost && list[i].from ? convert(list[i].cost, list[i].costCur || mainCur(), "USD") : 0) : 0;
           list[i] = { ...list[i], qty: p.qty, cost: p.cost || list[i].cost, costCur: p.cost ? "USD" : list[i].costCur, from: pick.from || list[i].from || null };
           hid = list[i].id;
         } else if (list.length < 60) {
@@ -3694,6 +3694,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.115.1", items: [
+      ["", "Paid from on investments added before 3.115", "A holding with no from yet is charged its full cost the first time an account is picked (edit or scan), instead of only the increase, so funds saved earlier can be taken out of an account."]
+    ] },
     { v: "3.115.0", items: [
       ["", "Paid from for investments", "Add an investment and the screenshot review get a Paid from select (accounts or Not from an account, last choice remembered as lastAcc:invest). Saving records a new transaction kind invest (id inv-<holding>-<time>, note is the ticker) for what was paid, or for the increase in what was paid when an existing holding or scanned fund is updated. invest lowers the account balance like an expense, is left out of Spent, and adds to the plan group marked as saving in monthStats (s.invested too). Rows show Invested with the stock icon; tapping or Edit opens the portfolio, Delete works as usual. Holdings keep from. DB: transactions_kind_check now allows invest (migration transactions_kind_invest)."]
     ] },
