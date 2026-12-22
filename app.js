@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.128.0";
+  const VERSION = "3.129.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -1301,7 +1301,7 @@
     f.classList.remove("open");
     setTimeout(() => f.remove(), 220);
   }
-  function spendMood() {
+  function spendState() {
     const m = thisMonth(), p = planFor(m);
     let total = 0, used = 0;
     if (p.base > 0) for (const b of p.buckets) { if (!b.g.save) { total += b.planned; used += b.actual; } }
@@ -1310,28 +1310,37 @@
       const st = monthStats(m);
       for (const c of rows("categories")) if (c.kind === "expense" && Number(c.budget) > 0) { total += Number(c.budget); used += st.byCat.get(c.id) || 0; }
     }
-    if (!(total > 0)) return "calm";
+    if (!(total > 0)) return { mood: "calm", share: 0 };
     const share = used / total, time = Number(today().slice(8)) / daysInMonth(m);
-    return share > 1 ? "over" : share > 0.25 && share > time + 0.12 ? "fast" : "calm";
+    return { mood: share > 1 ? "over" : share > 0.25 && share > time + 0.12 ? "fast" : "calm", share: Math.max(0, Math.min(1, share)) };
   }
-  const LUMI_SAYS = { calm: "", fast: "Spending fast this month", over: "Over budget this month" };
-  function lumiWake() {
-    const el = document.querySelector(".tab-add .lumi");
-    if (!el || RM.matches || document.visibilityState !== "visible" || el.classList.contains("awake") || document.querySelector(".overlay")) return;
-    el.classList.add("awake");
-    setTimeout(() => el.classList.remove("awake"), 4300);
+  const ADD_SAYS = { calm: "", fast: "Spending fast this month", over: "Over budget this month" };
+  function pocketButton() {
+    const el = (tag, at, ...kids) => { const n = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(at)) n.setAttribute(k, v); n.append(...kids); return n; };
+    const grad = (id, ...cls) => el("linearGradient", { id, x1: "0", y1: "0", x2: ".7", y2: "1" }, ...cls.map((c, k) => el("stop", { offset: String(k / (cls.length - 1)), class: c })));
+    const EDGE = "M9 40C22 40 22 81 60 81S98 40 111 40";
+    const card = (cls, x, y, w, r, id) => el("g", { class: "pk-card " + cls },
+      el("rect", { x, y, width: w, height: 90, rx: r, fill: `url(#${id})` }),
+      el("rect", { x: x + .5, y: y + .5, width: w - 1, height: 89, rx: r - .5, class: "pk-rim" }));
+    const front = card("pk-front", 27, 21, 66, 15, "pk-g1");
+    front.append(el("path", { d: "M27 21H70L48 92H27Z", class: "pk-sheen", "clip-path": "url(#pk-c2)" }), el("path", { d: "M50 50H70M60 40V60", class: "pk-plus" }));
+    return el("svg", { viewBox: "0 0 120 90", class: "pocket", "aria-hidden": "true" },
+      el("defs", {}, grad("pk-g1", "s1", "s2", "s3"), grad("pk-g2", "s4", "s5"), grad("pk-g3", "s6", "s7"),
+        el("clipPath", { id: "pk-c1" }, el("path", { d: "M0 -30H120V40H111C98 40 98 81 60 81S22 40 9 40H0Z" })),
+        el("clipPath", { id: "pk-c2" }, el("rect", { x: 27, y: 21, width: 66, height: 90, rx: 15 }))),
+      el("g", { "clip-path": "url(#pk-c1)" }, card("pk-b2", 39, 7, 42, 11, "pk-g3"), card("pk-b1", 33, 14, 54, 13, "pk-g2"), front, el("path", { d: EDGE, class: "pk-shade" })),
+      el("path", { d: EDGE, class: "pk-track" }),
+      el("path", { d: EDGE, class: "pk-fill", pathLength: "100" }));
   }
-  function paintLumi() {
+  function paintAdd() {
     const add = document.querySelector(".tab-add");
     if (!add) return;
-    const mood = spendMood(), was = add.dataset.mood;
-    if (was !== mood) {
-      add.dataset.mood = mood;
-      add.setAttribute("aria-label", [tr("Add. Press and hold for more choices"), tr(LUMI_SAYS[mood])].filter(Boolean).join(". "));
-    }
-    if (was !== mood || add.dataset.on !== S.view) { add.dataset.on = S.view; setTimeout(lumiWake, 900); }
+    const { mood, share } = spendState();
+    add.dataset.mood = mood;
+    add.classList.toggle("has-share", share > 0);
+    add.querySelector(".pk-fill").style.strokeDasharray = `${(share * 100).toFixed(1)} 100`;
+    add.setAttribute("aria-label", [tr("Add. Press and hold for more choices"), tr(ADD_SAYS[mood])].filter(Boolean).join(". "));
   }
-  setInterval(lumiWake, 25000);
   function addFan() {
     if (document.querySelector(".add-fan")) return;
     const go2 = fn => () => { closeFan(); fn(); };
@@ -1390,7 +1399,7 @@
       pointerup: () => clearTimeout(holdT), pointerleave: () => clearTimeout(holdT), pointercancel: () => clearTimeout(holdT),
       contextmenu: e => e.preventDefault(),
       click: () => { if (held) { held = false; return; } if (document.querySelector(".add-fan")) return closeFan(); txnSheet(null); }
-    } }, h("span", { class: "lumi", "aria-hidden": "true" }, h("i"), h("i")));
+    } }, pocketButton());
     const lens = h("span", { class: "lens", "aria-hidden": "true" });
     const brand = h("div", { class: "side-brand" }, h("img", { src: "icons/icon-192-c.png", alt: "" }), h("span", null, ...brandMark()));
     const sideAdd = h("button", { type: "button", class: "side-add", on: { click: () => txnSheet(null) } }, icon("plus", "ico"), "New entry");
@@ -1538,7 +1547,7 @@
     shell.lens.style.opacity = tabIndex < 0 ? "0" : "1";
     if (tabIndex >= 0) shell.lens.style.transform = `translateX(${tabIndex * 100}%)`;
     paintSplitBadge();
-    paintLumi();
+    paintAdd();
     renderStatus();
     paintBell();
     maybeTour();
@@ -3865,6 +3874,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.129.0", items: [
+      ["", "Wallet + button with a budget line", "Replaces Lumi. The bottom bar has a curved notch that works as a wallet pocket (the glass moved to a masked ::before so the button is not clipped), and three cards in shades of the current screen color sit in it, clipped to the curve. The edge of the pocket fills with the share of the month's plan that is spent, or of the category budgets when there is no plan: blue on track, amber when spending fast, full red when over. The front card lifts on tap, the back cards fan out while the hold menu is open. No endless animation."]
+    ] },
     { v: "3.128.0", items: [
       ["", "Person and Lend or Borrow screens in the Color hero design", "Both open as hold-sheet tinted with the person's color, slightly darkened so white text reads well. Person screen: avatar, balance, due pill and Lend / Borrow on the colored top; open loans grouped in To collect and To repay, settled loans as one row that opens to show, edit or change its entries. Amount screen (lend, borrow, pay back, savings goals in the goal color): amount and quick amounts on the colored top, accounts as one sideways row with balances, ending in Don't move money."],
       ["", "Top buttons match the colored band", "On phones Ask Gio, hide amounts and the bell are see-through white on the band, and the profile button is solid white with the letter in the band color. No more black circles or gold rings. Desktop is unchanged."],
@@ -4382,6 +4394,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.129.0", items: [
+      ["plus", "A new + button", "The + is now a card in your wallet, in the color of the screen you're on. The edge of the pocket fills as you spend this month's budget: blue on track, amber when you spend fast, red when you are over."]
+    ] },
     { v: "3.128.0", items: [
       ["people", "New look for people and loans", "Each person's screen now uses their own color, with Lend and Borrow at the top. Settled loans take one row: tap it to see or change the details."]
     ] },
