@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.119.0";
+  const VERSION = "3.119.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3794,6 +3794,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.119.1", items: [
+      ["", "Readable navbar glass", "On phones the bottom bar glass was 34% to 14% white, so cards and text behind it showed through. It is now 82% to 66% white (dark: 86% to 78% dark green-grey), keeping the blur, and a soft fade in the page color sits behind the dock so content dissolves before reaching it."]
+    ] },
     { v: "3.119.0", items: [
       ["", "Photos for people (encrypted)", "Look gets a camera button: the picked image is center-cropped to 192 px JPEG on the phone, sealed with the vault key (sealWith {d}) and uploaded as text to the private avatars bucket at <uid>/<uuid>.bin (64 KB, text/plain, select/insert/delete only in your own folder). The path is stored in the person's encrypted fields (SECRET.people.photo). Avatars in Shared and the loans list decrypt it once and cache the data URL locally. Picking a letter or emoji removes the photo; replacing or removing a person deletes the old file. Privacy policy updated. Account deletion does not yet remove avatars files (needs the account function update)."]
     ] },

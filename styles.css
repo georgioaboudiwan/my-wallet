@@ -3881,3 +3881,13 @@ select.hrow-in { font-family: var(--ui); font-size: 16px; }
 .ph > * { visibility: hidden; }
 .np-mark.photo { display: grid; place-items: center; color: var(--muted); background-size: cover; background-position: center; }
 .np-mark.photo .ico { width: 20px; height: 20px; }
+@media (max-width: 899px) {
+  .dock::before { content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: -1; height: calc(118px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, var(--bg) 30%, color-mix(in srgb, var(--bg) 70%, transparent) 62%, transparent); pointer-events: none; }
+  .dock .tabs.glass { background: linear-gradient(180deg, color-mix(in srgb, #fff 82%, transparent), color-mix(in srgb, #fff 66%, transparent)); }
+}
+@media (max-width: 899px) and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .dock .tabs.glass { background: linear-gradient(180deg, rgb(40 48 45 / .86), rgb(26 32 30 / .78)); }
+}
+@media (max-width: 899px) {
+  :root[data-theme="dark"] .dock .tabs.glass { background: linear-gradient(180deg, rgb(40 48 45 / .86), rgb(26 32 30 / .78)); }
+}
