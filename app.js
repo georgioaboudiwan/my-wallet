@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.117.0";
+  const VERSION = "3.117.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -449,7 +449,8 @@
         cost: Number(x.cost) > 0 ? Number(x.cost) : null, costCur: CUR_RE.test(x.costCur || "") ? x.costCur : null,
         value: Number(x.value) > 0 ? Number(x.value) : null, valCur: CUR_RE.test(x.valCur || "") ? x.valCur : null,
         from: typeof x.from === "string" && ID_RE.test(x.from) ? x.from : null,
-        fees: Number(x.fees) > 0 ? Number(x.fees) : null
+        fees: Number(x.fees) > 0 ? Number(x.fees) : null,
+        feeTx: Array.isArray(x.feeTx) ? x.feeTx.filter(t => typeof t === "string" && ID_RE.test(t)).slice(-24) : []
       })) : [],
       goals: Array.isArray(d.goals) ? d.goals.filter(g => g && typeof g.id === "string" && Number(g.target) > 0).slice(0, 12).map((g, i) => ({ id: g.id.slice(0, 40), name: String(g.name || "Goal").slice(0, 40), target: Number(g.target), saved: Math.max(0, Number(g.saved) || 0), account: typeof g.account === "string" ? g.account.slice(0, 64) : "", by: /^\d{4}-\d{2}$/.test(g.by || "") ? g.by : "", boost: Array.isArray(g.boost) ? [...new Set(g.boost.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 12))].sort((p, q) => p - q) : [], bx: Number(g.bx) >= 1.1 && Number(g.bx) <= 5 ? Math.round(Number(g.bx) * 100) / 100 : 1.75, color: /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : COLORS[i % COLORS.length] })) : [],
       buckets: Array.isArray(d.buckets) && d.buckets.length
@@ -2734,6 +2735,16 @@
     items.push({ t: "transactions", r: { id: `fee-${newId()}`, kind: "expense", amount, currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: null, to_amount: null, category_id: c.id, note: note ? String(note).slice(0, 200) : null, occurred_on: today(), rule_id: null, receipt: null, created_at: new Date().toISOString() } });
     return items;
   }
+  function holdingEntries(x) {
+    const others = new Set(settings().holdings.filter(y => y.id !== x.id).flatMap(y => y.feeTx || []));
+    const fees = new Set((x.feeTx || []).filter(id => !others.has(id)));
+    return rows("transactions").filter(e => String(e.id).startsWith(`inv-${x.id}-`) || fees.has(e.id));
+  }
+  function removeHolding(x) {
+    const linked = holdingEntries(x);
+    saveSettings({ holdings: settings().holdings.filter(y => y.id !== x.id) });
+    if (linked.length) putMany(linked.map(e => ({ t: "transactions", r: { ...e, deleted_at: new Date().toISOString() } })));
+  }
   function investTx(hid, accId, cost, cur, note) {
     const a = acc(accId);
     if (!a || !(cost > 0.004)) return null;
@@ -2752,6 +2763,7 @@
     const err = h("p", { class: "form-err", role: "alert" });
     const preview = h("p", { class: "sal-preview" });
     f.mode = "qty";
+    let removeArmed = false;
     const byAmt = () => f.mode === "amount" && (f.type === "stock" || f.type === "crypto");
     const current = () => {
       const c = { ...f, qty: parseQty(f.qty) || 0, cost: parseAmt(f.cost) || null, value: parseAmt(f.value) || null, sym: f.type === "stock" ? f.sym.toUpperCase().trim() : f.sym };
@@ -2819,7 +2831,17 @@
         h("div", { class: "row-inputs" }, h("input", { id: "h-cost", class: "input num", inputmode: "decimal", value: f.cost, placeholder: "0", on: { input: e => { f.cost = e.target.value; } } }), curSelect("h-costcur", f.costCur, k => { f.costCur = k; }))));
       if (f.type !== "other") kids.push(...paidFromField(f, draw));
       kids.push(preview, err);
-      if (x) kids.push(h("button", { type: "button", class: "btn alt danger-text", on: { click: () => { saveSettings({ holdings: settings().holdings.filter(y => y.id !== x.id) }); closeSheet(); if (PF.draw && document.querySelector(".pf-sheet")) setTimeout(PF.draw, 50); toast("Removed."); } } }, "Remove"));
+      if (x) {
+        const linked = holdingEntries(x);
+        const back = linked.reduce((t, e) => t + txMain(e), 0);
+        kids.push(h("button", { type: "button", class: "btn alt danger-text", on: { click: () => {
+          if (linked.length && !removeArmed) { removeArmed = true; return draw(); }
+          removeHolding(x);
+          closeSheet();
+          if (PF.draw && document.querySelector(".pf-sheet")) setTimeout(PF.draw, 50);
+          toast(linked.length ? "Removed, with its entries." : "Removed.");
+        } } }, removeArmed ? `${tr("Tap again to remove it and its entries")} (${money(back, { show: true })})` : "Remove"));
+      }
       body.replaceChildren(...kids);
       paint();
     };
@@ -2842,8 +2864,10 @@
       const fee = sent ? sent - paidAcc : 0;
       if (fee > 0.004) item.fees = roundCur((x && x.fees || 0) + convert(fee, fa.currency, c.costCur || mainCur()), c.costCur || mainCur());
       const tx = item.from && c.cost ? investTx(item.id, item.from, paid, c.costCur, holdTitle(item)) : null;
+      const feeMoves = fee > 0.004 ? feeItems(fa.id, fee, fa.currency, `${tr("Investment fee")} · ${holdTitle(item)}`) : [];
+      item.feeTx = [...(x && x.feeTx || []), ...feeMoves.filter(m => m.t === "transactions").map(m => m.r.id)].slice(-24);
       saveSettings({ holdings: x ? st.holdings.map(y => y.id === item.id ? item : y) : [...list, item] });
-      const moves = [tx, ...(fee > 0.004 ? feeItems(fa.id, fee, fa.currency, `${tr("Investment fee")} · ${holdTitle(item)}`) : [])].filter(Boolean);
+      const moves = [tx, ...feeMoves].filter(Boolean);
       if (moves.length) putMany(moves);
       if (item.type !== "other") store.set("lastAcc:invest", item.from);
       track("add", "invest_" + c.type);
@@ -2923,7 +2947,12 @@
         const share = paidUSD > 0 ? Math.max(0, paid) / paidUSD : (p.cost || 0) / costUSD;
         if (k >= 0 && feeAll > 0.004 && share > 0) list[k] = { ...list[k], fees: roundCur((list[k].fees || 0) + convert(feeAll * share, fa.currency, list[k].costCur || "USD"), list[k].costCur || "USD") };
       }
-      if (feeAll > 0.004) txs.push(...feeItems(fa.id, feeAll, fa.currency, `${tr("Investment fee")} · ${found.filter(p => on.has(p.sym)).map(p => p.sym).join(", ")}`));
+      if (feeAll > 0.004) {
+        const fm = feeItems(fa.id, feeAll, fa.currency, `${tr("Investment fee")} · ${found.filter(p => on.has(p.sym)).map(p => p.sym).join(", ")}`);
+        const fid = (fm.find(m => m.t === "transactions") || { r: {} }).r.id;
+        if (fid) for (const p of found) { if (!on.has(p.sym)) continue; const k = list.findIndex(y => y.type === "stock" && String(y.sym).toUpperCase() === p.sym); if (k >= 0) list[k] = { ...list[k], feeTx: [...(list[k].feeTx || []), fid].slice(-24) }; }
+        txs.push(...fm);
+      }
       saveSettings({ holdings: list });
       if (txs.length) putMany(txs);
       store.set("lastAcc:invest", pick.from);
@@ -3747,6 +3776,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.117.1", items: [
+      ["", "Removing an investment removes its entries", "Remove now deletes the holding's Invested entries (ids inv-<holding>-*) and its fee entries when no other holding still shares them (holding.feeTx, recorded from now on by add and scan). When there are entries, the first tap arms the button (Tap again to remove it and its entries, with the total) and the second removes."]
+    ] },
     { v: "3.117.0", items: [
       ["", "Amount sent and investment fees", "With an account picked in Paid from, Add an investment and the screenshot review show an optional Amount sent (account currency). Fee = amount sent minus what is paid now (the increase in cost, or the full cost the first time); with nothing new paid, the whole amount is the fee. The fee is saved as an expense in a Fees category (an existing fee/frais category is reused, else <uid>:cat:fees is created, bucket needs) with note Investment fee · tickers, and added to holding.fees (split by what each fund was paid, or by cost when nothing new was paid). Sent below paid is refused. The review shows a live Fee line; the Portfolio hero adds the gain after fees."]
     ] },

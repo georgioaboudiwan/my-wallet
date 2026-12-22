@@ -2272,3 +2272,7 @@ Object.assign(window.WALLET_I18N.words, {
   "Investment fees, worked out for you": ["Les frais d'investissement, calculés pour vous", "رسوم الاستثمار، محسوبة لك"],
   "When you add or scan an investment, type the amount that left your account. The fee is saved on its own, and your portfolio shows your gain after fees.": ["Quand vous ajoutez ou scannez un investissement, saisissez le montant sorti de votre compte. Les frais sont enregistrés à part, et votre portefeuille montre votre gain après frais.", "عند إضافة استثمار أو مسحه اكتب المبلغ الذي خرج من حسابك. تُسجَّل الرسوم وحدها، وتعرض محفظتك ربحك بعد الرسوم."]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "Tap again to remove it and its entries": ["Touchez encore pour le retirer avec ses écritures", "اضغط مجددًا لحذفه مع قيوده"],
+  "Removed, with its entries.": ["Retiré, avec ses écritures.", "تم الحذف مع قيوده."]
+});
