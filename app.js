@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.123.0";
+  const VERSION = "3.123.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -1440,9 +1440,10 @@
       document.body.style.setProperty("--band", `${Math.max(0, Math.round(bottom))}px`);
     });
   }
-  addEventListener("resize", () => fitBand());
+  addEventListener("resize", () => { fitBand(); paintBar(); });
   function render() {
     document.body.removeAttribute("data-view");
+    queueMicrotask(paintBar);
     if (!CFG.supabaseUrl || !CFG.supabaseAnonKey) return renderSetup();
     if (!langChosen()) return renderLangPick();
     if (!S.session && !S.offline && !S.booting) return renderAuth();
@@ -3810,6 +3811,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.123.1", items: [
+      ["", "Status bar matches the colored top", "On phones the theme-color now follows the current screen band (--h1), set on every render and on resize, and theme.js already starts with the Home blue when signed in, so the strip above the header is no longer light at launch. The band glow sits lower so its top edge is the flat band color and meets the strip with no seam. Sign-in and unlock screens keep the old colors."]
+    ] },
     { v: "3.123.0", items: [
       ["", "Floating rows in lists", "Activity days, Home Recent and Loans, Portfolio groups and Shared lists drop their outer card. Each row is its own rounded card with a soft shadow, round icons and the amount in a tinted pill. Settings menus keep their grouped look."]
     ] },
@@ -6805,9 +6809,14 @@
     const root = document.documentElement;
     if (v === "system") { root.removeAttribute("data-theme"); root.style.colorScheme = ""; } else { root.setAttribute("data-theme", v); root.style.colorScheme = v; }
     document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.remove());
-    const add = (content, media) => { const m = document.createElement("meta"); m.name = "theme-color"; m.content = content; if (media) m.media = media; document.head.append(m); };
+    const add = (content, media) => { const m = document.createElement("meta"); m.name = "theme-color"; m.content = content; m.dataset.base = content; if (media) m.media = media; document.head.append(m); };
     if (v === "system") { add("#f1f5f0", "(prefers-color-scheme: light)"); add("#040b08", "(prefers-color-scheme: dark)"); }
     else add(v === "dark" ? "#040b08" : "#f1f5f0");
+    paintBar();
+  }
+  function paintBar() {
+    const band = innerWidth < 900 && document.body.dataset.view ? getComputedStyle(document.body).getPropertyValue("--h1").trim() : "";
+    document.querySelectorAll('meta[name="theme-color"]').forEach(m => { const c = band || m.dataset.base || m.content; if (m.content !== c) m.content = c; });
   }
   function setTheme(v) {
     const before = themeIsDark(themePref());
