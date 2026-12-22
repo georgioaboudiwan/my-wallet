@@ -3934,3 +3934,16 @@ select.hrow-in { font-family: var(--ui); font-size: 16px; }
 @media (max-width: 899px) {
   body[data-view] .wallet .hero .hero-orb, body[data-view] .wallet .hero .fx-glare, body[data-view] .wallet .hero::before, body[data-view] .wallet .hero::after { display: none !important; }
 }
+.acard.k-cash, .acc-dist .k-cash { --a1: #f0913a; --a2: #7a2f0c; }
+@media (max-width: 899px) {
+  body[data-view="home"] main.view .home-grid > .card, body[data-view="home"] main.view .home-grid > .tiles, body[data-view="home"] main.view .home-grid > .remind-pill, body[data-view="home"] main.view .home-grid > .bill-teaser, body[data-view="home"] main.view .home-grid > .sal-teaser { background: var(--card) !important; border: 0 !important; border-radius: 22px !important; box-shadow: 0 12px 30px rgb(20 42 99 / .10) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  body[data-view="home"] main.view .home-grid > .card::before, body[data-view="home"] main.view .home-grid > .tiles::before, body[data-view="home"] main.view .home-grid > .sal-teaser::before, body[data-view="home"] main.view .home-grid > .bill-teaser::before { opacity: 0 !important; }
+  body[data-view="home"] main.view .home-grid > .tiles { padding: 6px; gap: 6px; }
+  body[data-view="home"] main.view .tiles .tile { position: relative; padding: 12px 12px 12px 12px; border-radius: 16px; background: color-mix(in srgb, var(--tc) 9%, var(--card)) !important; box-shadow: none !important; border: 0 !important; }
+  body[data-view="home"] main.view .tiles .tile:nth-child(1) { --tc: #ef5f58; }
+  body[data-view="home"] main.view .tiles .tile:nth-child(2) { --tc: #8a6be0; }
+  body[data-view="home"] main.view .tiles .tile:nth-child(3) { --tc: #1fb37a; }
+  body[data-view="home"] main.view .tiles .tile small { color: var(--tc); font-weight: 750; }
+  body[data-view="home"] main.view .tiles .tile strong { font-weight: 800; }
+  body[data-view="home"] main.view .card-head h2 { color: var(--ink); }
+}

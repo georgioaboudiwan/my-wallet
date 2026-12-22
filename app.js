@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.121.1";
+  const VERSION = "3.122.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3810,6 +3810,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.122.0", items: [
+      ["", "Home cards in the new design", "On phones every Home card below the band (tiles, budgets pill, accounts, plan, forecast, recent, reminder and teaser cards) is a plain white card with 22 px corners and the soft blue-grey shadow, with the mint and cream tints and glass removed. The three top tiles are tinted: Spent today coral, Spent this month violet, Safe to spend emerald, with bolder numbers. Cash account cards are orange instead of green (also in the accounts split bar). Light and dark checked."]
+    ] },
     { v: "3.121.1", items: [
       ["", "Home balance card: no dark box left on the band", "The Home card's glow, dotted orb and sheen layers still drew a dark rounded box with dots under the 30-day ring on the blue band. They are hidden on the band, so the content sits cleanly on the color."]
     ] },
