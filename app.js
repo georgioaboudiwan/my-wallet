@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.124.4";
+  const VERSION = "3.125.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -1053,7 +1053,7 @@
       h("div", { class: "card flush" }, cashAccounts().map(a => h("div", { class: "row" },
         h("span", { class: "row-main" }, h("span", { class: "row-title" }, a.name), h("span", { class: "row-sub num" }, fmt(bal.get(a.id) || 0, a.currency, { show: true }))),
         h("button", { type: "button", class: "btn sm alt mcheck-fix", on: { click: () => { done(); closeSheet(); setTimeout(() => balanceSheet(a), 320); } } }, "Fix")))),
-      h("button", { type: "button", class: "link-btn mcheck-off", on: { click: () => { saveSettings({ cashCheckOff: true }); closeSheet(); toast("Weekly cash count turned off. Turn it on again in Settings, Entries and defaults."); } } }, "Don't ask me every week"));
+      h("button", { type: "button", class: "link-btn mcheck-off", on: { click: () => { saveSettings({ cashCheckOff: true }); closeSheet(); toast("Weekly cash count turned off. Turn it on again in Settings, App."); } } }, "Don't ask me every week"));
     const btn = h("button", { type: "button", class: "btn", on: { click: () => { done(); closeSheet(); toast("Great, your cash is right."); } } }, "It matches");
     openSheet("Cash count", body, btn);
   }
@@ -1075,7 +1075,7 @@
         h("span", { class: "payday-ico" }, icon("piggy")),
         h("div", null, h("strong", null, left > 0 ? `${money(left, { show: true })} left over in ${monthName(m)}` : `${fmt(fromBal, from.currency, { show: true })} still in ${from.name}`), h("small", null, savings ? `Put some aside in ${savings.name}?` : "Put some aside in a savings account?")),
         h("button", { type: "button", class: "btn sm", on: { click: () => { done(); closeSheet(); setTimeout(() => txnSheet(null, { kind: "transfer", account: from.id, to: savings ? savings.id : undefined, amount: String(saveAmt), note: `${monthName(m)} left over` }), 320); } } }, "Move to savings")) : null,
-      h("button", { type: "button", class: "link-btn mcheck-off", on: { click: () => { saveSettings({ monthCheckOff: true }); closeSheet(); toast("Month-end check turned off. Turn it on again in Settings, Entries and defaults."); } } }, "Don't ask me every month"));
+      h("button", { type: "button", class: "link-btn mcheck-off", on: { click: () => { saveSettings({ monthCheckOff: true }); closeSheet(); toast("Month-end check turned off. Turn it on again in Settings, App."); } } }, "Don't ask me every month"));
     const btn = h("button", { type: "button", class: "btn", on: { click: () => { done(); closeSheet(); toast("Great, all set for next month."); } } }, "Everything is right");
     openSheet(`${monthName(m)} check`, body, btn);
   }
@@ -1253,7 +1253,7 @@
     S.accFrom = null;
     track("view", view);
     S.armed = null;
-    if (view === "settings") { S.setPage = null; loadPushState(); }
+    if (view === "settings") { Object.assign(S, { setPage: null, setTab: "money", setDir: "", setFind: false, setQuery: "", setY: 0 }); loadPushState(); }
     if (view === "insights" || view === "plan") S.month = S.month || thisMonth();
     render();
     window.scrollTo(0, 0);
@@ -1434,7 +1434,7 @@
       const stack = shell.main.firstElementChild;
       if (!stack) return;
       const acts = stack.querySelector(":scope > .aura-wrap > .aura-acts");
-      const full = acts || stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .set-card");
+      const full = acts || stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .sx-tabs");
       const a = stack.firstElementChild, b = a && a.nextElementSibling;
       const top = el => { let t = 0; for (let n = el; n; n = n.offsetParent) t += n.offsetTop; return t; };
       const bottom = acts ? top(acts) + 44 : full ? top(full) + full.offsetHeight + 22 : b && b.matches(".card, section") ? top(b) + 44 : b ? top(b) + b.offsetHeight + 30 : a ? top(a) + a.offsetHeight + 30 : 0;
@@ -2588,7 +2588,7 @@
 
   document.addEventListener("pointerdown", e => {
     if (RM.matches) return;
-    const b = e.target.closest && e.target.closest(".btn, .pf-cta, .key, .set-tile");
+    const b = e.target.closest && e.target.closest(".btn, .pf-cta, .key");
     if (!b || b.disabled || b.closest(".top")) return;
     const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2;
     const sp = document.createElement("span");
@@ -2623,7 +2623,7 @@
       for (const c of document.querySelectorAll("canvas.tank")) if (!c.__tank) tankInit(c); else c.__tank.read();
       for (const c of document.querySelectorAll("canvas.orbit")) if (!c.__orb) orbitFx(c); else c.__orb.sync();
       for (const r of document.querySelectorAll(".rcpt-card")) if (!r.__seen) { r.__seen = true; if (RM.matches || !("IntersectionObserver" in window)) { r.__done = true; r.classList.add("printing", "printed"); } else { const io = new IntersectionObserver(es => { if (es.some(en => en.isIntersecting)) { io.disconnect(); r.__done = true; r.classList.add("printing"); setTimeout(() => r.classList.add("printed"), 1700); } }, { threshold: 0.2 }); io.observe(r); } } else if (r.__done) r.classList.add("printing", "printed");
-      for (const el of document.querySelectorAll(".wallet > .hero, .pf-card:not(.pf-empty), .pf-hero, .login-card, .set-card")) if (!el.__tilt) tiltInit(el);
+      for (const el of document.querySelectorAll(".wallet > .hero, .pf-card:not(.pf-empty), .pf-hero, .login-card")) if (!el.__tilt) tiltInit(el);
       const a = document.querySelector(".wallet > .hero .hero-total"); if (a) countUp(a, "home");
       const nw = document.querySelector(".wallet > .hero .nw-total"); if (nw) countUp(nw, "homeNW");
       const b = document.querySelector(".pf-card .pf-total"); if (b) countUp(b, "pf");
@@ -3812,6 +3812,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.125.0", items: [
+      ["", "Settings rebuilt with tabs", "viewSettings is split into SET_DRAW (five tabs plus the Accounts, Categories, Repeating and Currency pages). SET_LINKS maps old page ids so existing links still open the right tab. Theme, language, alerts and note settings change in place, duplicates are merged, whole switch rows are tappable, going back restores the scroll position, and search also matches descriptions. Old card, tile and list styles removed, and missing French and Arabic strings added."]
+    ] },
     { v: "3.124.4", items: [
       ["", "Page background back to normal", "3.124.2 set the html background to the band color; since body has no background of its own, the whole page below the band turned that color and made text hard to read. That line is removed; the solid header still tints the status bar."]
     ] },
@@ -4311,6 +4314,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.125.0", items: [
+      ["gear", "Settings, rebuilt", "Settings now has five tabs: You, Money, App, Safety and Help. Change your theme, language and alerts right there, with fewer taps."]
+    ] },
     { v: "3.124.0", items: [
       ["star", "A new Insights page", "Your month now fits on one screen in colorful tiles: money flow, per day, biggest expense, 6 months, net worth and top categories. Tap a tile to see the full chart."]
     ] },
@@ -6577,283 +6583,267 @@
     toast("Budgets set from your plan and recent spending.");
   }
 
-  function viewSettings() {
-    const st = settings();
-    const bal = balances();
-    const out = h("div", { class: "stack" });
-    const group = (title, ...kids) => h("section", { class: "group", "data-key": title }, h("h2", { class: "group-title" }, title), h("div", { class: "card flush" }, ...kids));
+  const SET_TABS = [["you", "You"], ["money", "Money"], ["app", "App"], ["safety", "Safety"], ["help", "Help"]];
+  const SET_PAGES = { accounts: ["Accounts", "money"], categories: ["Categories", "money"], repeat: ["Repeating and bills", "money"], currency: ["Currency and rates", "money"] };
+  const SET_LINKS = { profile: ["you"], account: ["you"], appearance: ["app", "Look"], language: ["app", "Look"], notifications: ["app", "Daily reminder"], entries: ["app", "Checks and alerts"], security: ["safety"], data: ["safety", "Backup"], privacy: ["safety"], help: ["help"], advanced: ["help", "App updates"] };
 
-    const pending = S.outbox.length;
-    out.append(group("Sync",
-      h("div", { class: "row" }, h("span", { class: "row-main" },
-        h("span", { class: "row-title" }, !navigator.onLine ? "Offline" : S.syncError ? "Couldn't sync" : pending ? `${pending} changes waiting` : "Up to date"),
-        h("span", { class: "row-sub" }, S.syncedAt ? `Last synced ${ago(S.syncedAt)}` : "Not synced yet"))),
-      h("button", { type: "button", class: "row-btn", on: { click: () => sync() } }, "Sync now"),
-      h("button", { type: "button", class: "row-btn", on: { click: async () => {
-        if (!navigator.onLine) return toast("Connect to the internet to reload your data.", "error");
-        if (S.outbox.length) await flush().catch(() => { });
-        S.fullPull = true;
-        await sync();
-        toast("Reloaded from the server. This device now matches your other devices.");
-      } } }, "Reload everything from the server")));
+  const setGroup = (title, ...kids) => h("section", { class: "group", "data-key": title }, h("h2", { class: "group-title" }, title), h("div", { class: "card flush" }, ...kids));
+  const setIco = (ic, c) => h("span", { class: "sx-ico", style: { "--c": c || "#5b7083" } }, icon(ic, "ico sm"));
+  const setText = (title, sub) => h("span", { class: "row-main" }, h("span", { class: "row-title" }, title), sub ? h("span", { class: "row-sub wrap" }, sub) : null);
+  const setNav = (ic, c, title, sub, fn, val) => h("button", { type: "button", class: "row sx-nav", on: { click: fn } }, setIco(ic, c), setText(title, sub), val ? h("span", { class: "sx-val" }, val) : null, icon("fwd", "ico sm"));
+  const setSwitch = (ic, c, title, sub, on, fn, disabled) => h("button", { type: "button", class: "row sx-switch", role: "switch", "aria-checked": String(!!on), disabled: !!disabled, on: { click: fn } }, setIco(ic, c), setText(title, sub), h("span", { class: "sx-sw", "aria-hidden": "true" }, h("i")));
+  const setChoice = (ic, c, title, list, cur, pick) => h("div", { class: "sx-choice", role: "group", "aria-label": title },
+    h("div", { class: "sx-choice-h" }, setIco(ic, c), h("span", { class: "row-title" }, title)),
+    h("div", { class: "sx-seg" }, list.map(([k, t, i]) => h("button", { type: "button", "aria-pressed": String(k === cur), on: { click: () => { if (k !== cur) pick(k); } } }, i ? icon(i, "ico sm") : null, h("span", null, t)))));
 
-    out.append(currencyGroup(group));
+  async function reloadAll() {
+    if (!navigator.onLine) return toast("Connect to the internet to reload your data.", "error");
+    if (S.outbox.length) await flush().catch(() => { });
+    S.fullPull = true;
+    await sync();
+    toast("Reloaded from the server. This device now matches your other devices.");
+  }
+  async function toggleEmailReset() {
+    if (!navigator.onLine) return toast("Connect to the internet to change this.", "error");
+    if (settings().strictVault) { saveSettings({ strictVault: false }); store.set("escrow", 0); await ensureEscrow(); return toast("A forgotten password can now be reset by email."); }
+    const res = await escrow("escrow-clear");
+    if (!res || !res.ok) return toast("Couldn't change this. Try again.", "error");
+    store.set("escrow", 0);
+    saveSettings({ strictVault: true });
+    toast("Done. Keep your recovery key safe: it is now the only way back in.");
+  }
 
-    const accRows = rows("accounts").sort((a, b) => (a.archived - b.archived) || bySort(a, b)).map(a => h("button", { type: "button", class: "row", on: { click: () => accountSheet(a) } },
-      h("span", { class: "dot acc-dot k-" + (KIND_ICON[a.kind] ? a.kind : "cash") }, icon(KIND_ICON[a.kind] || "cash", "ico sm")),
-      h("span", { class: "row-main" }, h("span", { class: "row-title" }, a.name), h("span", { class: "row-sub" }, [KIND_LABEL[a.kind], a.currency, a.archived ? "Hidden" : null].filter(Boolean).join(" · "))),
-      h("span", { class: "row-end" }, fmt(bal.get(a.id) || 0, a.currency))));
-    out.append(group("Accounts", ...accRows, h("button", { type: "button", class: "row-btn", on: { click: () => accountSheet(null) } }, "Add account")));
+  const SET_DRAW = {
+    you() {
+      const pending = S.outbox.length;
+      const armed = S.armed === "signout";
+      const profs = profiles();
+      if (ADMIN.allowed === null) checkAdmin();
+      const nameIn = h("input", { id: "s-name", class: "input", maxlength: "40", autocomplete: "name", placeholder: "e.g. Alex", value: settings().name, "aria-label": "Your name",
+        on: { change: e => { const v = e.target.value.trim().replace(/\s+/g, " ").slice(0, 40); saveSettings({ name: v }); toast("Name saved."); } } });
+      return [
+        setGroup("Profile",
+          h("div", { class: "sx-field" }, h("label", { for: "s-name", class: "row-title" }, "Your name"), nameIn, h("span", { class: "row-sub wrap" }, "Shown on the private pages you share")),
+          h("div", { class: "row" }, setIco("mail", "#3b74d0"), setText(S.email || "Signed in", "Your data syncs to every device you sign in on")),
+          setNav("people", "#7a5cd6", "Profiles", "Use more than one login on this phone", profilesSheet, profs.length > 1 ? String(profs.length) : "")),
+        setGroup("Sync",
+          h("button", { type: "button", class: "row sx-nav", on: { click: () => sync() } }, setIco("sync", "#0d7a59"),
+            setText(!navigator.onLine ? "Offline" : S.syncError ? "Couldn't sync" : pending ? `${pending} changes waiting` : "Up to date", S.syncedAt ? `Last synced ${ago(S.syncedAt)}` : "Not synced yet"),
+            h("span", { class: "sx-val" }, "Sync now"))),
+        ADMIN.allowed ? setGroup("Admin", setNav("shield", "#b8892a", "Admin dashboard", "Users, activity and server health", () => go("admin"))) : null,
+        setGroup("Account",
+          h("button", { type: "button", class: "row-btn danger", on: { click: () => { if (armed) signOut(); else { S.armed = "signout"; render(); } } } },
+            armed ? (pending ? `Sign out and lose ${pending} unsynced changes?` : "Tap again to sign out") : "Sign out"),
+          h("button", { type: "button", class: "row-btn danger", on: { click: deleteAccountSheet } }, "Delete account"))
+      ];
+    },
+    money() {
+      const st = settings(), ss = storedSettings();
+      const count = n => n ? String(n) : "";
+      const live = rows("accounts").filter(o => !o.archived).sort(bySort);
+      const sal = rows("rules").find(x => x.active && isSalaryRule(x));
+      const quickOn = !!store.get("quickToken", null);
+      return [
+        setGroup("Your money",
+          setNav("bank", "#3b74d0", "Accounts", null, () => settingsOpen("accounts"), count(live.length)),
+          setNav("tag", "#c14a87", "Categories", null, () => settingsOpen("categories"), count(rows("categories").length)),
+          setNav("work", "#2e9e6b", "Salary", null, salarySheet, sal && acc(sal.account_id) ? fmt(Number(sal.amount), sal.currency || acc(sal.account_id).currency, { whole: true }) : "Off"),
+          setNav("repeat", "#7a5cd6", "Repeating and bills", null, () => settingsOpen("repeat"), count(rows("rules").length)),
+          setNav("coin", "#b07d12", "Investments", null, portfolioSheet, count(holdings().length)),
+          setNav("globe", "#c2571a", "Currency and rates", null, () => settingsOpen("currency"), mainCur())),
+        setGroup("When you add an entry",
+          h("label", { class: "row" }, setIco("cash", "#0d7a59"), setText("Pay from by default", "The account picked first when you add an expense"),
+            h("select", { id: "s-defacc", class: "input mini-select", "aria-label": "Pay from by default", on: { change: e => saveSettings({ defAcc: e.target.value || "" }) } },
+              h("option", { value: "", selected: !ss.defAcc }, tr("Last used")),
+              ...live.map(o => accOpt(o, ss.defAcc === o.id, false)))),
+          setSwitch("note", "#5b7083", "Ask for a note", st.noteRequired ? "On. Choose which categories ask for a note in Categories" : "Off. Notes are always optional", st.noteRequired, () => saveSettings({ noteRequired: !settings().noteRequired })),
+          setNav("phone", "#3b74d0", "Add without opening the app", quickOn ? "On. Tap to see the setup or turn it off" : "Tap the back of your iPhone or say “Hey Siri, Add expense”", () => quickSheet()))
+      ];
+    },
+    app() {
+      const ss = storedSettings();
+      const flip = k => () => saveSettings({ [k]: !storedSettings()[k] });
+      return [
+        setGroup("Look",
+          setChoice("sun", "#7a5cd6", "Theme", [["system", "Automatic", "phone"], ["light", "Light", "sun"], ["dark", "Dark", "moon"]], themePref(), setTheme),
+          setChoice("globe", "#0d7a59", "Language", Object.entries(LANGS), LANG, setLang),
+          setSwitch("eyeOff", "#5b7083", "Start with amounts hidden", "Handy in public. Tap the eye at the top to show them.", ss.hideOnStart, flip("hideOnStart"))),
+        reminderGroup(setGroup),
+        setGroup("Checks and alerts",
+          setSwitch("bell", "#c03e2d", "Budget alerts", "Tell me when a category reaches 80% and 100% of its budget", !ss.budgetAlertsOff, flip("budgetAlertsOff")),
+          setSwitch("cash", "#0d7a59", "Weekly cash count", "Every Sunday, a quick check that the cash in the app matches your pocket", !ss.cashCheckOff, flip("cashCheckOff")),
+          setSwitch("piggy", "#c14a87", "Month-end check", "At the end of each month, ask if your money is still right and offer to move what's left to savings", !ss.monthCheckOff, flip("monthCheckOff")),
+          setSwitch("mail", "#3b74d0", "Monthly report by email", "A summary of last month, sent when you open the app on or after the 1st", !ss.reportOff, flip("reportOff")))
+      ];
+    },
+    safety() {
+      const st = settings();
+      const locked = !!lockCfg();
+      const fileInput = h("input", { id: "s-restore", type: "file", accept: "application/json,.json", class: "vh", tabindex: "-1", "aria-hidden": "true", on: { change: onRestoreFile } });
+      const importInput = h("input", { id: "s-import", type: "file", accept: ".csv,text/csv", class: "vh", tabindex: "-1", "aria-hidden": "true", on: { change: onImportFile } });
+      return [
+        setGroup("Security",
+          setSwitch("lock", "#0d7a59", "App lock", lockSupported() ? "Ask for Face ID or your passcode when the app opens" : "Not available in this browser", locked, () => (locked ? disableLock() : enableLock()), !lockSupported()),
+          isOAuth() ? null : setNav("lock", "#5b7083", "Change password", null, passwordSheet),
+          setSwitch("mail", "#3b74d0", "Reset password by email", st.strictVault ? "Off: only your recovery key can restore your data" : "On: a forgotten password can be reset without losing data", !st.strictVault, toggleEmailReset),
+          setNav("shield", "#b07d12", "Recovery key", "Create a new key if you lost the old one", newRecoveryKey),
+          setNav("eye", "#7a5cd6", "Privacy and your data", "What is stored and who can see it", privacySheet),
+          ADMIN.allowed ? setSwitch("chat", "#c2571a", "Let Claude read my data", st.claudeShare ? "On: a readable copy of your data is kept for Claude, only on your account" : "Off: your data stays encrypted on your phone", st.claudeShare, () => setClaudeShare(!settings().claudeShare)) : null),
+        setGroup("Backup",
+          S.restore ? h("div", { class: "row" }, h("span", { class: "row-main" }, h("span", { class: "row-title" }, `Restore ${S.restore.length} records?`), h("span", { class: "row-sub" }, "Records with the same ID are replaced."))) : null,
+          S.restore ? h("button", { type: "button", class: "row-btn", on: { click: () => { const items = S.restore; S.restore = null; putMany(items); toast("Backup restored."); } } }, "Restore now") : null,
+          S.restore ? h("button", { type: "button", class: "row-btn danger", on: { click: () => { S.restore = null; render(); } } }, "Cancel") : null,
+          setNav("down", "#0d7a59", "Download a backup", null, exportBackup),
+          setNav("sync", "#3b74d0", "Restore from a backup", null, () => (document.getElementById("s-restore") || fileInput).click()),
+          setNav("list", "#7a5cd6", "Export spending (CSV)", null, exportCsv),
+          setNav("plus", "#c14a87", "Import entries from a CSV file", null, () => (document.getElementById("s-import") || importInput).click()),
+          fileInput, importInput)
+      ];
+    },
+    help() {
+      return [
+        setGroup("Learn the app",
+          setNav("help", "#3b74d0", "How each screen works", null, helpSheet),
+          setNav("star", "#b07d12", "What's new", null, () => whatsNewSheet(true)),
+          setNav("home", "#7a5cd6", "Show the tour again", null, () => { for (const v of Object.keys(TOURS)) store.set("tour:" + v, 0); saveSettings({ tourSeen: [] }); go("home"); setTimeout(() => startTour("home"), 500); })),
+        setGroup("App updates",
+          h("div", { class: "row" }, setIco("chip", "#5b7083"), setText(`Version ${VERSION}`, "Updates install by themselves when you open the app")),
+          h("button", { type: "button", class: "row-btn", on: { click: checkUpdate } }, "Check for updates now"),
+          h("button", { type: "button", class: "row-btn", on: { click: refreshApp } }, "Refresh the app"),
+          h("button", { type: "button", class: "row-btn", on: { click: reloadAll } }, "Reload everything from the server"),
+          h("p", { class: "hint group-note" }, "Refresh the app clears saved app files on this device and loads the newest ones. Your data stays.")),
+        setGroup("Diagnostics",
+          h("button", { type: "button", class: "row sx-nav sx-fold" + (S.setDiag ? " open" : ""), "aria-expanded": String(!!S.setDiag), on: { click: () => { S.setDiag = !S.setDiag; render(); } } }, setIco("chip", "#334155"), setText("Details for support", "Never includes your amounts, notes or names"), icon("fwd", "ico sm")),
+          S.setDiag ? diagRows().map(([k, v]) => h("div", { class: "row diag-row" }, h("span", { class: "row-main" }, h("span", { class: "row-title" }, k)), h("span", { class: "row-end" }, v))) : null,
+          h("button", { type: "button", class: "row-btn", on: { click: copyDiag } }, "Copy diagnostics")),
+        h("p", { class: "hint sx-note" }, "To improve the app, it counts when you open it and which screens and buttons you use. It never sends your amounts, notes, names or accounts."),
+        h("div", { class: "set-foot" }, h("img", { src: "icons/icon-192-c.png", alt: "" }), h("strong", null, ...brandMark()), legalLinks("set-legal"))
+      ];
+    },
+    accounts() {
+      const bal = balances();
+      const list = rows("accounts").sort((a, b) => (a.archived - b.archived) || bySort(a, b)).map(a => h("button", { type: "button", class: "row", on: { click: () => accountSheet(a) } },
+        h("span", { class: "dot acc-dot k-" + (KIND_ICON[a.kind] ? a.kind : "cash") }, icon(KIND_ICON[a.kind] || "cash", "ico sm")),
+        h("span", { class: "row-main" }, h("span", { class: "row-title" }, a.name), h("span", { class: "row-sub" }, [KIND_LABEL[a.kind], a.currency, a.archived ? "Hidden" : null].filter(Boolean).join(" · "))),
+        h("span", { class: "row-end" }, fmt(bal.get(a.id) || 0, a.currency))));
+      return [setGroup("Accounts", ...list, h("button", { type: "button", class: "row-btn", on: { click: () => accountSheet(null) } }, "Add account"))];
+    },
+    categories() {
+      const notePill = c => {
+        if (!settings().noteRequired || isSalaryCat(c)) return null;
+        const asks = !noteSkipSet().has(c.id);
+        return h("button", { type: "button", class: "note-pill" + (asks ? " on" : ""), role: "switch", "aria-checked": String(asks), "aria-label": `${tr("Ask for a note")}: ${tr(c.name)}`, on: { click: () => { const set = noteSkipSet(); if (asks) set.add(c.id); else set.delete(c.id); saveSettings({ noteSkip: [...set] }); } } },
+          icon(asks ? "check" : "note", "ico sm"), h("span", null, "Note"));
+      };
+      const catRows = kind => rows("categories").filter(c => c.kind === kind).sort(bySort).map(c => h("div", { class: "cat-line" }, h("button", { type: "button", class: "row", on: { click: () => categorySheet(c) } },
+        h("span", { class: "dot", style: { background: c.color } }, catGlyph(c, "ico sm")),
+        h("span", { class: "row-main" }, h("span", { class: "row-title" }, c.name), h("span", { class: "row-sub" }, kind === "expense" ? [groupInfo(groupOf(c)).name, Number(c.budget) ? `${money(Number(c.budget), { whole: true })} a month` : null].filter(Boolean).join(" · ") : "Income"))), notePill(c)));
+      const catSugs = kind => { const list = missingDefaultCats(kind); return list.length ? h("div", { class: "cat-sugs" }, h("span", { class: "cat-sugs-h" }, "Ready-made categories you can add"), h("div", { class: "chips wrap" }, list.map(d => h("button", { type: "button", class: "chip cat-sug", style: { "--c": d.color }, on: { click: () => { addDefaultCat(d); toast(`${tr(d.name)} ${tr("added to your categories.")}`); } } }, icon("plus", "ico sm"), h("span", null, d.name))))) : null; };
+      return [
+        setGroup("Spending categories", ...catRows("expense"), catSugs("expense"), h("button", { type: "button", class: "row-btn", on: { click: () => categorySheet(null, "expense") } }, "Add category")),
+        setGroup("Income categories", ...catRows("income"), catSugs("income"), h("button", { type: "button", class: "row-btn", on: { click: () => categorySheet(null, "income") } }, "Add category"))
+      ];
+    },
+    repeat() {
+      const rules = rows("rules").sort((a, b) => a.day - b.day);
+      return [setGroup("Every month",
+        rules.length ? rules.map(r => {
+          const c = cat(r.category_id);
+          return h("button", { type: "button", class: "row", on: { click: () => isBill(r) ? billSheet(r) : ruleSheet(r) } },
+            h("span", { class: "dot", style: { background: c ? c.color : "#5b7083" } }, String(r.day)),
+            h("span", { class: "row-main" }, h("span", { class: "row-title" }, [c ? c.name : "Entry", r.note].filter(Boolean).join(" · ")), h("span", { class: "row-sub" }, r.active ? `Next on ${dayLabel(r.next_on)}` : "Paused")),
+            h("span", { class: "row-end" + (r.kind === "income" ? " pos" : "") }, (r.kind === "income" ? "+" : "−") + fmt(Number(r.amount), r.currency)));
+        }) : h("p", { class: "empty" }, "Nothing repeats yet. Turn on “Repeat every month” when you add rent, salary or a subscription."),
+        h("button", { type: "button", class: "row-btn", on: { click: () => billSheet(null) } }, "Add a bill with a reminder"),
+        h("button", { type: "button", class: "row-btn", on: { click: salarySheet } }, salaryOn() ? "Change my salary" : "Add my salary every month"))];
+    },
+    currency() { return [currencyGroup(setGroup)]; }
+  };
 
-    const notePill = c => {
-      if (!settings().noteRequired || isSalaryCat(c)) return null;
-      const asks = !noteSkipSet().has(c.id);
-      return h("button", { type: "button", class: "note-pill" + (asks ? " on" : ""), role: "switch", "aria-checked": String(asks), "aria-label": `${tr("Ask for a note")}: ${tr(c.name)}`, on: { click: () => { const set = noteSkipSet(); if (asks) set.add(c.id); else set.delete(c.id); saveSettings({ noteSkip: [...set] }); } } },
-        icon(asks ? "check" : "note", "ico sm"), h("span", null, "Note"));
-    };
-    const catRows = kind => rows("categories").filter(c => c.kind === kind).sort(bySort).map(c => h("div", { class: "cat-line" }, h("button", { type: "button", class: "row", on: { click: () => categorySheet(c) } },
-      h("span", { class: "dot", style: { background: c.color } }, catGlyph(c, "ico sm")),
-      h("span", { class: "row-main" }, h("span", { class: "row-title" }, c.name), h("span", { class: "row-sub" }, kind === "expense" ? [groupInfo(groupOf(c)).name, Number(c.budget) ? `${money(Number(c.budget), { whole: true })} a month` : null].filter(Boolean).join(" · ") : "Income"))), notePill(c)));
-    out.append(group("Notes",
-      h("div", { class: "row" }, h("span", { class: "dot neutral" }, icon("note", "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Ask for a note"), h("span", { class: "row-sub wrap" }, settings().noteRequired ? "Only categories with a green Note switch ask for one. Tap a switch to change it." : "Off. Notes are always optional.")),
-        h("button", { type: "button", class: "switch", role: "switch", "aria-checked": String(settings().noteRequired), "aria-label": "Ask for a note", on: { click: () => saveSettings({ noteRequired: !settings().noteRequired }) } }, h("span", { class: "knob" })))));
-    const catSugs = kind => { const list = missingDefaultCats(kind); return list.length ? h("div", { class: "cat-sugs" }, h("span", { class: "cat-sugs-h" }, "Ready-made categories you can add"), h("div", { class: "chips wrap" }, list.map(d => h("button", { type: "button", class: "chip cat-sug", style: { "--c": d.color }, on: { click: () => { addDefaultCat(d); toast(`${tr(d.name)} ${tr("added to your categories.")}`); } } }, icon("plus", "ico sm"), h("span", null, d.name))))) : null; };
-    out.append(group("Spending categories", ...catRows("expense"), catSugs("expense"), h("button", { type: "button", class: "row-btn", on: { click: () => categorySheet(null, "expense") } }, "Add category")));
-    out.append(group("Income categories", ...catRows("income"), catSugs("income"), h("button", { type: "button", class: "row-btn", on: { click: () => categorySheet(null, "income") } }, "Add category")));
-
-    const rules = rows("rules").sort((a, b) => a.day - b.day);
-    out.append(group("Every month",
-      rules.length ? rules.map(r => {
-        const c = cat(r.category_id);
-        return h("button", { type: "button", class: "row", on: { click: () => isBill(r) ? billSheet(r) : ruleSheet(r) } },
-          h("span", { class: "dot", style: { background: c ? c.color : "#5b7083" } }, String(r.day)),
-          h("span", { class: "row-main" }, h("span", { class: "row-title" }, [c ? c.name : "Entry", r.note].filter(Boolean).join(" · ")), h("span", { class: "row-sub" }, r.active ? `Next on ${dayLabel(r.next_on)}` : "Paused")),
-          h("span", { class: "row-end" + (r.kind === "income" ? " pos" : "") }, (r.kind === "income" ? "+" : "−") + fmt(Number(r.amount), r.currency)));
-      }) : h("p", { class: "empty" }, "Nothing repeats yet. Turn on “Repeat every month” when you add rent, salary or a subscription."),
-      h("button", { type: "button", class: "row-btn", on: { click: () => billSheet(null) } }, "Add a bill with a reminder"),
-      h("button", { type: "button", class: "row-btn", on: { click: salarySheet } }, salaryOn() ? "Change my salary" : "Add my salary every month")));
-
-    const nameIn = h("input", { id: "s-name", class: "input", maxlength: "40", autocomplete: "name", placeholder: "e.g. Alex", value: st.name, "aria-label": "Your name",
-      on: { change: e => { const v = e.target.value.trim().replace(/\s+/g, " ").slice(0, 40); saveSettings({ name: v }); toast("Name saved."); } } });
-    if (ADMIN.allowed === null) checkAdmin();
-    if (ADMIN.allowed) out.append(group("Admin", h("button", { type: "button", class: "row", on: { click: () => go("admin") } },
-      h("span", { class: "dot gold" }, icon("shield", "ico sm")),
-      h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Admin dashboard"), h("span", { class: "row-sub" }, "Users, activity and server health")),
-      icon("fwd"))));
-    out.append(reminderGroup(group));
-    const quickOn = !!store.get("quickToken", null);
-    out.append(group("Quick add",
-      h("button", { type: "button", class: "row", on: { click: () => quickSheet() } }, h("span", { class: "dot neutral" }, icon("plus", "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Add without opening the app"), h("span", { class: "row-sub wrap" }, quickOn ? "On. Tap to see the setup or turn it off" : "Tap the back of your iPhone or say “Hey Siri, Add expense”")), icon("fwd"))));
-
-    out.append(group("Your name", h("div", { class: "row" }, h("span", { class: "row-main" }, nameIn, h("span", { class: "row-sub", style: { marginTop: "6px" } }, "Shown on the private pages you share")))),
-      group("Signed in as", h("div", { class: "row" }, h("span", { class: "dot neutral" }, icon("mail", "ico sm")), h("span", { class: "row-main" }, h("span", { class: "row-title" }, S.email || "Signed in"), h("span", { class: "row-sub" }, "Your data syncs to every device you sign in on")))));
-
-    const fileInput = h("input", { id: "s-restore", type: "file", accept: "application/json,.json", class: "vh", on: { change: onRestoreFile } });
-    const importInput = h("input", { id: "s-import", type: "file", accept: ".csv,text/csv", class: "vh", on: { change: onImportFile } });
-    const dataKids = [
-      h("button", { type: "button", class: "row-btn", on: { click: exportCsv } }, "Export spending (CSV)"),
-      h("button", { type: "button", class: "row-btn", on: { click: exportBackup } }, "Download a backup"),
-      h("button", { type: "button", class: "row-btn", on: { click: () => (document.getElementById("s-restore") || fileInput).click() } }, "Restore from a backup"),
-      h("button", { type: "button", class: "row-btn", on: { click: () => (document.getElementById("s-import") || importInput).click() } }, "Import entries from a CSV file"),
-      fileInput, importInput
-    ];
-    if (S.restore) {
-      dataKids.push(h("div", { class: "row" }, h("span", { class: "row-main" }, h("span", { class: "row-title" }, `Restore ${S.restore.length} records?`), h("span", { class: "row-sub" }, "Records with the same ID are replaced."))),
-        h("button", { type: "button", class: "row-btn", on: { click: () => { const items = S.restore; S.restore = null; putMany(items); toast("Backup restored."); } } }, "Restore now"),
-        h("button", { type: "button", class: "row-btn danger", on: { click: () => { S.restore = null; render(); } } }, "Cancel"));
-    }
-    out.append(group("Your data", ...dataKids));
-
-    const armed = S.armed === "signout";
-    const locked = !!lockCfg();
-    const nav = (title, sub, fn, ic) => h("button", { type: "button", class: "row", on: { click: fn } }, h("span", { class: "dot neutral" }, icon(ic, "ico sm")), h("span", { class: "row-main" }, h("span", { class: "row-title" }, title), sub ? h("span", { class: "row-sub" }, sub) : null), icon("fwd"));
-    out.append(group("Email",
-      h("div", { class: "row" }, h("span", { class: "dot neutral" }, icon("mail", "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Monthly report by email"), h("span", { class: "row-sub wrap" }, storedSettings().reportOff ? "Off" : "A summary of last month, sent when you open the app on or after the 1st")),
-        h("button", { type: "button", class: "switch", role: "switch", "aria-checked": String(!storedSettings().reportOff), "aria-label": "Monthly report by email", on: { click: () => saveSettings({ reportOff: !storedSettings().reportOff }) } }, h("span", { class: "knob" })))));
-    out.append(group("Checks and alerts",
-      h("div", { class: "row" }, h("span", { class: "dot neutral" }, icon("piggy", "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Month-end check"), h("span", { class: "row-sub wrap" }, storedSettings().monthCheckOff ? "Off" : "At the end of each month, ask if your money is still right and offer to move what's left to savings")),
-        h("button", { type: "button", class: "switch", role: "switch", "aria-checked": String(!storedSettings().monthCheckOff), "aria-label": "Month-end check", on: { click: () => saveSettings({ monthCheckOff: !storedSettings().monthCheckOff }) } }, h("span", { class: "knob" }))),
-      h("div", { class: "row" }, h("span", { class: "dot neutral" }, icon("cash", "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Weekly cash count"), h("span", { class: "row-sub wrap" }, storedSettings().cashCheckOff ? "Off" : "Every Sunday, a quick check that the cash in the app matches your pocket")),
-        h("button", { type: "button", class: "switch", role: "switch", "aria-checked": String(!storedSettings().cashCheckOff), "aria-label": "Weekly cash count", on: { click: () => saveSettings({ cashCheckOff: !storedSettings().cashCheckOff }) } }, h("span", { class: "knob" }))),
-      h("div", { class: "row" }, h("span", { class: "dot neutral" }, icon("bell", "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Budget alerts"), h("span", { class: "row-sub wrap" }, storedSettings().budgetAlertsOff ? "Off" : "Tell me when a category reaches 80% and 100% of its budget")),
-        h("button", { type: "button", class: "switch", role: "switch", "aria-checked": String(!storedSettings().budgetAlertsOff), "aria-label": "Budget alerts", on: { click: () => saveSettings({ budgetAlertsOff: !storedSettings().budgetAlertsOff }) } }, h("span", { class: "knob" })))));
-    out.append(group("Entries",
-      h("button", { type: "button", class: "row", on: { click: () => settingsOpen("categories") } }, h("span", { class: "dot neutral" }, icon("note", "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Notes on entries"), h("span", { class: "row-sub wrap" }, settings().noteRequired ? "On. Choose which categories ask for a note in Categories" : "Off. Notes are always optional")),
-        icon("fwd", "ico sm"))));
-    out.append(group("Help",
-      h("button", { type: "button", class: "row-btn", on: { click: () => { for (const v of Object.keys(TOURS)) store.set("tour:" + v, 0); saveSettings({ tourSeen: [] }); go("home"); setTimeout(() => startTour("home"), 500); } } }, "Show the tour again"),
-      h("button", { type: "button", class: "row-btn", on: { click: helpSheet } }, "How each screen works"),
-      h("button", { type: "button", class: "row-btn", on: { click: () => whatsNewSheet(true) } }, "What's new"),
-      h("p", { class: "hint group-note" }, "To improve the app, it counts when you open it and which screens and buttons you use. It never sends your amounts, notes, names or accounts.")));
-    out.append(group("Language", ...Object.entries(LANGS).map(([code, name]) => h("button", { type: "button", class: "row set-pick" + (code === LANG ? " on" : ""), "aria-pressed": String(code === LANG), on: { click: () => setLang(code) } },
-      h("span", { class: "dot neutral lang-dot" }, code.toUpperCase()), h("span", { class: "row-main" }, h("span", { class: "row-title" }, name)), code === LANG ? icon("check", "ico sm pick-check") : null))));
-    out.append(group("Security",
-      h("div", { class: "row" }, h("span", { class: "dot neutral" }, icon("shield", "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, "App lock"), h("span", { class: "row-sub" }, lockSupported() ? "Ask for Face ID or your passcode when the app opens" : "Not available in this browser")),
-        h("button", { type: "button", class: "switch", role: "switch", "aria-checked": String(locked), "aria-label": "App lock", disabled: !lockSupported(), on: { click: () => (locked ? disableLock() : enableLock()) } }, h("span", { class: "knob" }))),
-      isOAuth() ? null : nav("Change password", null, passwordSheet, "lock"),
-      h("div", { class: "row" }, h("span", { class: "dot neutral" }, icon("mail", "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Reset password by email"), h("span", { class: "row-sub wrap" }, st.strictVault ? "Off: only your recovery key can restore your data" : "On: a forgotten password can be reset without losing data")),
-        h("button", { type: "button", class: "switch", role: "switch", "aria-checked": String(!st.strictVault), "aria-label": "Reset password by email", on: { click: async () => {
-          if (!navigator.onLine) return toast("Connect to the internet to change this.", "error");
-          if (st.strictVault) { saveSettings({ strictVault: false }); store.set("escrow", 0); await ensureEscrow(); return toast("A forgotten password can now be reset by email."); }
-          const res = await escrow("escrow-clear");
-          if (!res || !res.ok) return toast("Couldn't change this. Try again.", "error");
-          store.set("escrow", 0);
-          saveSettings({ strictVault: true });
-          toast("Done. Keep your recovery key safe: it is now the only way back in.");
-        } } }, h("span", { class: "knob" }))),
-      nav("Recovery key", "Create a new key if you lost the old one", newRecoveryKey, "shield"),
-      nav("Privacy and your data", "What is stored and who can see it", privacySheet, "eye"),
-      ADMIN.allowed ? h("div", { class: "row" }, h("span", { class: "dot neutral" }, icon("chat", "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Let Claude read my data"), h("span", { class: "row-sub wrap" }, st.claudeShare ? "On: a readable copy of your data is kept for Claude, only on your account" : "Off: your data stays encrypted on your phone")),
-        h("button", { type: "button", class: "switch", role: "switch", "aria-checked": String(st.claudeShare), "aria-label": "Let Claude read my data", on: { click: () => setClaudeShare(!st.claudeShare) } }, h("span", { class: "knob" }))) : null));
-    out.append(group("Account",
-      h("div", { class: "row" }, h("span", { class: "row-main" }, h("span", { class: "row-title" }, S.email || "Signed in"), h("span", { class: "row-sub" }, "Your data syncs to every device you sign in on"))),
-      h("button", { type: "button", class: "row-btn danger", on: { click: () => { if (armed) signOut(); else { S.armed = "signout"; render(); } } } },
-        armed ? (pending ? `Sign out and lose ${pending} unsynced changes?` : "Tap again to sign out") : "Sign out"),
-      h("button", { type: "button", class: "row-btn danger", on: { click: deleteAccountSheet } }, "Delete account")));
-    const theme = themePref();
-    const ss = storedSettings();
-    out.append(group("Appearance",
-      ...[["system", "Match my phone", "Light or dark, like the rest of your phone", "phone"], ["light", "Light", "Always light", "sun"], ["dark", "Dark", "Always dark", "moon"]].map(([k, t, sub, ic]) => h("button", { type: "button", class: "row set-pick" + (theme === k ? " on" : ""), "aria-pressed": String(theme === k), on: { click: () => setTheme(k) } },
-        h("span", { class: "dot neutral" }, icon(ic, "ico sm")), h("span", { class: "row-main" }, h("span", { class: "row-title" }, t), h("span", { class: "row-sub" }, sub)), theme === k ? icon("check", "ico sm pick-check") : null)),
-      h("div", { class: "row" }, h("span", { class: "dot neutral" }, icon("eyeOff", "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Start with amounts hidden"), h("span", { class: "row-sub wrap" }, "Handy in public. Tap the eye at the top to show them.")),
-        h("button", { type: "button", class: "switch", role: "switch", "aria-checked": String(!!ss.hideOnStart), "aria-label": "Start with amounts hidden", on: { click: () => saveSettings({ hideOnStart: !ss.hideOnStart }) } }, h("span", { class: "knob" })))));
-    const liveAccs = rows("accounts").filter(o => !o.archived).sort(bySort);
-    out.append(group("Defaults",
-      h("label", { class: "row" }, h("span", { class: "dot neutral" }, icon("cash", "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Pay from by default"), h("span", { class: "row-sub wrap" }, "The account picked first when you add an expense")),
-        h("select", { id: "s-defacc", class: "input mini-select", "aria-label": "Pay from by default", on: { change: e => saveSettings({ defAcc: e.target.value || "" }) } },
-          h("option", { value: "", selected: !ss.defAcc }, tr("Last used")),
-          ...liveAccs.map(o => accOpt(o, ss.defAcc === o.id, false))))));
-    out.append(group("Advanced",
-      h("div", { class: "row" }, h("span", { class: "dot neutral" }, icon("chip", "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, `Version ${VERSION}`), h("span", { class: "row-sub wrap" }, "Updates install by themselves when you open the app"))),
-      h("button", { type: "button", class: "row-btn", on: { click: checkUpdate } }, "Check for updates now"),
-      h("button", { type: "button", class: "row-btn", on: { click: async () => {
-        if (!navigator.onLine) return toast("Connect to the internet to reload your data.", "error");
-        if (S.outbox.length) await flush().catch(() => { });
-        S.fullPull = true;
-        await sync();
-        toast("Reloaded from the server. This device now matches your other devices.");
-      } } }, "Reload everything from the server"),
-      h("button", { type: "button", class: "row-btn", on: { click: refreshApp } }, "Refresh the app"),
-      h("p", { class: "hint group-note" }, "Refresh the app clears saved app files on this device and loads the newest ones. Your data stays.")));
-    out.append(group("Diagnostics", ...diagRows().map(([k, v]) => h("div", { class: "row diag-row" }, h("span", { class: "row-main" }, h("span", { class: "row-title" }, k)), h("span", { class: "row-end" }, v))),
-      h("button", { type: "button", class: "row-btn", on: { click: copyDiag } }, "Copy diagnostics"),
-      h("p", { class: "hint group-note" }, "Diagnostics never include your amounts, notes or names. Send them to support if something looks wrong.")));
-
-    const sections = [...out.children].filter(el => el.dataset && el.dataset.key);
-    const pushOn = PUSH.state === "on";
-    const lockOn = !!lockCfg();
-    const count = n => n ? String(n) : "";
-    const PAGES = [
-      { id: "profile", t: "Profile", keys: ["Your name", "Signed in as"] },
-      { id: "accounts", t: "Accounts", ic: "bank", c: "#3b74d0", keys: ["Accounts"], v: count(rows("accounts").filter(o => !o.archived).length), sec: "Money" },
-      { id: "categories", t: "Categories", ic: "tag", c: "#c14a87", keys: ["Notes", "Spending categories", "Income categories"], v: count(rows("categories").length), sec: "Money" },
-      { id: "invest", t: "Investments", ic: "coin", c: "#c99a1c", fn: portfolioSheet, v: holdings().length ? String(holdings().length) : "", sec: "Money" },
-      { id: "salary", t: "Salary", ic: "work", c: "#2e9e6b", fn: salarySheet, v: (() => { const r = rows("rules").find(x => x.active && isSalaryRule(x)); return r && acc(r.account_id) ? fmt(Number(r.amount), r.currency || acc(r.account_id).currency, { whole: true }) : tr("Off"); })(), sec: "Money" },
-      { id: "repeat", t: "Repeating and bills", ic: "repeat", c: "#7a5cd6", keys: ["Every month"], v: count(rows("rules").length), sec: "Money" },
-      { id: "currency", t: "Currency and rates", ic: "coin", c: "#d4a23c", keys: ["Currency"], v: mainCur(), sec: "Money" },
-      { id: "appearance", t: "Appearance", ic: "sun", c: "#2f74c9", keys: ["Appearance"], v: tr(theme === "light" ? "Light" : theme === "dark" ? "Dark" : "Automatic"), sec: "App" },
-      { id: "language", t: "Language", ic: "globe", c: "#0d7a59", keys: ["Language"], v: LANGS[LANG], sec: "App" },
-      { id: "notifications", t: "Notifications", ic: "bell", c: "#e0534a", keys: ["Daily reminder", "Email"], v: pushOn ? (PUSH.time || "21:00") : tr("Off"), sec: "App" },
-      { id: "quick", t: "Add without opening the app", ic: "plus", c: "#0f8a6c", fn: () => quickSheet(), v: store.get("quickToken", null) ? tr("On") : "", sec: "App" },
-      { id: "entries", t: "Entries and defaults", ic: "note", c: "#5b7083", keys: ["Checks and alerts", "Entries", "Defaults"], sec: "App" },
-      { id: "security", t: "Security", ic: "shield", c: "#1f7a5c", keys: ["Security"], v: lockOn ? tr("Locked") : "", sec: "Privacy and data" },
-      { id: "data", t: "Sync and backup", ic: "sync", c: "#3b74d0", keys: ["Sync", "Your data"], v: S.outbox.length ? `${S.outbox.length} ${tr("waiting")}` : tr(navigator.onLine ? "Synced" : "Offline"), sec: "Privacy and data" },
-      { id: "privacy", t: "Privacy", ic: "eye", c: "#5b7083", fn: privacySheet, sec: "Privacy and data" },
-      { id: "help", t: "Help and tour", ic: "help", c: "#d4a23c", keys: ["Help"], sec: "Help" },
-      { id: "news", t: "What's new", ic: "star", c: "#e0534a", fn: () => whatsNewSheet(true), sec: "Help" },
-      { id: "advanced", t: "Advanced", ic: "chip", c: "#334155", keys: ["Advanced", "Diagnostics"], sec: "Help" },
-      { id: "admin", t: "Admin dashboard", ic: "users", c: "#b8892a", fn: () => go("admin"), sec: "Admin", only: () => ADMIN.allowed },
-      { id: "account", t: "Account", ic: "user", c: "#c03e2d", keys: ["Account"], v: "", sec: "Account" }
-    ].filter(p => !p.only || p.only());
-    const page = PAGES.find(p => p.id === S.setPage && p.keys);
-    if (page) {
-      const keep = sections.filter(el => page.keys.includes(el.dataset.key));
-      out.replaceChildren(
-        h("button", { type: "button", class: "back-row", on: { click: settingsBack } }, icon("back", "ico"), h("span", null, "Settings")),
-        ...keep);
-      out.classList.add("set-page");
-      shell.title.textContent = tr(page.t);
-      if (S.setFocus) { const k = S.setFocus; S.setFocus = null; requestAnimationFrame(() => { const el = [...document.querySelectorAll("main .group")].find(g => g.dataset.key === k); if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1600); } }); }
-      return out;
-    }
-    const openPage = p => { if (p.fn) return p.fn(); settingsOpen(p.id); };
-    const ico = p => h("span", { class: "set-ico", style: { "--c": p.c } }, icon(p.ic, "ico sm"));
-    const q = (S.setQuery || "").trim().toLowerCase();
-    const name = settings().name;
-    const syncTxt = !navigator.onLine ? tr("Offline") : S.syncError ? tr("Couldn't sync") : S.outbox.length ? `${S.outbox.length} ${tr("waiting")}` : tr("Up to date");
-    const txs = rows("transactions");
-    const since = [...txs.map(x => x.occurred_on), ...rows("accounts").map(a => String(a.created_at || "").slice(0, 10))].filter(d => DATE_RE.test(d)).sort()[0];
-    const profs = profiles();
-    const profile = h("section", { class: "set-card" },
-      h("span", { class: "set-holo", "aria-hidden": "true" }),
-      h("button", { type: "button", class: "set-card-main", on: { click: () => settingsOpen("profile") } },
-        h("span", { class: "set-card-top" },
-          h("span", { class: "set-avatar" }, (name || S.email || "?").trim().charAt(0).toUpperCase()),
-          h("span", { class: "set-who" }, h("strong", null, name || tr("Add your name")), h("small", null, S.email || ""),
-            h("span", { class: "set-sync" + (S.syncError || !navigator.onLine ? " bad" : S.outbox.length ? " wait" : "") }, h("i"), syncTxt)),
-          icon("fwd", "ico sm")),
-        h("span", { class: "set-card-stats" },
-          h("span", null, h("b", { class: "num" }, String(txs.length)), h("small", null, "Entries")),
-          h("span", null, h("b", { class: "num" }, String(rows("accounts").filter(a => !a.archived).length)), h("small", null, "Accounts")),
-          h("span", null, h("b", { class: "sm" }, since ? dfmt({ month: "short", year: "numeric" }).format(new Date(since + "T12:00:00")) : "—"), h("small", null, "Member since")))),
-      h("div", { class: "set-card-profs" },
-        h("small", null, profs.length > 1 ? "Profiles" : "One login"),
-        h("span", { class: "set-card-avas" }, profs.map((p, i) => h("button", { type: "button", class: "set-pava" + (p.uid === S.uid ? " me" : ""), "aria-label": p.uid === S.uid ? p.email : `${tr("Switch to")} ${p.email}`, on: { click: () => p.uid === S.uid ? profilesSheet() : switchProfile(p.uid) } }, profAva(p, i))),
-          profs.length < PROF_MAX ? h("button", { type: "button", class: "set-pava add", "aria-label": tr("Add a profile"), on: { click: profilesSheet } }, h("span", { class: "prof-ava add" }, icon("plus", "ico sm"))) : null)));
-    const search = h("label", { class: "set-search" }, icon("search", "ico sm"),
-      h("input", { id: "set-q", type: "search", class: "set-q", placeholder: tr("Search settings"), autocomplete: "off", value: S.setQuery || "", "aria-label": "Search settings", on: { input: e => { S.setQuery = e.target.value; render(); } } }),
-      q ? h("button", { type: "button", class: "set-q-x", "aria-label": "Clear", on: { click: () => { S.setQuery = ""; render(); } } }, icon("close", "ico sm")) : null);
-    const kids = [profile, search];
-    if (q) {
-      const hits = [];
-      const seen = new Set();
-      for (const p of PAGES) {
-        if (tr(p.t).toLowerCase().includes(q) || p.t.toLowerCase().includes(q)) { hits.push({ label: tr(p.t), where: tr(p.sec || "Settings"), go: () => { S.setQuery = ""; openPage(p); }, p }); seen.add(p.id + ":"); }
-        for (const el of sections.filter(g => p.keys && p.keys.includes(g.dataset.key))) {
-          for (const t of el.querySelectorAll(".row-title, .row-btn, .group-title")) {
-            const txt = t.textContent.trim();
-            if (!txt || !txt.toLowerCase().includes(q) || seen.has(p.id + ":" + txt)) continue;
-            seen.add(p.id + ":" + txt);
-            hits.push({ label: txt, where: tr(p.t), go: () => { S.setQuery = ""; S.setFocus = el.dataset.key; settingsOpen(p.id); }, p });
-          }
+  function settingsHits(q) {
+    const hits = [], seen = new Set();
+    for (const id of Object.keys(SET_DRAW)) {
+      const pg = SET_PAGES[id];
+      const where = pg ? pg[0] : SET_TABS.find(t => t[0] === id)[1];
+      for (const g of SET_DRAW[id]().filter(el => el && el.dataset.key)) {
+        for (const el of g.querySelectorAll(".row, .row-btn, .sx-choice, .sx-field")) {
+          const title = (el.querySelector(".row-title") || el).textContent.trim();
+          const key = where + ":" + title;
+          if (!title || seen.has(key) || !el.textContent.toLowerCase().includes(q)) continue;
+          seen.add(key);
+          hits.push({ title, where, go: () => { S.setFind = false; S.setQuery = ""; S.setFocus = g.dataset.key; settingsOpen(id); } });
         }
       }
-      kids.push(hits.length
-        ? h("section", { class: "card flush set-list" }, hits.slice(0, 30).map(x => h("button", { type: "button", class: "row", on: { click: x.go } }, ico(x.p), h("span", { class: "row-main" }, h("span", { class: "row-title" }, x.label), h("span", { class: "row-sub" }, x.where)), icon("fwd"))))
-        : h("p", { class: "empty" }, "No setting matches that."));
-      out.replaceChildren(...kids);
+    }
+    return hits;
+  }
+  function settingsTab(id) {
+    if (id === S.setTab) return;
+    const at = k => SET_TABS.findIndex(t => t[0] === k);
+    S.setDir = at(id) < at(S.setTab || "money") ? "prev" : "next";
+    S.setTab = id;
+    S.armed = null;
+    track("set", "tab_" + id);
+    render();
+    toTop();
+  }
+
+  function viewSettings() {
+    const page = SET_PAGES[S.setPage];
+    if (S.setFocus) {
+      const k = S.setFocus;
+      S.setFocus = null;
+      requestAnimationFrame(() => {
+        const el = [...document.querySelectorAll("main .group")].find(g => g.dataset.key === k);
+        if (!el) return;
+        el.scrollIntoView({ block: "center", behavior: "smooth" });
+        el.classList.add("flash");
+        setTimeout(() => el.classList.remove("flash"), 1600);
+      });
+    }
+    if (page) {
+      shell.title.textContent = tr(page[0]);
+      return h("div", { class: "stack sx sx-page", id: "sx-page-" + S.setPage },
+        h("button", { type: "button", class: "back-row", on: { click: settingsBack } }, icon("back", "ico"), h("span", null, "Settings")),
+        ...SET_DRAW[S.setPage]());
+    }
+    const tab = S.setTab = S.setTab || "money";
+    const name = settings().name;
+    const bad = S.syncError || !navigator.onLine;
+    const syncTxt = !navigator.onLine ? "Offline" : S.syncError ? "Couldn't sync" : S.outbox.length ? `${S.outbox.length} ${tr("waiting")}` : "Up to date";
+    const closeFind = () => { S.setFind = false; S.setQuery = ""; render(); };
+    const head = h("section", { class: "sx-head" },
+      S.setFind
+        ? h("div", { class: "sx-find", id: "sx-find" }, icon("search", "ico sm"),
+          h("input", { id: "set-q", type: "search", class: "set-q", placeholder: tr("Search settings"), autocomplete: "off", value: S.setQuery || "", "aria-label": "Search settings", on: { input: e => { S.setQuery = e.target.value; render(); }, keydown: e => { if (e.key === "Escape") closeFind(); } } }),
+          h("button", { type: "button", class: "sx-round", "aria-label": "Close", on: { click: closeFind } }, icon("close", "ico sm")))
+        : h("div", { class: "sx-me", id: "sx-me" },
+          h("button", { type: "button", class: "sx-id", on: { click: () => settingsTab("you") } },
+            h("span", { class: "set-avatar" }, (name || S.email || "?").trim().charAt(0).toUpperCase()),
+            h("span", { class: "sx-who" }, h("strong", null, name || tr("Add your name")), h("small", { class: bad ? "bad" : S.outbox.length ? "wait" : "" }, h("i", { "aria-hidden": "true" }), syncTxt))),
+          h("button", { type: "button", class: "sx-round", "aria-label": "Search settings", on: { click: () => { S.setFind = true; render(); const el = document.getElementById("set-q"); if (el) el.focus(); } } }, icon("search", "ico sm"))));
+    const move = e => {
+      const i = SET_TABS.findIndex(t => t[0] === S.setTab), n = SET_TABS.length;
+      const to = e.key === "ArrowRight" ? (i + 1) % n : e.key === "ArrowLeft" ? (i + n - 1) % n : -1;
+      if (to < 0) return;
+      e.preventDefault();
+      settingsTab(SET_TABS[to][0]);
+      document.getElementById("sx-tab-" + SET_TABS[to][0])?.focus();
+    };
+    const out = h("div", { class: "stack sx", id: "sx-main" }, head);
+    if (S.setFind) {
+      const q = (S.setQuery || "").trim().toLowerCase();
+      const hits = q ? settingsHits(q) : [];
+      out.append(h("section", { class: "card flush sx-hits", id: "sx-hits", "aria-live": "polite" },
+        !q ? h("p", { class: "empty" }, "Type what you want to change, like dark, backup or salary.")
+          : hits.length ? hits.slice(0, 30).map(x => h("button", { type: "button", class: "row sx-nav", on: { click: x.go } }, setText(x.title, x.where), icon("fwd", "ico sm")))
+          : h("p", { class: "empty" }, "No setting matches that.")));
       return out;
     }
-    const quickToggle = (ic, label, onNow, fn, disabled) => h("button", { type: "button", class: "set-tile" + (onNow ? " on" : ""), "aria-pressed": String(!!onNow), disabled: !!disabled, on: { click: fn } },
-      h("span", { class: "set-tile-ico" }, icon(ic, "ico sm")), h("span", { class: "set-tile-name" }, label), h("span", { class: "set-mini", "aria-hidden": "true" }, h("i")));
-    kids.push(h("div", { class: "set-tiles" },
-      quickToggle("lock", "App lock", lockOn, () => (lockOn ? disableLock() : enableLock()), !lockSupported()),
-      quickToggle("bell", "Daily reminder", pushOn, () => pushOn ? disablePush() : PUSH.state === "off" ? enablePush(PUSH.time || "21:00") : settingsOpen("notifications")),
-      quickToggle("eyeOff", "Hide amounts", S.hidden, () => { S.hidden = !S.hidden; store.set("hidden", S.hidden); render(); }),
-      quickToggle("note", "Note required", settings().noteRequired, () => saveSettings({ noteRequired: !settings().noteRequired }))));
-    for (const sec of ["Money", "App", "Privacy and data", "Help", "Admin", "Account"]) {
-      const list = PAGES.filter(p => p.sec === sec);
-      if (!list.length) continue;
-      kids.push(h("section", { class: "set-sec" + (sec === "Admin" ? " admin" : sec === "Account" ? " acct" : "") },
-        h("h2", { class: "set-sec-title" }, h("span", null, sec), h("i", { "aria-hidden": "true" })),
-        h("div", { class: "set-panel" }, list.map(p => h("button", { type: "button", class: "set-row", style: { "--c": p.c }, on: { click: () => openPage(p) } },
-          h("span", { class: "set-glyph" }, icon(p.ic, "ico sm")), h("span", { class: "set-row-t" }, p.t), p.v ? h("span", { class: "set-pill" }, p.v) : null, icon("fwd", "ico sm"))))));
-    }
-    kids.push(h("div", { class: "set-foot" }, h("img", { src: "icons/icon-192-c.png", alt: "" }), h("strong", null, ...brandMark()), h("small", null, `${tr("Version")} ${VERSION}`), legalLinks("set-legal")));
-    out.replaceChildren(...kids);
+    out.append(
+      h("div", { class: "sx-tabs", id: "sx-tabs", role: "tablist", "aria-label": "Settings", on: { keydown: move } },
+        SET_TABS.map(([id, t]) => h("button", { type: "button", role: "tab", id: "sx-tab-" + id, "aria-selected": String(id === tab), "aria-controls": "sx-panel-" + id, tabindex: id === tab ? "0" : "-1", on: { click: () => settingsTab(id) } }, t))),
+      h("div", { class: "sx-panel " + (S.setDir || ""), id: "sx-panel-" + tab, role: "tabpanel", "aria-labelledby": "sx-tab-" + tab }, ...SET_DRAW[tab]()));
     return out;
   }
 
@@ -6898,6 +6888,17 @@
   }
 
   function settingsOpen(id) {
+    if (!SET_PAGES[id]) {
+      const [tab, focus] = SET_LINKS[id] || [SET_DRAW[id] ? id : "money"];
+      S.setPage = null;
+      S.setTab = tab;
+      if (focus && !S.setFocus) S.setFocus = focus;
+      render();
+      toTop();
+      return;
+    }
+    S.setTab = SET_PAGES[id][1];
+    S.setY = window.scrollY;
     S.setPage = id;
     try { history.pushState({ sp: id }, ""); } catch { }
     if (shell) { shell.main.classList.remove("set-back"); shell.main.classList.add("set-in"); setTimeout(() => shell && shell.main.classList.remove("set-in"), 320); }
@@ -6913,7 +6914,7 @@
     S.setPage = null;
     if (shell) { shell.main.style.transform = ""; shell.main.classList.remove("set-in"); shell.main.classList.add("set-back"); setTimeout(() => shell && shell.main.classList.remove("set-back"), 320); }
     render();
-    toTop();
+    window.scrollTo(0, S.setY || 0);
   }
   window.addEventListener("popstate", () => { if (S.view === "settings" && S.setPage) settingsClose(); });
   function initSettingsSwipe() {
@@ -9299,7 +9300,7 @@
     const out = h("div", { class: "stack adm" });
     if (!ADMIN.allowed) { out.append(h("p", { class: "empty" }, "This area is for the admin only.")); return out; }
     if (!ADMIN.data && !ADMIN.loading && !ADMIN.error) loadAdmin();
-    out.append(h("button", { type: "button", class: "back-row", on: { click: () => go("settings") } }, icon("back", "ico"), h("span", null, "Settings")));
+    out.append(h("button", { type: "button", class: "back-row", on: { click: () => { go("settings"); settingsOpen("profile"); } } }, icon("back", "ico"), h("span", null, "Settings")));
     if (ADMIN.error) { out.append(h("div", { class: "alert bad" }, icon("warn"), h("span", null, ADMIN.error)), h("button", { type: "button", class: "btn", on: { click: loadAdmin } }, "Try again")); return out; }
     const d = ADMIN.data;
     if (!d) { out.append(h("div", { class: "adm-hero adm-skel" }, h("span", { class: "hero-label" }, "Loading the dashboard…"))); return out; }
@@ -10621,7 +10622,7 @@
         h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Update rates automatically"), h("span", { class: "row-sub wrap" }, st.autoRates ? (st.ratesAt ? `Last updated ${dayLabel(st.ratesAt).toLowerCase()}` : "Once a day, from a public rate service") : "Rates stay as you set them")),
         h("button", { type: "button", class: "switch", role: "switch", "aria-checked": String(st.autoRates), "aria-label": "Update rates automatically", on: { click: () => { saveSettings({ autoRates: !st.autoRates, ratesAt: "" }); if (!st.autoRates) refreshRates(true); } } }, h("span", { class: "knob" }))),
       st.autoRates && manual.length ? h("button", { type: "button", class: "row-btn", on: { click: () => { saveSettings({ manualRates: [], ratesAt: "" }); refreshRates(true).then(ok => toast(ok ? "Rates updated." : "Rates will update when you're online.")); } } }, `Use automatic rates for ${manual.join(", ")}`) : null,
-      h("p", { class: "row-sub", style: { padding: "4px 16px 14px", whiteSpace: "normal" } }, "Add an account in any currency from Accounts below. A rate you type yourself stays until you switch it back to automatic."));
+      h("p", { class: "row-sub", style: { padding: "4px 16px 14px", whiteSpace: "normal" } }, "Add an account in any currency from Settings, Accounts. A rate you type yourself stays until you switch it back to automatic."));
   }
 
   function reminderGroup(group) {
@@ -10639,9 +10640,9 @@
       : st === "unsupported" ? "This browser can't show notifications."
       : "Get a notification to log what you spent.";
     return group("Daily reminder",
-      h("div", { class: "row" }, h("span", { class: "dot gold" }, icon("bell", "ico sm")), h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Remind me every day"), h("span", { class: "row-sub wrap" }, sub)), sw),
-      h("div", { class: "row" }, h("span", { class: "dot neutral" }, icon("cal", "ico sm")), h("span", { class: "row-main" }, h("span", { class: "row-title" }, (PUSH.extra || []).length ? "First reminder" : "Time")), timeIn),
-      (PUSH.extra || []).map((t, i) => h("div", { class: "row" }, h("span", { class: "dot neutral" }, icon("bell", "ico sm")), h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Also at")),
+      h("div", { class: "row" }, setIco("bell", "#b07d12"), h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Remind me every day"), h("span", { class: "row-sub wrap" }, sub)), sw),
+      h("div", { class: "row" }, setIco("cal", "#5b7083"), h("span", { class: "row-main" }, h("span", { class: "row-title" }, (PUSH.extra || []).length ? "First reminder" : "Time")), timeIn),
+      (PUSH.extra || []).map((t, i) => h("div", { class: "row" }, setIco("bell", "#5b7083"), h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Also at")),
         h("input", { class: "input time-input", type: "time", value: t, "aria-label": `${tr("Reminder")} ${i + 2}`, on: { change: e => { const l = [...PUSH.extra]; l[i] = e.target.value; setPushExtra(l); } } }),
         h("button", { type: "button", class: "icon-btn", "aria-label": "Remove this reminder", on: { click: () => setPushExtra(PUSH.extra.filter((_, k) => k !== i)) } }, icon("close", "ico sm")))),
       (PUSH.extra || []).length < 3 && st !== "install" && st !== "unsupported" ? h("button", { type: "button", class: "row-btn", disabled: PUSH.busy, on: { click: () => { const used = new Set([time, ...(PUSH.extra || [])]); const pick = ["09:00", "13:00", "18:00", "22:00", "07:30"].find(t => !used.has(t)) || "12:00"; setPushExtra([...(PUSH.extra || []), pick]); } } }, icon("plus", "ico sm"), "Add another reminder") : null,

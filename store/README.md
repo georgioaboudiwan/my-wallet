@@ -294,6 +294,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.124.2 | Top bar always in the screen color, so the strip under the clock matches at launch and on every tab | No listing change |
 | 3.124.3 | Shared screen: loans summary now sits on the pink top, Groups and People on the light background | Refresh the Shared screenshot |
 | 3.124.4 | Fix: page background no longer takes the screen color | No listing change |
+| 3.125.0 | Settings rebuilt with five tabs: You, Money, App, Safety, Help | Refresh the Settings screenshot if the listing uses one |
 
 ## Save for the native app
 
