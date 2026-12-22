@@ -286,6 +286,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.122.1 | Colored top no longer jumps when a screen opens; Activity filters restyled | No listing change |
 | 3.122.2 | More room around the + button in the bottom bar | No listing change |
 | 3.122.3 | + button back to its original size; more room under the colored top on Activity | No listing change |
+| 3.123.0 | New look for lists: each row is its own floating card with the amount in a colored pill | Refresh screenshots of Activity and Home |
 
 ## Save for the native app
 

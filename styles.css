@@ -3953,3 +3953,16 @@ select.hrow-in { font-family: var(--ui); font-size: 16px; }
   body[data-view="activity"] main.view .stack > .chips .chip[aria-pressed="true"], body[data-view="activity"] main.view .stack > .chips .chip.on { background: #fff !important; color: var(--h2) !important; }
   body[data-view="activity"] main.view .stack > .chips .chip[aria-pressed="true"] .ico { color: var(--h2); }
 }
+:is(.card.flush.day, .card.flush:has(> .swipe), .card.flush:has(> .loan-row), .card.flush.pf-group):not(.group > *) { padding: 0 !important; overflow: visible !important; border: 0 !important; background: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+:is(.card.flush.day, .card.flush:has(> .swipe), .card.flush:has(> .loan-row), .card.flush.pf-group):not(.group > *) > .card-head { padding: 4px 6px 8px; }
+:is(.card.flush.day, .card.flush:has(> .swipe), .card.flush:has(> .loan-row), .card.flush.pf-group):not(.group > *) > :is(.swipe, .loan-row, .row) { margin: 0 0 8px; overflow: hidden; border-radius: 18px; background: var(--card); box-shadow: 0 8px 20px rgb(20 42 99 / .08); }
+:is(.card.flush.day, .card.flush:has(> .swipe), .card.flush:has(> .loan-row), .card.flush.pf-group):not(.group > *) > :is(.swipe, .loan-row, .row):last-child { margin-bottom: 0; }
+:is(.card.flush.day, .card.flush:has(> .swipe), .card.flush:has(> .loan-row), .card.flush.pf-group):not(.group > *) :is(.sw-front, .loan-row, .row)::before { display: none !important; }
+:is(.card.flush.day, .card.flush:has(> .swipe), .card.flush:has(> .loan-row), .card.flush.pf-group):not(.group > *) :is(.sw-front, > .row) { min-height: 68px; padding-top: 12px; padding-bottom: 12px; }
+:is(.card.flush.day, .card.flush:has(> .swipe), .card.flush:has(> .loan-row), .card.flush.pf-group):not(.group > *) :is(.swipe, .loan-row, > .row) > :is(.dot, .row > .dot), :is(.card.flush.day, .card.flush:has(> .swipe), .card.flush:has(> .loan-row)):not(.group > *) .sw-front > .dot { border-radius: 50%; }
+:is(.card.flush.day, .card.flush:has(> .swipe), .card.flush:has(> .loan-row), .card.flush.pf-group):not(.group > *) :is(.row-end.neg, .row-end.pos) { padding: 5px 11px; border-radius: 999px; font-weight: 800; }
+:is(.card.flush.day, .card.flush:has(> .swipe), .card.flush:has(> .loan-row), .card.flush.pf-group):not(.group > *) .row-end.neg { background: color-mix(in srgb, var(--neg) 12%, var(--card)); }
+:is(.card.flush.day, .card.flush:has(> .swipe), .card.flush:has(> .loan-row), .card.flush.pf-group):not(.group > *) .row-end.pos { background: color-mix(in srgb, var(--pos) 13%, var(--card)); }
+.card.flush.day > .day-head { margin: 4px 2px 8px; }
+body main.view .home-grid > :is(.card.flush:has(> .swipe), .card.flush:has(> .loan-row)) { padding: 0 !important; background: transparent !important; box-shadow: none !important; border: 0 !important; }
+body main.view .home-grid > :is(.card.flush:has(> .swipe), .card.flush:has(> .loan-row)) > .card-head h2 { color: var(--ink); }

@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.122.3";
+  const VERSION = "3.123.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3810,6 +3810,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.123.0", items: [
+      ["", "Floating rows in lists", "Activity days, Home Recent and Loans, Portfolio groups and Shared lists drop their outer card. Each row is its own rounded card with a soft shadow, round icons and the amount in a tinted pill. Settings menus keep their grouped look."]
+    ] },
     { v: "3.122.3", items: [
       ["", "More room under the colored top", "The + button change from 3.122.2 is undone (back to 60 px with the original morph). Instead, when the block under the first one is not a card (Activity's filter chips), the colored band ends 30 px below it instead of right at its edge, so the chips have room on the color."]
     ] },
@@ -4284,6 +4287,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.123.0", items: [
+      ["star", "New look for lists", "Every transaction and loan is now its own card, with the amount in a colored pill, so lists are easier to scan."]
+    ] },
     { v: "3.121.0", items: [
       ["star", "Every screen in color", "Each tab now has its own color at the top: blue Home, violet Activity, orange Insights, gold Plan, pink Shared and slate Settings."]
     ] },

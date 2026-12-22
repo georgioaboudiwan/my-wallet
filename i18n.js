@@ -2307,3 +2307,7 @@ Object.assign(window.WALLET_I18N.words, {
   "Every screen in color": ["Chaque écran en couleur", "كل شاشة بلون"],
   "Each tab now has its own color at the top: blue Home, violet Activity, orange Insights, gold Plan, pink Shared and slate Settings.": ["Chaque onglet a maintenant sa couleur en haut : Accueil bleu, Activité violet, Analyses orange, Plan doré, Partagé rose et Réglages ardoise.", "لكل تبويب الآن لونه في الأعلى: الرئيسية أزرق، النشاط بنفسجي، التحليلات برتقالي، الخطة ذهبي، المشترك وردي، والإعدادات رمادي."]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "New look for lists": ["Nouveau look pour les listes", "شكل جديد للقوائم"],
+  "Every transaction and loan is now its own card, with the amount in a colored pill, so lists are easier to scan.": ["Chaque opération et chaque prêt a maintenant sa propre carte, avec le montant dans une pastille colorée, pour lire les listes plus vite.", "كل عملية وكل دين صار لهما بطاقة خاصة، والمبلغ داخل شارة ملوّنة، لتصبح القوائم أسهل للقراءة."]
+});
