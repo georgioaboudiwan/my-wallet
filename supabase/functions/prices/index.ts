@@ -33,8 +33,13 @@ async function cryptos(ids: string[]): Promise<Record<string, Quote>> {
   return out;
 }
 
+const yahoo = async (path: string) => {
+  try { return await get(`https://query1.finance.yahoo.com${path}`); }
+  catch { return await get(`https://query2.finance.yahoo.com${path}`); }
+};
+
 async function stock(sym: string): Promise<Quote | null> {
-  const d = await get(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=5d&interval=1d`);
+  const d = await yahoo(`/v8/finance/chart/${encodeURIComponent(sym)}?range=5d&interval=1d`);
   const m = d?.chart?.result?.[0]?.meta;
   let price = Number(m?.regularMarketPrice);
   if (!(price > 0)) return null;
@@ -45,7 +50,7 @@ async function stock(sym: string): Promise<Quote | null> {
   if (pence) price = price / 100;
   const base = pence ? "GBP" : raw.toUpperCase();
   if (base !== "USD") {
-    const r = await get(`https://query1.finance.yahoo.com/v8/finance/chart/${base}USD=X?range=1d&interval=1d`);
+    const r = await yahoo(`/v8/finance/chart/${base}USD=X?range=1d&interval=1d`);
     fx = Number(r?.chart?.result?.[0]?.meta?.regularMarketPrice) || 0;
     if (!(fx > 0)) return null;
   }
@@ -73,11 +78,11 @@ Deno.serve(async req => {
   const cryptoIds = missing.filter(k => k.startsWith("crypto:")).map(k => k.slice(7).toLowerCase());
   const jobs: Promise<void>[] = [];
   if (cryptoIds.length) jobs.push(cryptos(cryptoIds).then(r => { for (const [id, q] of Object.entries(r)) fresh["crypto:" + id] = q; }).catch(() => { }));
-  for (const k of missing) {
-    const [type, sym] = [k.slice(0, k.indexOf(":")), k.slice(k.indexOf(":") + 1)];
-    if (type === "metal") jobs.push(metal(sym.toLowerCase()).then(q => { if (q) fresh[k] = q; }).catch(() => { }));
-    if (type === "stock") jobs.push(stock(sym.toUpperCase()).then(q => { if (q) fresh[k] = q; }).catch(() => { }));
-  }
+  for (const k of missing) if (k.startsWith("metal:")) jobs.push(metal(k.slice(6).toLowerCase()).then(q => { if (q) fresh[k] = q; }).catch(() => { }));
+  const stocks = missing.filter(k => k.startsWith("stock:"));
+  jobs.push((async () => {
+    for (let i = 0; i < stocks.length; i += 3) await Promise.all(stocks.slice(i, i + 3).map(k => stock(k.slice(6).toUpperCase()).then(q => { if (q) fresh[k] = q; }).catch(() => { })));
+  })());
   await Promise.all(jobs);
   const at = new Date().toISOString();
   const rows = Object.entries(fresh).map(([key, q]) => ({ key, usd: q.usd, chg: q.chg, at }));
