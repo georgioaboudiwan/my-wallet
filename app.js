@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.133.0";
+  const VERSION = "3.134.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -1426,7 +1426,7 @@
     const sub = h("small", { class: "top-sub" });
     const main = h("main", { class: "view" });
     const tab = (view, label, ic) => h("button", { type: "button", class: "tab", "data-view": view, on: { click: () => go(view) } }, icon(ic), h("span", null, label));
-    const tabs = [tab("home", "Home", "home"), tab("activity", "Activity", "list"), tab("insights", "Insights", "chart"), tab("people", "Shared", "people")];
+    const tabs = [tab("home", "Home", "home"), tab("activity", "Activity", "list"), tab("plan", "Plan", "plan"), tab("people", "Shared", "people")];
     tabs[3].append(h("span", { class: "tab-badge", "aria-hidden": "true" }));
     let holdT = null, held = false;
     const add = h("button", { type: "button", class: "tab-add", "aria-label": "Add. Press and hold for more choices", on: {
@@ -1440,7 +1440,7 @@
     const sideAdd = h("button", { type: "button", class: "side-add", on: { click: () => txnSheet(null) } }, icon("plus", "ico"), "New entry");
     const sideSettings = h("button", { type: "button", class: "tab side-only", "data-view": "settings", on: { click: () => go("settings") } }, icon("gear"), h("span", null, "Settings"));
     const tabsEl = h("div", { class: "tabs glass" }, lens, tabs[0], tabs[1], add, tabs[2], tabs[3], sideSettings);
-    const ORDER = ["home", "activity", null, "insights", "people"];
+    const ORDER = ["home", "activity", null, "plan", "people"];
     let drag = null, dragEnd = 0;
     const dragStop = () => { tabsEl.classList.remove("dragging"); tabs.forEach(t => t.classList.remove("over")); drag = null; };
     const snap = near => { const i = near; return ORDER[i] ? i : (S.view === "activity" || near < 2 ? 1 : 3); };
@@ -1535,14 +1535,14 @@
       const stack = shell.main.firstElementChild;
       if (!stack) return;
       const acts = stack.querySelector(":scope > .aura-wrap > .aura-acts");
-      const full = acts || stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .sx-tabs, :scope > .pl-hero, :scope > .nh-hero");
+      const full = acts || stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .sx-tabs, :scope > .pl-hero, :scope > .nh-hero, :scope > .ins-sum");
       const a = stack.firstElementChild, b = a && a.nextElementSibling;
       const top = el => { let t = 0; for (let n = el; n; n = n.offsetParent) t += n.offsetTop; return t; };
       const bottom = acts ? top(acts) + 44 : full ? top(full) + full.offsetHeight + 22 : b && b.matches(".card, section") ? top(b) + 44 : b ? top(b) + b.offsetHeight + 30 : a ? top(a) + a.offsetHeight + 30 : 0;
       document.body.style.setProperty("--band", `${Math.max(0, Math.round(bottom))}px`);
     });
   }
-  addEventListener("resize", () => { fitBand(); paintBar(); });
+  addEventListener("resize", () => { fitBand(); paintBar(); placeLens(); });
   function render() {
     document.body.removeAttribute("data-view");
     queueMicrotask(paintBar);
@@ -1578,10 +1578,11 @@
     }
     paintDockBal();
     fitBand();
-    for (const t of shell.tabs) t.setAttribute("aria-current", t.dataset.view === S.view ? "page" : "false");
-    const tabIndex = ["home", "activity", null, "insights", "people"].indexOf(S.view === "plan" ? "insights" : S.view);
+    const tabOf = S.view === "insights" ? "plan" : S.view;
+    for (const t of shell.tabs) t.setAttribute("aria-current", t.dataset.view === tabOf ? "page" : "false");
+    const tabIndex = ["home", "activity", null, "plan", "people"].indexOf(tabOf);
     shell.lens.style.opacity = tabIndex < 0 ? "0" : "1";
-    if (tabIndex >= 0) shell.lens.style.transform = `translateX(${tabIndex * 100}%)`;
+    if (tabIndex >= 0) placeLens();
     paintSplitBadge();
     paintAdd();
     renderStatus();
@@ -1596,6 +1597,12 @@
     queueFx(!sameView);
   }
 
+  function placeLens() {
+    const on = shell && shell.tabs.find(t => t.getAttribute("aria-current") === "page" && !t.classList.contains("side-only"));
+    if (!on || !on.offsetWidth) return;
+    shell.lens.style.width = `${on.offsetWidth}px`;
+    shell.lens.style.transform = `translateX(${on.offsetLeft - shell.lens.offsetLeft}px)`;
+  }
   function paintDockBal() {
     const on = S.view === "home" && S.homeTotal != null;
     if (on) {
@@ -2298,13 +2305,28 @@
     const c = cat(r.category_id);
     const d = daysTo(r.next_on);
     const bill = isBill(r);
-    const when = d < 0 ? (d === -1 ? tr("Due yesterday") : `${-d} ${tr("days late")}`) : d === 0 ? tr("Due today") : d === 1 ? tr("Tomorrow") : `${tr("In")} ${d} ${tr("days")}`;
+    const when = !bill && !r.active ? tr("Paused") : d < 0 ? (d === -1 ? tr("Due yesterday") : `${-d} ${tr("days late")}`) : d === 0 ? tr("Due today") : d === 1 ? tr("Tomorrow") : `${tr("In")} ${d} ${tr("days")}`;
     const dt = new Date(r.next_on + "T12:00:00");
     return h("div", { class: "row bill-row up-row" + (bill && d <= 0 ? " due" : "") },
       h("button", { type: "button", class: "row-hit", "aria-label": r.note || (c ? c.name : "Bill"), on: { click: () => bill ? billSheet(r) : ruleSheet(r) } }),
       h("span", { class: "up-date" + (d <= 0 ? " now" : d <= 3 ? " soon" : "") }, h("b", { class: "num" }, String(dt.getDate())), h("small", null, dfmt({ month: "short" }).format(dt))),
       h("span", { class: "row-main" }, h("span", { class: "row-title" }, r.note || (c ? c.name : "Repeating entry")), h("span", { class: "row-sub" + (bill && d < 0 ? " late" : "") }, [when, bill ? tr("Bill") : r.active ? tr("Added automatically") : null, (acc(r.account_id) || {}).name].filter(Boolean).join(" · "))),
       bill && !r.active ? h("button", { type: "button", class: "chip on pay-chip", on: { click: () => payBill(r) } }, `${tr("Pay")} ${fmt(Number(r.amount), r.currency, { whole: true })}`) : h("span", { class: "row-end num " + (r.kind === "income" ? "pos" : "neg") }, (r.kind === "income" ? "+" : "−") + fmt(Number(r.amount), r.currency, { whole: true })));
+  }
+  function billsCard() {
+    const list = rows("rules").filter(r => !isSalaryRule(r) && DATE_RE.test(r.next_on)).sort((a, b) => (isBill(b) || b.active) - (isBill(a) || a.active) || a.next_on.localeCompare(b.next_on));
+    const sum = list.filter(r => r.kind === "expense" && (isBill(r) || r.active)).reduce((t, r) => t + toMain(Number(r.amount), r.currency), 0);
+    const all = S.billsAll || list.length <= 5;
+    return h("section", { class: "card flush up-card pl-bills", id: "pl-bills" },
+      h("div", { class: "card-head" }, h("h2", null, "Bills and repeating"), sum > 0 ? h("span", { class: "hint num" }, `${money(sum, { whole: true })} ${tr("a month")}`) : null),
+      list.length ? (all ? list : list.slice(0, 5)).map(upcomingRow) : h("p", { class: "empty" }, "Rent, internet, phone, school fees… Get a reminder before each one is due."),
+      all ? null : h("button", { type: "button", class: "row-btn", on: { click: () => { S.billsAll = true; render(); } } }, `${tr("See all")} ${list.length}`),
+      h("button", { type: "button", class: "row-btn", on: { click: () => billSheet(null) } }, "Add a bill with a reminder"));
+  }
+  function openBills() {
+    S.month = thisMonth();
+    go("plan");
+    setTimeout(() => { const el = document.getElementById("pl-bills"); if (el) el.scrollIntoView({ block: "start", behavior: RM.matches ? "auto" : "smooth" }); }, 350);
   }
   function upcomingAll() {
     const list = upcomingRules(90);
@@ -3794,7 +3816,7 @@
       [".month-card", "Month plan", "How much of this month's plan is used. Tap it to change your income or your groups."],
       [".quick", "Quick add", "Your most used categories. Tap one to add an expense already filed in that category."],
       [".remind-pill, .remind", "Daily reminder", "A notification every evening so no expense is forgotten."],
-      [".dock .tabs", "Sections", "Home, Activity for every entry, Insights for where your money goes, Shared for loans and shared expenses. Tap a tab or slide your finger along the bar."],
+      [".dock .tabs", "Sections", "Home, Activity for every entry, Plan for your budgets, goals, bills and Insights, Shared for loans and shared expenses. Tap a tab or slide your finger along the bar."],
       [".help-btn", "Ask Gio anytime", "Tap Ask Gio to ask questions about your money, or to replay this tour."]
     ],
     activity: [
@@ -3805,7 +3827,7 @@
     insights: [
       [".month", "Pick a month", "Use the arrows to look at another month."],
       ["main .tiles", "The month in numbers", "What you spent, what came in, and what is left."],
-      ["main .bt-row", "Plan and budgets", "Set your income, divide it into groups and give each category a budget."],
+      [".pi-seg", "Plan and Insights", "Plan is what you mean to spend. Insights is where it went. Tap to switch."],
       ["main .bt-top", "Where it went", "Your spending by category, biggest first."]
     ],
     people: [
@@ -3911,6 +3933,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.134.0", items: [
+      ["", "Plan tab", "The fourth tab is now Plan. planTabs() at the top of viewPlan and viewInsights switches between the two; both keep their own view name, color and usage tracking, and the bar highlights Plan for both. billsCard() on Plan lists bills and repeating entries (salary excluded, it has its own card) with paused ones last. Settings > Money > Repeating and bills opens that card. The Plan tile under More on the new Home became Insights."]
+    ] },
     { v: "3.133.0", items: [
       ["", "New Home, optional", "homeStyle in the synced settings: new or old. Users who are already set up are asked once per app open, at most 3 times per device, until they pick (homeAskSheet, after the first sync and before What's new). New users get the new Home when onboarding ends. The choice is in Settings > App. The new Home reuses the forecast, plan, bills and loans data, and opens Accounts, Forecast or Goals in place. Over plan on the new Home means the spending groups only, like Safe to spend and the + button line: money given to people and savings are not counted, so it can differ from the plan card on the classic Home."]
     ] },
@@ -4445,6 +4470,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.134.0", items: [
+      ["plan", "Plan is now a tab", "Plan has its own tab, with your budgets, goals and bills in one place. Insights is right next to it: tap Insights at the top."]
+    ] },
     { v: "3.133.0", items: [
       ["home", "A new Home", "Home can now start with an answer: how your month is going, where you'll end it and what's next. Pick New or Classic, and switch anytime in Settings → App."]
     ] },
@@ -5086,7 +5114,7 @@
       part("home", "Home", "Your total balance, today's spending, your month plan and one-tap actions."),
       part("plus", "Add", "The green + adds an expense, income or transfer. Type the amount, pick a category, save."),
       part("list", "Activity", "Every entry, by day. Search, filter, and tap any entry to edit or delete it."),
-      part("chart", "Insights", "Where your money went, your plan and budgets, goals and net worth."),
+      part("plan", "Plan", "Your budgets, goals and bills, and Insights to see where your money went."),
       part("people", "Shared", "Loans with people and shared groups for trips, the house or any bill you split."),
       part("eye", "Eye", "Hides every amount on screen."),
       part("sync", "Sync", "Everything saves and updates by itself. This icon only shows up when you're offline or something is waiting to be saved."),
@@ -5856,7 +5884,7 @@
 
   function homeMore(open) {
     const tile = (k, ic, label, fn) => h("button", { type: "button", class: "nh-tile" + (open === k ? " on" : ""), "aria-expanded": fn ? null : String(open === k), on: { click: fn || (() => { store.set("homeOpen", open === k ? null : k); render(); }) } }, icon(ic, "ico"), h("span", null, label));
-    return h("section", { class: "nh-more" }, h("h2", null, "More"), h("div", { class: "nh-tiles" }, tile("acc", "bank", "Accounts"), tile("fc", "chart", "Forecast"), tile("goals", "piggy", "Goals"), tile("plan", "plan", "Plan", () => { S.month = thisMonth(); go("plan"); })));
+    return h("section", { class: "nh-more" }, h("h2", null, "More"), h("div", { class: "nh-tiles" }, tile("acc", "bank", "Accounts"), tile("fc", "chart", "Forecast"), tile("goals", "piggy", "Goals"), tile("ins", "grid", "Insights", () => { S.month = thisMonth(); go("insights"); })));
   }
 
   function viewHome() {
@@ -6237,6 +6265,11 @@
     return out;
   }
 
+  function planTabs() {
+    return h("div", { class: "pl-seg pi-seg", role: "group", "aria-label": tr("Plan and Insights") },
+      [["plan", "Plan"], ["insights", "Insights"]].map(([k, t]) => h("button", { type: "button", "aria-pressed": String(S.view === k), on: { click: () => { if (S.view !== k) go(k); } } }, t)));
+  }
+
   function monthSwitcher(ahead = 0) {
     const m = S.month || thisMonth();
     const last = shiftMonth(thisMonth(), ahead);
@@ -6568,23 +6601,18 @@
     const s = monthStats(m);
     const prevM = shiftMonth(m, -1);
     const prev = monthStats(prevM);
-    const pl = planGroups();
     const left = s.income - s.spent;
     let changeText = null;
     if (prev.spent > 0 && s.spent > 0) {
       const pct = Math.round((s.spent - prev.spent) / prev.spent * 100);
       changeText = pct === 0 ? `Same as ${monthName(prevM)}` : `${Math.abs(pct)}% ${pct > 0 ? "more" : "less"} than ${monthName(prevM)}`;
     }
-    const out = h("div", { class: "stack bento-page" }, monthSwitcher(), h("div", { class: "tiles ins-sum" },
+    const out = h("div", { class: "stack bento-page" }, planTabs(), monthSwitcher(), h("div", { class: "tiles ins-sum" },
       h("button", { type: "button", class: "tile tap", on: { click: () => monthKindSheet(m, "expense") } }, h("small", null, "Spent"), h("strong", null, money(s.spent, { whole: true })), s.loanOut ? h("span", { class: "loan-flag" }, `${tr("incl.")} ${money(s.loanOut, { whole: true })} ${tr("loans")}`) : changeText ? h("span", null, changeText) : null),
       h("button", { type: "button", class: "tile tap", on: { click: () => monthKindSheet(m, "income") } }, h("small", null, "Came in"), h("strong", null, money(s.income, { whole: true })), s.loanIn ? h("span", { class: "loan-flag" }, `${tr("incl.")} ${money(s.loanIn, { whole: true })} ${tr("loans")}`) : null),
       h("button", { type: "button", class: "tile tap " + (left >= 0 ? "good" : "bad"), on: { click: () => monthKindSheet(m, "both") } }, h("small", null, left >= 0 ? "Left over" : "Overspent"), h("strong", null, money(Math.abs(left), { whole: true })))));
     const bt = (cls, label, main, sub, onTap, extra) => h("button", { type: "button", class: "bt " + cls, on: { click: onTap } }, h("small", null, label), main != null ? h("strong", { class: "num" }, main) : null, extra || null, sub ? h("span", null, sub) : null);
     const grid = h("div", { class: "bento" });
-    grid.append(h("button", { type: "button", class: "bt wide bt-row", on: { click: () => go("plan") } },
-      h("span", { class: "dot neutral" }, icon("plan", "ico sm")),
-      h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Your plan and budgets"), h("span", { class: "row-sub" }, pl.map(g => `${g.name} ${g.pct}%`).join(" · "))),
-      icon("fwd", "ico sm")));
 
     const groups = planGroups();
     const total = groups.reduce((t, g) => t + (s.buckets[g.id] || 0), 0);
@@ -6679,7 +6707,7 @@
     const m = S.month || thisMonth();
     const p = planFor(m);
     const groups = planGroups();
-    const out = h("div", { class: "stack pl" }, monthSwitcher(12), planHero(m, p));
+    const out = h("div", { class: "stack pl" }, planTabs(), monthSwitcher(12), planHero(m, p));
 
     out.append(h("section", { class: "card pl-salary" }, ...salaryBits(m)));
 
@@ -6703,7 +6731,7 @@
       steps.length ? setNav("chart", "#8a640f", "Income history", steps.length > 1 ? `${steps.slice(-3).map(x => money(x[1], { whole: true })).join(" → ")}` : `From ${monthLabel(steps[0][0])}`, () => incomeSheet(m, "fixed")) : null,
       setNav("plan", "#5a3fb8", "Change the split", groups.map(g => `${g.name} ${g.pct}%`).join(" · "), planSplitSheet)));
 
-    out.append(goalsCard(true));
+    out.append(goalsCard(true), billsCard());
 
     const budgets = h("section", { class: "card flush" }, h("div", { class: "card-head" }, h("h2", null, "Category budgets")));
     const expenseCats = rows("categories").filter(c => c.kind === "expense").sort(bySort);
@@ -7002,7 +7030,7 @@
           setNav("bank", "#3b74d0", "Accounts", null, () => settingsOpen("accounts"), count(live.length)),
           setNav("tag", "#c14a87", "Categories", null, () => settingsOpen("categories"), count(rows("categories").length)),
           setNav("work", "#2e9e6b", "Salary", null, salarySheet, sal && acc(sal.account_id) ? fmt(Number(sal.amount), sal.currency || acc(sal.account_id).currency, { whole: true }) : "Off"),
-          setNav("repeat", "#7a5cd6", "Repeating and bills", null, () => settingsOpen("repeat"), count(rows("rules").length)),
+          setNav("repeat", "#7a5cd6", "Repeating and bills", null, openBills, count(rows("rules").length)),
           setNav("coin", "#b07d12", "Investments", null, portfolioSheet, count(holdings().length)),
           setNav("globe", "#c2571a", "Currency and rates", null, () => settingsOpen("currency"), mainCur())),
         setGroup("When you add an entry",
