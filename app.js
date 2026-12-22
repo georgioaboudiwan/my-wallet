@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.129.0";
+  const VERSION = "3.130.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -1500,7 +1500,7 @@
       const stack = shell.main.firstElementChild;
       if (!stack) return;
       const acts = stack.querySelector(":scope > .aura-wrap > .aura-acts");
-      const full = acts || stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .sx-tabs");
+      const full = acts || stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .sx-tabs, :scope > .pl-hero");
       const a = stack.firstElementChild, b = a && a.nextElementSibling;
       const top = el => { let t = 0; for (let n = el; n; n = n.offsetParent) t += n.offsetTop; return t; };
       const bottom = acts ? top(acts) + 44 : full ? top(full) + full.offsetHeight + 22 : b && b.matches(".card, section") ? top(b) + 44 : b ? top(b) + b.offsetHeight + 30 : a ? top(a) + a.offsetHeight + 30 : 0;
@@ -3874,6 +3874,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.130.0", items: [
+      ["", "Plan in the Color hero design", "viewPlan is split into planHero, group tiles, salary, safe to spend and category budgets. The long form moved into three hold-sheets: incomeSheet (amount, starting month, history, one tap to use what was logged), planSplitSheet (percentages, colors, presets, saves live) and planGroupSheet (a group's categories and budgets). The amount is saved with a Save button instead of on blur. Stored data is unchanged."]
+    ] },
     { v: "3.129.0", items: [
       ["", "Wallet + button with a budget line", "Replaces Lumi. The bottom bar has a curved notch that works as a wallet pocket (the glass moved to a masked ::before so the button is not clipped), and three cards in shades of the current screen color sit in it, clipped to the curve. The edge of the pocket fills with the share of the month's plan that is spent, or of the category budgets when there is no plan: blue on track, amber when spending fast, full red when over. The front card lifts on tap, the back cards fan out while the hold menu is open. No endless animation."]
     ] },
@@ -4394,6 +4397,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.130.0", items: [
+      ["plan", "A new Plan screen", "Your plan now starts with the amount and your split, and each group is a colored tile that shows what's left. Tap the amount to change it, or a tile to see its categories."]
+    ] },
     { v: "3.129.0", items: [
       ["plus", "A new + button", "The + is now a card in your wallet, in the color of the screen you're on. The edge of the pocket fills as you spend this month's budget: blue on track, amber when you spend fast, red when you are over."]
     ] },
@@ -6473,51 +6479,37 @@
 
   function viewPlan() {
     const m = S.month || thisMonth();
-    const st = settings();
     const p = planFor(m);
-    const s = p.s;
-    const out = h("div", { class: "stack" }, monthSwitcher(12));
+    const groups = planGroups();
+    const out = h("div", { class: "stack pl" }, monthSwitcher(12), planHero(m, p));
 
-    out.append(incomeCard(m, p));
+    out.append(h("section", { class: "card pl-salary" }, ...salaryBits(m)));
 
-    out.append(planEditor());
+    const odd = p.buckets.length % 2 === 1;
+    out.append(h("div", { class: "pl-tiles" }, p.buckets.map((b, i) => {
+      const left = b.planned - b.actual, pct = b.planned > 0 ? b.actual / b.planned * 100 : 0;
+      const big = !(p.base > 0) ? money(b.actual, { whole: true }) : b.g.save ? money(b.actual, { whole: true }) : `${money(Math.abs(left), { whole: true })} ${left >= 0 ? "left" : "over"}`;
+      return h("button", { type: "button", class: "pl-tile" + (odd && i === 0 ? " wide" : ""), style: { "--g": b.g.color }, on: { click: () => planGroupSheet(b.k, m) } },
+        h("span", { class: "pl-tile-h" }, h("b", null, b.g.name), h("em", { class: "num" }, `${b.g.pct}%`)),
+        h("strong", { class: "num" }, big),
+        h("small", null, !(p.base > 0) ? tr(b.g.save ? "Saved" : "Spent") : b.g.save && left <= 0 && b.planned > 0 ? "Goal reached" : `of ${money(b.planned, { whole: true })}`),
+        h("span", { class: "pl-bar" + (!b.g.save && pct > 100 ? " over" : "") }, h("i", { style: { width: Math.min(100, Math.max(0, pct)) + "%" } })));
+    })));
+
+    const safe = m === thisMonth() ? safeToSpend() : null;
+    const steps = Object.entries(settings().incomeSteps).sort();
+    out.append(h("section", { class: "card flush pl-nav" },
+      safe ? h("div", { class: "row" }, setIco("coin", safe.left >= 0 ? "#0e8257" : "#c23a3a"),
+        setText("Safe to spend", safe.left >= 0 ? `${money(safe.left, { whole: true })} left for the next ${safe.daysLeft} days` : `You're ${money(-safe.left, { whole: true })} over plan this month`),
+        h("span", { class: "sx-val pl-safe" + (safe.left >= 0 ? "" : " bad") }, `${money(safe.perDay, { whole: true })} a day`)) : null,
+      steps.length ? setNav("chart", "#8a640f", "Income history", steps.length > 1 ? `${steps.slice(-3).map(x => money(x[1], { whole: true })).join(" → ")}` : `From ${monthLabel(steps[0][0])}`, () => incomeSheet(m, "fixed")) : null,
+      setNav("plan", "#5a3fb8", "Change the split", groups.map(g => `${g.name} ${g.pct}%`).join(" · "), planSplitSheet)));
+
     out.append(goalsCard(true));
-
-    if (m === thisMonth()) {
-      const safe = safeToSpend();
-      if (safe) out.append(h("section", { class: "safe" },
-        h("small", null, `Safe to spend on ${planGroups().filter(g => !g.save).map(g => g.name.toLowerCase()).join(", ") || "spending"}`),
-        h("strong", null, money(safe.perDay, { whole: true }) + " a day"),
-        h("small", null, safe.left >= 0 ? `${money(safe.left, { whole: true })} left for the next ${safe.daysLeft} days` : `You're ${money(-safe.left, { whole: true })} over plan this month`)));
-    }
-
-    for (const b of p.buckets) {
-      const info = b.g;
-      const leftover = b.planned - b.actual;
-      const pct = b.planned > 0 ? b.actual / b.planned * 100 : 0;
-      const isSave = b.g.save;
-      const catNames = rows("categories").filter(c => c.kind === "expense" && groupOf(c) === b.k).map(c => c.name);
-      out.append(h("section", { class: "card bucket" },
-        h("div", { class: "bucket-head" }, h("h3", null, h("span", { class: "swatch", style: { background: info.color } }), info.name), h("span", { class: "val" }, `${money(b.actual, { whole: true })} of ${money(b.planned, { whole: true })}`)),
-        h("div", { class: "bar" }, h("span", { class: !isSave && pct > 100 ? "over" : "", style: { width: Math.min(100, pct) + "%", background: info.color } })),
-        h("p", null, [b.g.pct + "% of your money", catNames.length ? catNames.join(", ") : "No categories yet", isSave ? "plus money moved to savings accounts" : null].filter(Boolean).join(" · ")),
-        p.base > 0 ? h("p", { class: "left" + (!isSave && leftover < 0 ? " bad" : "") }, isSave
-          ? (leftover > 0 ? `Put aside ${money(leftover, { whole: true })} more to hit your goal` : "Goal reached")
-          : (leftover >= 0 ? `${money(leftover, { whole: true })} left` : `${money(-leftover, { whole: true })} over`)) : null));
-    }
 
     const budgets = h("section", { class: "card flush" }, h("div", { class: "card-head" }, h("h2", null, "Category budgets")));
     const expenseCats = rows("categories").filter(c => c.kind === "expense").sort(bySort);
-    for (const g of planGroups()) {
-      for (const c of expenseCats.filter(c => groupOf(c) === g.id)) {
-        const spent = s.byCat.get(c.id) || 0;
-        const budget = Number(c.budget) || 0;
-        budgets.append(h("button", { type: "button", class: "cat-row", on: { click: () => categorySheet(c) } },
-          h("div", { class: "cat-line" }, h("span", { class: "swatch", style: { background: c.color } }), h("span", { class: "name" }, c.name),
-            h("span", { class: "val" }, budget ? `${money(spent, { whole: true })} / ${money(budget, { whole: true })}` : money(spent, { whole: true }))),
-          budget ? h("div", { class: "bar" }, h("span", { class: spent > budget ? "over" : "", style: { width: Math.min(100, spent / budget * 100) + "%", background: c.color } })) : h("small", null, "No budget · tap to set one")));
-      }
-    }
+    for (const g of groups) for (const c of expenseCats.filter(c => groupOf(c) === g.id)) budgets.append(budgetRow(c, p.s));
     const armed = S.armed === "suggest";
     budgets.append(h("button", { type: "button", class: "row-btn", on: { click: () => { if (armed) { S.armed = null; suggestBudgets(); } else { S.armed = "suggest"; render(); } } } },
       armed ? "Tap again to replace your budgets" : "Suggest budgets from my last 3 months"));
@@ -6525,168 +6517,205 @@
     return out;
   }
 
-  function incomeCard(m, p) {
-    const st = settings();
-    const s = p.s;
-    const name = monthName(m);
-    const without = () => Object.fromEntries(Object.entries(st.incomeByMonth).filter(([k]) => k !== m));
-    const derived = st.incomeByMonth[m] > 0 ? "month" : st.incomeMode === "fixed" && fixedIncome(m) > 0 ? "fixed" : "auto";
-    const tab = S.incomePick && S.incomePick.m === m ? S.incomePick.k : derived;
-    const pick = k => {
-      S.incomePick = { m, k };
-      if (k === "auto") return saveSettings({ incomeMode: "auto", incomeByMonth: without() });
-      if (k === "fixed" && fixedIncome(m) > 0) return saveSettings({ incomeMode: "fixed", incomeByMonth: without() });
-      render();
-      const el = document.getElementById("p-income");
-      if (el) el.focus();
-    };
-    const kids = [
-      h("div", { class: "card-head" }, h("h2", null, `Money to divide in ${name}`)),
-      h("p", { class: "income-big num" }, p.base > 0 ? money(p.base, { whole: true }) : "—"),
-      seg([["auto", "As received"], ["fixed", "Every month"], ["month", `Only ${monthShort(m)}`]], tab, pick, "Where the amount comes from")
-    ];
-    if (tab !== "auto") {
-      const from = tab === "fixed" && S.incomeFrom && S.incomeFrom.m === m ? S.incomeFrom.k : m;
-      const current = tab === "month" ? st.incomeByMonth[m] : fixedIncome(from);
-      if (tab === "fixed") {
-        const first = [shiftMonth(thisMonth(), -12), m].sort()[0];
-        const options = [];
-        for (let k = first; k <= shiftMonth(thisMonth(), 24); k = shiftMonth(k, 1)) options.push(k);
-        const sel = h("select", { id: "p-from", class: "input", on: { change: e => { S.incomeFrom = { m, k: e.target.value }; render(); } } },
-          options.map(k => h("option", { value: k, selected: k === from }, k === thisMonth() ? `${monthLabel(k)} (this month)` : monthLabel(k))));
-        sel.value = from;
-        kids.push(h("label", { class: "field" }, h("span", null, "Starting from"), sel));
-      }
-      kids.push(h("label", { class: "field" }, h("span", null, tab === "month" ? `Income for ${name} (${curSymbol(mainCur())})` : `Monthly income (${curSymbol(mainCur())})`),
-        h("input", { id: "p-income", class: "input num", inputmode: "decimal", autocomplete: "off", placeholder: p.base > 0 ? String(Math.round(p.base)) : "e.g. 1500", value: current ? String(current) : "",
-          on: { change: e => {
-            const raw = e.target.value.trim();
-            const v = raw ? parseAmt(raw) : 0;
-            if (raw && !v) { toast("Enter the amount as a number, like 1500.", "error"); e.target.value = current ? String(current) : ""; return; }
-            if (tab === "month") {
-              const next = without();
-              if (v) next[m] = v;
-              saveSettings({ incomeByMonth: Object.fromEntries(Object.entries(next).sort().slice(-36)) });
-              if (!v) S.incomePick = null;
-              toast(v ? `${name} now uses ${money(v, { show: true })}.` : `${name} is back to its usual setting.`);
-            } else {
-              const steps = Object.fromEntries(Object.entries(st.incomeSteps).filter(([k]) => k !== from));
-              if (v) steps[from] = v;
-              const keys = Object.keys(steps).filter(k => k <= m).sort();
-              const still = keys.length ? steps[keys.pop()] : st.income;
-              const any = still || Object.keys(steps).length;
-              if (!any) S.incomePick = null;
-              const later = Object.keys(steps).filter(k => k > from).sort()[0];
-              saveSettings({ incomeSteps: steps, incomeMode: any ? "fixed" : "auto", incomeByMonth: from === m ? without() : st.incomeByMonth });
-              toast(v ? `${money(v, { show: true })} a month from ${monthLabel(from)}${later ? ` until ${monthLabel(shiftMonth(later, -1))}` : ""}. Earlier months are unchanged.` : any ? `Change from ${monthLabel(from)} removed.` : "The plan now follows the income you log.");
-            }
-          } } })));
-    }
-    const logged = s.income > 0 ? `You logged ${money(s.income, { whole: true })} of income in ${name}.` : `No income logged in ${name} yet.`;
-    kids.push(h("p", { class: "hint" },
-      tab === "auto"
-        ? (p.source === "actual" ? `Follows the income you log. ${name} has ${money(s.income, { whole: true })} so far and updates as more comes in.`
-          : p.source === "estimate" ? `No income logged in ${name} yet, so this is the average of your last 3 months. It switches to the real amount once you log income.`
-          : p.source === "month" ? `${name} has its own amount. Clear it under “Only ${monthShort(m)}” to follow your logged income.`
-          : "Log your income with + and the plan follows it, month by month.")
-        : tab === "fixed" ? `Pick the month the amount starts, then enter it. It applies from that month until the next change in the list. Months before it are not affected. ${logged}`
-        : `Only ${name} uses this amount. Other months keep their usual setting. ${logged}`));
-    {
-      const sr = rows("rules").find(r => r.active && isSalaryRule(r));
-      const sa = sr && acc(sr.account_id);
-      const paid = sr && rows("transactions").filter(t => t.rule_id === sr.id && t.kind === "income" && monthOf(t.occurred_on) === m).sort(byRecent)[0];
-      kids.push(h("button", { type: "button", class: "sal-row" + (paid ? " done" : ""), on: { click: salarySheet } },
-        h("span", { class: "payday-ico sm" }, icon(paid ? "check" : "work", "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, paid ? `${tr(monthName(m))}: ${tr("salary received")}` : sr ? "Salary added on payday" : "Add my salary to my account every month"),
-          h("span", { class: "row-sub wrap" }, paid ? `${fmt(Number(paid.amount), paid.currency, { show: true })} ${tr("on")} ${tr(dayLabel(paid.occurred_on))} · ${tr("Next")}: ${tr(dayLabel(sr.next_on))}` : sr && sa ? `${fmt(Number(sr.amount), sr.currency, { show: true })} → ${sa.name} · ${tr("day")} ${sr.day}` : "We ask you on payday, then add it")),
-        h("span", { class: "sal-go" }, tr(sr ? "Change" : "Set up"))));
-      const early = sr && earlySalary();
-      const got = sr && !early && salaryGotEarly(sr);
-      if (early && early.id === sr.id) kids.push(h("div", { class: "sal-early" },
-        h("span", { class: "sal-early-txt" }, h("strong", null, "Paid early?"), h("small", null, `Payday is ${tr(dayLabel(sr.next_on))}`)),
-        h("button", { type: "button", class: "btn sm", on: { click: () => { track("add", "salary_early"); salaryOther(sr); } } }, icon("check", "ico sm"), h("span", null, "Add salary"))));
-      else if (got) kids.push(h("p", { class: "sal-got" }, icon("check", "ico sm"), h("span", null, `${monthName(thisMonth())} salary received · ${tr(dayLabel(got.occurred_on))}`)));
-    }
-    const changes = Object.entries(st.incomeSteps).sort();
-    if (tab === "fixed" && changes.length) {
-      kids.push(h("div", { class: "inc-steps" }, changes.map(([k, v]) => h("div", { class: "step-row" },
-        h("span", null, `From ${monthLabel(k)}`),
-        h("strong", { class: "num" }, money(v, { whole: true })),
-        h("button", { type: "button", class: "link-btn", "aria-label": `Remove the change from ${monthLabel(k)}`, on: { click: () => {
-          const steps = Object.fromEntries(changes.filter(([x]) => x !== k));
-          saveSettings({ incomeSteps: steps });
-          toast(`Change from ${monthLabel(k)} removed.`);
-        } } }, "Remove")))));
-    }
-    return h("section", { class: "card" }, ...kids);
+  function budgetRow(c, s) {
+    const spent = s.byCat.get(c.id) || 0, budget = Number(c.budget) || 0;
+    return h("button", { type: "button", class: "cat-row pl-cat", on: { click: () => categorySheet(c) } },
+      h("span", { class: "dot", style: { background: c.color } }, catGlyph(c, "ico sm")),
+      h("span", { class: "pl-cat-main" },
+        h("span", { class: "cat-line" }, h("span", { class: "name" }, c.name), h("span", { class: "val" }, budget ? `${money(spent, { whole: true })} / ${money(budget, { whole: true })}` : money(spent, { whole: true }))),
+        budget ? h("span", { class: "bar" }, h("span", { class: spent > budget ? "over" : "", style: { width: Math.min(100, spent / budget * 100) + "%", background: c.color } })) : h("small", null, "No budget · tap to set one")));
   }
 
-  function planEditor() {
-    const groups = planGroups();
-    const sum = groups.reduce((t, g) => t + g.pct, 0);
-    const saveGroups = next => saveSettings({ buckets: next, plan: null });
-    const update = (id, patch) => saveGroups(groups.map(g => g.id === id ? { ...g, ...patch } : g));
-    const step = (g, d) => update(g.id, { pct: Math.max(0, Math.min(100, g.pct + d)) });
-    const card = h("section", { class: "card plan-edit" }, h("div", { class: "card-head" }, h("h2", null, "How to divide it"), h("span", { class: "hint" }, `${groups.length} group${groups.length === 1 ? "" : "s"}`)));
-    const bar = h("div", { class: "alloc", "aria-hidden": "true" },
-      groups.filter(g => g.pct > 0).map(g => h("span", { style: { flex: `${g.pct} 1 0`, background: g.color } }, g.pct >= 8 ? `${g.pct}%` : "")),
+  function allocBar(groups, sum) {
+    return h("div", { class: "alloc", "aria-hidden": "true" },
+      groups.filter(g => g.pct > 0).map(g => h("span", { style: { flex: `${g.pct} 1 0`, "--g": g.color } }, g.pct >= 28 ? `${g.name} ${g.pct}%` : g.pct >= 9 ? `${g.pct}%` : "")),
       sum < 100 ? h("span", { class: "free", style: { flex: `${100 - sum} 1 0` } }, 100 - sum >= 8 ? `${100 - sum}%` : "") : null);
-    const status = h("p", { class: sum === 100 ? "alloc-ok" : "alloc-bad" }, sum === 100 ? "All 100% assigned." : sum < 100 ? `${100 - sum}% not assigned yet.` : `${sum - 100}% too much. Lower a group.`);
-    card.append(bar, status);
-    for (const g of groups) {
-      const armed = S.armed === "grp:" + g.id;
-      const nameIn = h("input", { id: `g-name-${g.id}`, class: "grp-name", maxlength: "24", value: g.name, autocomplete: "off", "aria-label": "Group name",
-        on: { change: e => { const v = e.target.value.trim().replace(/\s+/g, " ").slice(0, 24); if (!v) { e.target.value = g.name; return; } update(g.id, { name: v }); } } });
-      const pctIn = h("input", { id: `g-pct-${g.id}`, class: "grp-pct num", inputmode: "numeric", value: String(g.pct), autocomplete: "off", "aria-label": `${g.name} percent`,
-        on: { change: e => { const v = Number(e.target.value); if (!Number.isInteger(v) || v < 0 || v > 100) { toast("Use a whole number from 0 to 100.", "error"); e.target.value = String(g.pct); return; } update(g.id, { pct: v }); } } });
-      const colorBtn = h("button", { type: "button", class: "grp-color", style: { background: g.color }, "aria-label": `Change ${g.name} color`, on: { click: () => update(g.id, { color: BUCKET_COLORS[(BUCKET_COLORS.indexOf(g.color) + 1) % BUCKET_COLORS.length] }) } });
-      card.append(h("div", { class: "grp" + (S.freshGroup === g.id ? " fresh" : "") },
-        h("div", { class: "grp-top" }, colorBtn, nameIn,
+  }
+
+  const incomeOwn = (m, v) => {
+    const next = Object.fromEntries(Object.entries(settings().incomeByMonth).filter(([k]) => k !== m));
+    if (v) next[m] = v;
+    return Object.fromEntries(Object.entries(next).sort().slice(-36));
+  };
+  const incomeTab = m => { const st = settings(); return st.incomeByMonth[m] > 0 ? "month" : st.incomeMode === "fixed" && fixedIncome(m) > 0 ? "fixed" : "auto"; };
+  const incomeTabs = (m, cur, pick) => h("div", { class: "pl-seg", role: "group", "aria-label": tr("Where the amount comes from") },
+    [["auto", "As received"], ["fixed", "Every month"], ["month", `Only ${monthShort(m)}`]].map(([k, t]) => h("button", { type: "button", "aria-pressed": String(k === cur), on: { click: () => { if (k !== cur) pick(k); } } }, t)));
+
+  function planHero(m, p) {
+    const groups = planGroups();
+    const tab = incomeTab(m);
+    const pick = k => {
+      if (k === "auto") { saveSettings({ incomeMode: "auto", incomeByMonth: incomeOwn(m) }); return toast("The plan now follows the income you log."); }
+      if (k === "fixed" && fixedIncome(m) > 0) return saveSettings({ incomeMode: "fixed", incomeByMonth: incomeOwn(m) });
+      incomeSheet(m, k);
+    };
+    const note = p.source === "actual" ? "From the income you logged" : p.source === "estimate" ? "Average of your last 3 months" : p.source === "none" ? "Tap to set your income" : p.s.income > 0 && Math.round(p.s.income) !== Math.round(p.base) ? `You logged ${money(p.s.income, { whole: true })} in ${monthName(m)}` : null;
+    return h("section", { class: "pl-hero" },
+      h("button", { type: "button", class: "pl-amt", "aria-label": `${tr("Change the amount")}: ${p.base > 0 ? money(p.base, { whole: true }) : "—"}`, on: { click: () => incomeSheet(m) } },
+        h("span", null, h("small", null, `Money to divide in ${monthName(m)}`), h("strong", { class: "num" }, p.base > 0 ? money(p.base, { whole: true }) : "—"), note ? h("em", null, note) : null),
+        h("i", { "aria-hidden": "true" }, icon("pencil", "ico sm"))),
+      incomeTabs(m, tab, pick),
+      h("button", { type: "button", class: "pl-split", "aria-label": tr("Change the split"), on: { click: planSplitSheet } }, allocBar(groups, groups.reduce((t, g) => t + g.pct, 0))));
+  }
+
+  function incomeSheet(m, start) {
+    const cur = mainCur(), name = monthName(m);
+    let tab = start || incomeTab(m), from = m;
+    const stored = () => tab === "month" ? settings().incomeByMonth[m] : tab === "fixed" ? fixedIncome(from) : 0;
+    const body = h("form", { class: "form hold-form pl-form", novalidate: true, on: { submit: e => { e.preventDefault(); save(); } } });
+    const err = h("p", { class: "form-err", role: "alert" });
+    const logged = monthStats(m).income;
+    let input = null;
+    const draw = () => {
+      const v = stored();
+      input = tab === "auto" ? null : h("input", { id: "p-income", class: "pl-in num", inputmode: "decimal", autocomplete: "off", placeholder: "0", "aria-label": tab === "month" ? `Income for ${name} (${curSymbol(cur)})` : `Monthly income (${curSymbol(cur)})`, value: v ? String(v) : "" });
+      err.textContent = "";
+      const auto = tab === "auto";
+      const kids = [h("div", { class: "hhead" },
+        h("div", { class: "hhero" }, h("span", { class: "hhero-sub" }, auto ? `Income logged in ${name}` : tab === "month" ? `Income for ${name}` : "Income every month"),
+          auto ? h("strong", { class: "hhero-big num" }, money(logged, { whole: true })) : h("label", { class: "pl-inwrap" }, h("span", { class: "num" }, curSymbol(cur)), input),
+          !auto && logged > 0 ? h("button", { type: "button", class: "hhero-pill pl-use num", on: { click: () => { input.value = String(roundCur(logged, cur)); input.focus(); } } }, `Use what I logged: ${money(logged, { whole: true })}`) : null),
+        incomeTabs(m, tab, k => { tab = k; draw(); }))];
+      if (tab === "fixed") {
+        const first = [shiftMonth(thisMonth(), -12), m].sort()[0], options = [];
+        for (let k = first; k <= shiftMonth(thisMonth(), 24); k = shiftMonth(k, 1)) options.push(k);
+        kids.push(h("div", { class: "hcard" }, h("label", { class: "hrow" }, h("i", { class: "hrow-ic", style: { background: "#8a640f" } }, icon("cal", "ico sm")), h("span", { class: "hrow-main" }, h("span", { class: "hrow-l" }, "Starting from")),
+          h("select", { id: "p-from", class: "hrow-in", on: { change: e => { from = e.target.value; draw(); } } }, options.map(k => h("option", { value: k, selected: k === from }, monthLabel(k)))))));
+      } else kids.push(h("div", { class: "hcard pl-say" }, icon(auto ? "sync" : "cal", "ico"), h("p", null, auto ? "The plan follows the income you log, month by month. Before the first income of a month, it uses the average of your last 3 months." : `Only ${name} uses this amount. Other months keep their usual setting.`)));
+      if (tab === "fixed") kids.push(h("p", { class: "hint hcard-note" }, "It applies from that month until your next change. Earlier months stay the same."));
+      const changes = Object.entries(settings().incomeSteps).sort().reverse();
+      if (tab === "fixed" && changes.length) kids.push(h("div", null, h("span", { class: "hlabel" }, "Income history"), h("div", { class: "hcard" }, changes.map(([k, x]) => h("div", { class: "hrow" },
+        h("i", { class: "hrow-ic", style: { background: "#0e8257" } }, icon("coin", "ico sm")),
+        h("span", { class: "hrow-main" }, h("strong", { class: "num" }, money(x, { whole: true })), h("small", null, `From ${monthLabel(k)}`)),
+        h("button", { type: "button", class: "icon-btn", "aria-label": `Remove the change from ${monthLabel(k)}`, on: { click: () => {
+          saveSettings({ incomeSteps: Object.fromEntries(Object.entries(settings().incomeSteps).filter(([y]) => y !== k)) });
+          toast(`Change from ${monthLabel(k)} removed.`);
+          draw();
+        } } }, icon("trash", "ico sm")))))));
+      kids.push(err);
+      body.replaceChildren(...kids);
+    };
+    const save = () => {
+      const st = settings();
+      if (tab === "auto") { saveSettings({ incomeMode: "auto", incomeByMonth: incomeOwn(m) }); closeSheet(); return toast("The plan now follows the income you log."); }
+      const raw = input.value.trim(), v = raw ? parseAmt(raw) : 0;
+      if (raw && !v) return fail(err, "Enter the amount as a number, like 1500.", input);
+      if (!v && !stored()) return fail(err, "Enter an amount above zero.", input);
+      if (tab === "month") {
+        saveSettings({ incomeByMonth: incomeOwn(m, v) });
+        toast(v ? `${name} now uses ${money(v, { show: true })}.` : `${name} is back to its usual setting.`);
+      } else {
+        const steps = Object.fromEntries(Object.entries(st.incomeSteps).filter(([k]) => k !== from));
+        if (v) steps[from] = v;
+        const any = Object.keys(steps).length || st.income;
+        const later = Object.keys(steps).filter(k => k > from).sort()[0];
+        saveSettings({ incomeSteps: steps, incomeMode: any ? "fixed" : "auto", incomeByMonth: from === m ? incomeOwn(m) : st.incomeByMonth });
+        toast(v ? `${money(v, { show: true })} a month from ${monthLabel(from)}${later ? ` until ${monthLabel(shiftMonth(later, -1))}` : ""}. Earlier months are unchanged.` : any ? `Change from ${monthLabel(from)} removed.` : "The plan now follows the income you log.");
+      }
+      track("plan", "income_" + tab);
+      closeSheet();
+    };
+    draw();
+    openSheet("Money to divide", body, h("button", { type: "button", class: "btn", on: { click: save } }, "Save"), { cls: "hold-sheet plan-sheet" });
+  }
+
+  function salaryBits(m) {
+    const kids = [];
+    const sr = rows("rules").find(r => r.active && isSalaryRule(r));
+    const sa = sr && acc(sr.account_id);
+    const paid = sr && rows("transactions").filter(t => t.rule_id === sr.id && t.kind === "income" && monthOf(t.occurred_on) === m).sort(byRecent)[0];
+    kids.push(h("button", { type: "button", class: "sal-row" + (paid ? " done" : ""), on: { click: salarySheet } },
+      h("span", { class: "payday-ico sm" }, icon(paid ? "check" : "work", "ico sm")),
+      h("span", { class: "row-main" }, h("span", { class: "row-title" }, paid ? `${tr(monthName(m))}: ${tr("salary received")}` : sr ? "Salary added on payday" : "Add my salary to my account every month"),
+        h("span", { class: "row-sub wrap" }, paid ? `${fmt(Number(paid.amount), paid.currency, { show: true })} ${tr("on")} ${tr(dayLabel(paid.occurred_on))} · ${tr("Next")}: ${tr(dayLabel(sr.next_on))}` : sr && sa ? `${fmt(Number(sr.amount), sr.currency, { show: true })} → ${sa.name} · ${tr("day")} ${sr.day}` : "We ask you on payday, then add it")),
+      h("span", { class: "sal-go" }, tr(sr ? "Change" : "Set up"))));
+    const early = sr && earlySalary();
+    const got = sr && !early && salaryGotEarly(sr);
+    if (early && early.id === sr.id) kids.push(h("div", { class: "sal-early" },
+      h("span", { class: "sal-early-txt" }, h("strong", null, "Paid early?"), h("small", null, `Payday is ${tr(dayLabel(sr.next_on))}`)),
+      h("button", { type: "button", class: "btn sm", on: { click: () => { track("add", "salary_early"); salaryOther(sr); } } }, icon("check", "ico sm"), h("span", null, "Add salary"))));
+    else if (got) kids.push(h("p", { class: "sal-got" }, icon("check", "ico sm"), h("span", null, `${monthName(thisMonth())} salary received · ${tr(dayLabel(got.occurred_on))}`)));
+    return kids;
+  }
+
+  function planGroupSheet(id, m) {
+    const p = planFor(m), b = p.buckets.find(x => x.k === id);
+    if (!b) return;
+    const left = b.planned - b.actual, pct = b.planned > 0 ? b.actual / b.planned * 100 : 0, has = p.base > 0;
+    const cats = rows("categories").filter(c => c.kind === "expense" && groupOf(c) === id).sort((x, y) => (p.s.byCat.get(y.id) || 0) - (p.s.byCat.get(x.id) || 0));
+    const body = h("div", { class: "form hold-form" },
+      h("div", { class: "hhead" }, h("div", { class: "hhero" },
+        h("span", { class: "hhero-sub" }, `${monthLabel(m)} · ${b.g.pct}%`),
+        h("strong", { class: "hhero-big num" }, !has || b.g.save ? money(b.actual, { whole: true }) : `${money(Math.abs(left), { whole: true })} ${left >= 0 ? "left" : "over"}`),
+        has ? h("span", { class: "hhero-pill num" }, b.g.save ? (left > 0 ? `Put aside ${money(left, { whole: true })} more to hit your goal` : "Goal reached") : `${money(b.actual, { whole: true })} of ${money(b.planned, { whole: true })}`) : null),
+        h("span", { class: "pl-bar" + (!b.g.save && pct > 100 ? " over" : "") }, h("i", { style: { width: Math.min(100, Math.max(0, pct)) + "%" } }))),
+      h("div", { class: "hcard" }, cats.length ? cats.map(c => budgetRow(c, p.s)) : h("p", { class: "empty" }, "No categories yet")),
+      h("p", { class: "hint hcard-note" }, b.g.save ? "Money moved to savings accounts counts here too. Tap a category to change its group or budget." : "Tap a category to change its group or budget."));
+    openSheet(b.g.name, body, h("button", { type: "button", class: "btn alt", on: { click: planSplitSheet } }, "Change the split"), { cls: "hold-sheet plan-sheet" });
+    [...document.querySelectorAll(".plan-sheet")].pop().style.setProperty("--g", b.g.color);
+  }
+
+  function planSplitSheet() {
+    const body = h("div", { class: "form hold-form", id: "split-form" });
+    let armed = null;
+    const draw = () => {
+      const groups = planGroups(), sum = groups.reduce((t, g) => t + g.pct, 0), base = planFor(S.month || thisMonth()).base;
+      const saveGroups = next => { saveSettings({ buckets: next, plan: null }); draw(); };
+      const update = (id, patch) => saveGroups(planGroups().map(g => g.id === id ? { ...g, ...patch } : g));
+      const step = (id, d) => update(id, { pct: Math.max(0, Math.min(100, planGroups().find(g => g.id === id).pct + d)) });
+      const row = g => h("div", { class: "pl-grp", id: `grp-${g.id}` },
+        h("div", { class: "grp-top" },
+          h("button", { type: "button", class: "grp-color", style: { background: g.color }, "aria-label": `Change ${g.name} color`, on: { click: () => { const c = planGroups().find(x => x.id === g.id).color; update(g.id, { color: BUCKET_COLORS[(BUCKET_COLORS.indexOf(c) + 1) % BUCKET_COLORS.length] }); } } }),
+          h("span", { class: "pl-grp-n" },
+            h("input", { id: `g-name-${g.id}`, class: "grp-name", maxlength: "24", value: g.name, autocomplete: "off", "aria-label": "Group name", on: { change: e => { const v = e.target.value.trim().replace(/\s+/g, " ").slice(0, 24); if (!v) { e.target.value = g.name; return; } update(g.id, { name: v }); } } }),
+            base > 0 ? h("small", { class: "num" }, money(base * g.pct / 100, { whole: true })) : null),
           h("div", { class: "stepper" },
-            h("button", { type: "button", "aria-label": `Lower ${g.name}`, on: { click: () => step(g, -5) } }, icon("minus", "ico sm")),
-            pctIn, h("span", { class: "pct-sign" }, "%"),
-            h("button", { type: "button", "aria-label": `Raise ${g.name}`, on: { click: () => step(g, 5) } }, icon("plus", "ico sm")))),
+            h("button", { type: "button", "aria-label": `Lower ${g.name}`, on: { click: () => step(g.id, -5) } }, icon("minus", "ico sm")),
+            h("input", { id: `g-pct-${g.id}`, class: "grp-pct num", inputmode: "numeric", value: String(g.pct), autocomplete: "off", "aria-label": `${g.name} percent`, on: { change: e => { const v = Number(e.target.value); if (!Number.isInteger(v) || v < 0 || v > 100) { toast("Use a whole number from 0 to 100.", "error"); e.target.value = String(g.pct); return; } update(g.id, { pct: v }); } } }), h("span", { class: "pct-sign" }, "%"),
+            h("button", { type: "button", "aria-label": `Raise ${g.name}`, on: { click: () => step(g.id, 5) } }, icon("plus", "ico sm")))),
         h("div", { class: "grp-bottom" },
-          h("button", { type: "button", class: "chip mini", "aria-pressed": String(g.save), on: { click: () => update(g.id, { save: !g.save }) } }, icon("bank", "ico sm"), "Counts as saving"),
-          groups.length > 1 ? h("button", { type: "button", class: "chip mini danger" + (armed ? " sure" : ""), on: { click: () => {
-            if (!armed) { S.armed = "grp:" + g.id; render(); return; }
-            S.armed = null;
-            const rest = groups.filter(x => x.id !== g.id);
+          h("button", { type: "button", class: "chip mini", "aria-pressed": String(!!g.save), on: { click: () => update(g.id, { save: !planGroups().find(x => x.id === g.id).save }) } }, icon("bank", "ico sm"), "Counts as saving"),
+          groups.length > 1 ? h("button", { type: "button", class: "chip mini danger" + (armed === g.id ? " sure" : ""), on: { click: () => {
+            if (armed !== g.id) { armed = g.id; return draw(); }
+            armed = null;
+            const rest = planGroups().filter(x => x.id !== g.id);
             const fallback = (rest.find(x => !x.save) || rest[0]).id;
             putMany([
               ...rows("categories").filter(c => c.bucket === g.id).map(c => ({ t: "categories", r: { ...c, bucket: fallback } })),
               { t: "settings", r: { id: settingsId(), data: { ...storedSettings(), buckets: rest, plan: null } } }
             ]);
+            draw();
             toast(`${g.name} removed. Its categories moved to ${groupInfo(fallback).name}.`);
-          } } }, icon("trash", "ico sm"), armed ? "Tap again" : "Remove") : null)));
-    }
-    if (groups.length < 8) card.append(h("button", { type: "button", class: "row-btn add-grp", on: { click: () => {
-      const id = "g" + newId().replace(/[^a-z0-9]/gi, "").slice(0, 10).toLowerCase();
-      S.freshGroup = id;
-      saveGroups([...groups, { id, name: "New group", pct: Math.max(0, 100 - sum), color: BUCKET_COLORS[groups.length % BUCKET_COLORS.length], save: false }]);
-      render();
-      const el = document.getElementById(`g-name-${id}`);
-      if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.focus({ preventScroll: true }); el.select(); }
-      setTimeout(() => { S.freshGroup = null; }, 1700);
-      toast("Group added. Name it and set its percentage.");
-    } } }, icon("plus", "ico sm"), "Add a group"));
-    const presets = [["50 / 30 / 20", [50, 30, 20]], ["60 / 20 / 20", [60, 20, 20]], ["70 / 20 / 10", [70, 20, 10]]];
-    card.append(h("div", { class: "chips wrap" },
-      groups.length > 1 ? h("button", { type: "button", class: "chip", on: { click: () => {
-        const base = Math.floor(100 / groups.length);
-        saveGroups(groups.map((g, i) => ({ ...g, pct: base + (i < 100 - base * groups.length ? 1 : 0) })));
-      } } }, "Split evenly") : null,
-      sum !== 100 && groups.length ? h("button", { type: "button", class: "chip", on: { click: () => {
-        const last = groups[groups.length - 1];
-        update(last.id, { pct: Math.max(0, Math.min(100, last.pct + 100 - sum)) });
-      } } }, `Fix to 100%`) : null,
-      presets.map(([label, v]) => h("button", { type: "button", class: "chip", on: { click: () => {
-        const ids = DEFAULT_BUCKETS.map(b => b.id);
-        const keep = groups.filter(g => !ids.includes(g.id));
-        saveGroups([...DEFAULT_BUCKETS.map((b, i) => ({ ...(groups.find(g => g.id === b.id) || b), pct: v[i] })), ...keep.map(g => ({ ...g, pct: 0 }))]);
-      } } }, label))));
-    card.append(h("p", { class: "hint" }, "Name your groups, give each a percentage, and mark the ones that are saving. Pick each category's group in Settings or by tapping a category budget below."));
-    return card;
+          } } }, icon("trash", "ico sm"), armed === g.id ? "Tap again" : "Remove") : null));
+      const presets = [["50 / 30 / 20", [50, 30, 20]], ["60 / 20 / 20", [60, 20, 20]], ["70 / 20 / 10", [70, 20, 10]]];
+      const next = h("div", { class: "form hold-form", id: "split-form" },
+        h("div", { class: "hhead" },
+          h("div", { class: "hhero" }, h("span", { class: "hhero-sub" }, base > 0 ? `${money(base, { whole: true })} · ${tr(monthName(S.month || thisMonth()))}` : tr("How to divide it")),
+            h("strong", { class: "hhero-big num" }, `${sum}%`),
+            h("span", { class: "hhero-pill" }, sum === 100 ? "All 100% assigned." : sum < 100 ? `${100 - sum}% not assigned yet.` : `${sum - 100}% too much. Lower a group.`)),
+          allocBar(groups, sum),
+          h("div", { class: "pl-presets" },
+            sum !== 100 ? h("button", { type: "button", class: "on", on: { click: () => { const all = planGroups(), t = all.reduce((x, g) => x + g.pct, 0), last = all[all.length - 1]; update(last.id, { pct: Math.max(0, Math.min(100, last.pct + 100 - t)) }); } } }, "Fix to 100%") : null,
+            presets.map(([label, v]) => h("button", { type: "button", on: { click: () => {
+              const all = planGroups(), ids = DEFAULT_BUCKETS.map(b => b.id);
+              saveGroups([...DEFAULT_BUCKETS.map((b, i) => ({ ...(all.find(g => g.id === b.id) || b), pct: v[i] })), ...all.filter(g => !ids.includes(g.id)).map(g => ({ ...g, pct: 0 }))]);
+            } } }, label)),
+            groups.length > 1 ? h("button", { type: "button", on: { click: () => {
+              const all = planGroups(), each = Math.floor(100 / all.length);
+              saveGroups(all.map((g, i) => ({ ...g, pct: each + (i < 100 - each * all.length ? 1 : 0) })));
+            } } }, "Split evenly") : null)),
+        h("div", { class: "hcard" }, groups.map(row)),
+        groups.length < 8 ? h("button", { type: "button", class: "btn alt pl-add", on: { click: () => {
+          const all = planGroups(), id = "g" + newId().replace(/[^a-z0-9]/gi, "").slice(0, 10).toLowerCase();
+          saveGroups([...all, { id, name: tr("New group"), pct: Math.max(0, 100 - all.reduce((t, g) => t + g.pct, 0)), color: BUCKET_COLORS[all.length % BUCKET_COLORS.length], save: false }]);
+          const el = document.getElementById(`g-name-${id}`);
+          if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.focus({ preventScroll: true }); el.select(); }
+        } } }, icon("plus", "ico sm"), h("span", null, "Add a group")) : null,
+        h("p", { class: "hint hcard-note" }, "Changes save by themselves. To move a category to another group, tap it in Category budgets."));
+      morph(body, next);
+    };
+    openSheet("Change the split", body, h("button", { type: "button", class: "btn", on: { click: closeSheet } }, "Done"), { cls: "hold-sheet plan-sheet" });
+    draw();
   }
 
   function suggestBudgets() {

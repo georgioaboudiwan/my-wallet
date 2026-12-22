@@ -1,5 +1,25 @@
 window.WALLET_I18N = {
   words: {
+    "Tap again to replace your budgets": ["Touchez encore pour remplacer vos budgets", "اضغط مرة أخرى لاستبدال ميزانياتك"],
+    "The plan now follows the income you log.": ["Le plan suit maintenant vos revenus enregistrés.", "الخطة تتبع الآن الدخل الذي تسجّله."],
+    "Enter an amount above zero.": ["Entrez un montant supérieur à zéro.", "أدخل مبلغاً أكبر من صفر."],
+    "No categories yet": ["Pas encore de catégorie", "لا فئات بعد"],
+    "Use a whole number from 0 to 100.": ["Utilisez un nombre entier de 0 à 100.", "استخدم رقماً صحيحاً من 0 إلى 100."],
+    "Tap again": ["Touchez encore", "اضغط مجدداً"],
+    "Change the split": ["Changer la répartition", "تغيير التقسيم"],
+    "Income history": ["Historique des revenus", "سجل الدخل"],
+    "From the income you logged": ["D'après vos revenus enregistrés", "من الدخل الذي سجّلته"],
+    "Average of your last 3 months": ["Moyenne des 3 derniers mois", "متوسط آخر 3 أشهر"],
+    "Tap to set your income": ["Touchez pour définir votre revenu", "اضغط لتحديد دخلك"],
+    "Income every month": ["Revenu de chaque mois", "الدخل كل شهر"],
+    "Money to divide": ["Argent à répartir", "المبلغ المراد تقسيمه"],
+    "The plan follows the income you log, month by month. Before the first income of a month, it uses the average of your last 3 months.": ["Le plan suit vos revenus enregistrés, mois par mois. Avant le premier revenu du mois, il utilise la moyenne des 3 derniers mois.", "تتبع الخطة الدخل الذي تسجّله شهراً بشهر. وقبل أول دخل في الشهر تستخدم متوسط آخر 3 أشهر."],
+    "It applies from that month until your next change. Earlier months stay the same.": ["S'applique à partir de ce mois jusqu'au prochain changement. Les mois précédents ne changent pas.", "يُطبّق من ذلك الشهر حتى التغيير التالي. الأشهر السابقة لا تتغيّر."],
+    "Money moved to savings accounts counts here too. Tap a category to change its group or budget.": ["L'argent transféré vers l'épargne compte aussi ici. Touchez une catégorie pour changer son groupe ou son budget.", "المال المحوّل إلى حسابات الادخار يُحسب هنا أيضاً. اضغط على فئة لتغيير مجموعتها أو ميزانيتها."],
+    "Tap a category to change its group or budget.": ["Touchez une catégorie pour changer son groupe ou son budget.", "اضغط على فئة لتغيير مجموعتها أو ميزانيتها."],
+    "Changes save by themselves. To move a category to another group, tap it in Category budgets.": ["Les changements s'enregistrent tout seuls. Pour changer une catégorie de groupe, touchez-la dans les budgets par catégorie.", "تُحفظ التغييرات تلقائياً. لنقل فئة إلى مجموعة أخرى، اضغط عليها في ميزانيات الفئات."],
+    "A new Plan screen": ["Un nouvel écran Plan", "شاشة خطة جديدة"],
+    "Your plan now starts with the amount and your split, and each group is a colored tile that shows what's left. Tap the amount to change it, or a tile to see its categories.": ["Votre plan commence par le montant et la répartition, et chaque groupe est une tuile colorée qui montre ce qui reste. Touchez le montant pour le changer, ou une tuile pour voir ses catégories.", "تبدأ خطتك الآن بالمبلغ والتقسيم، وكل مجموعة مربّع ملوّن يُظهر المتبقي. اضغط على المبلغ لتغييره، أو على مربّع لرؤية فئاته."],
     "Spending fast this month": ["Vous dépensez vite ce mois-ci", "إنفاقك سريع هذا الشهر"],
     "Over budget this month": ["Budget dépassé ce mois-ci", "تجاوزت ميزانية هذا الشهر"],
     "Meet Lumi": ["Voici Lumi", "تعرّف على لومي"],
@@ -2375,3 +2395,15 @@ Object.assign(window.WALLET_I18N.words, {
   "The + is now a card in your wallet, in the color of the screen you're on. The edge of the pocket fills as you spend this month's budget: blue on track, amber when you spend fast, red when you are over.": ["Le + est maintenant une carte dans votre portefeuille, à la couleur de l'écran affiché. Le bord de la poche se remplit à mesure que vous dépensez le budget du mois : bleu si tout va bien, ambre si vous dépensez vite, rouge en cas de dépassement.", "زر + أصبح بطاقة في محفظتك بلون الشاشة الحالية. حافة الجيب تمتلئ كلما صرفت من ميزانية الشهر: أزرق إذا كنت ضمن الخطة، كهرماني إذا كنت تصرف بسرعة، وأحمر إذا تجاوزتها."]
 });
 window.WALLET_I18N.patterns.push(["^1 subcategory$", "1 sous-catégorie", "فئة فرعية واحدة"], ["^(\\d+) subcategories$", "$1 sous-catégories", "$1 فئات فرعية"]);
+window.WALLET_I18N.patterns.unshift(
+  ["^of (\\S+)$", "sur $1", "من $1"],
+  ["^You logged (\\S+) in (.+)$", "Vous avez enregistré $1 en $2", "سجّلت $1 في $2"],
+  ["^Income for ([^(]+)$", "Revenu de $1", "دخل $1"],
+  ["^(\\S+) of (\\S+)$", "$1 sur $2", "$1 من $2"],
+  ["^(\\d+)% not assigned yet\\.$", "$1 % pas encore attribués.", "$1% غير موزّعة بعد."],
+  ["^(\\d+)% too much\\. Lower a group\\.$", "$1 % en trop. Baissez un groupe.", "$1% زيادة. خفّض مجموعة."],
+  ["^You're (\\S+) over plan this month$", "Vous dépassez le plan de $1 ce mois-ci", "تجاوزت الخطة بـ $1 هذا الشهر"],
+  ["^(\\S+) now uses (\\S+)\\.$", "$1 utilise maintenant $2.", "$1 يستخدم الآن $2."],
+  ["^Use what I logged: (.+)$", "Utiliser ce que j'ai enregistré : $1", "استخدم ما سجّلته: $1"],
+  ["^Income logged in (.+)$", "Revenus enregistrés en $1", "الدخل المسجّل في $1"]
+);
