@@ -313,6 +313,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.134.0 | Plan is a tab with budgets, goals and bills; Insights sits next to it at the top | Refresh every screenshot that shows the bottom bar; regenerate Plan and Insights |
 | 3.135.0 | Months can start on payday: Home, Insights, Plan and budgets count from paycheck to paycheck | Listing updated in all three languages; no privacy change (the choice is stored in the encrypted settings) |
 | 3.136.0 | Shared rebuilt as swipe cards, one per person and group, with Record payment and Lend more; simpler person, group and new group screens | Replace the Shared screenshot (5-split) and any screenshot with the pink top; no privacy change, no new data collected |
+| 3.137.0 | Every remaining window redesigned with a colored top and cleaner forms; Coming up counts each month | Replace any screenshot that shows an old window; no privacy change, no new data collected |
 
 ## Save for the native app
 

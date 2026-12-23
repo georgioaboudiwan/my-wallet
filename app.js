@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.136.1";
+  const VERSION = "3.137.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -913,7 +913,7 @@
       toast(items.length === 1 ? "1 account paid back." : `${items.length} accounts paid back.`);
     });
     draw();
-    openSheet("Pay back what you owe?", body, btn);
+    toneSheet("#3b74d0", "Pay back what you owe?", body, btn);
   }
 
   const isSalaryRule = r => r.kind === "income" && r.remind == null && isSalaryCat(cat(r.category_id));
@@ -951,7 +951,7 @@
       h("div", { class: "card flush" }, list.map(x => h("div", { class: "row" },
         h("span", { class: "row-main" }, h("span", { class: "row-title" }, x.g.name), h("span", { class: "row-sub" }, `${src.name} → ${x.a.name}`)),
         h("button", { type: "button", class: "btn sm", on: { click: () => go(x) } }, `Move ${fmt(x.amt, src.currency, { whole: true })}`)))));
-    openSheet("Put this month's savings aside?", body, h("button", { type: "button", class: "btn alt", on: { click: () => { track("goal", "nudge_later"); closeSheet(); } } }, "Not now"));
+    toneSheet("#17936a", "Put this month's savings aside?", body, h("button", { type: "button", class: "btn alt", on: { click: () => { track("goal", "nudge_later"); closeSheet(); } } }, "Not now"));
     track("goal", "nudge");
   }
   function salaryOther(r) {
@@ -976,7 +976,7 @@
       closeSheet();
       confirmSalary(rule, v, on);
     } } }, "Add it");
-    openSheet("Your salary", body, save);
+    toneSheet("#17936a", "Your salary", body, save);
   }
   function salaryGuess() {
     const sc = rows("categories").filter(c => isSalaryCat(c)).sort((p, q) => /:cat:salary$/.test(q.id) - /:cat:salary$/.test(p.id))[0] || null;
@@ -1051,7 +1051,7 @@
       toast(editing ? "Salary updated." : "Done. On payday we'll ask you before adding it.");
     } } }, editing ? "Save" : "Turn it on");
     draw();
-    openSheet(editing ? "Your salary" : "Add my salary every month", body, save);
+    toneSheet("#17936a", editing ? "Your salary" : "Add my salary every month", body, save);
   }
   function salarySuggest() {
     if (salaryOn() || store.get("salSugOff", false)) return null;
@@ -1179,7 +1179,7 @@
       toast(on ? "Your months now start on payday." : "Your months start on the 1st again.");
     };
     draw();
-    openSheet("When your month starts", body, h("button", { type: "button", class: "btn", on: { click: save } }, "Save"));
+    toneSheet("#d39a1c", "When your month starts", body, h("button", { type: "button", class: "btn", on: { click: save } }, "Save"));
   }
 
   const checkMonth = () => {
@@ -1232,7 +1232,7 @@
         h("button", { type: "button", class: "btn sm alt mcheck-fix", on: { click: () => { done(); closeSheet(); setTimeout(() => balanceSheet(a), 320); } } }, "Fix")))),
       h("button", { type: "button", class: "link-btn mcheck-off", on: { click: () => { saveSettings({ cashCheckOff: true }); closeSheet(); toast("Weekly cash count turned off. Turn it on again in Settings, App."); } } }, "Don't ask me every week"));
     const btn = h("button", { type: "button", class: "btn", on: { click: () => { done(); closeSheet(); toast("Great, your cash is right."); } } }, "It matches");
-    openSheet("Cash count", body, btn);
+    toneSheet("#c9621d", "Cash count", body, btn);
   }
   function monthEndSheet(m) {
     const done = () => { store.set("mcheck:" + m, true); store.set("ccheck", weekKey()); track("add", "month_check"); render(); };
@@ -1254,7 +1254,7 @@
         h("button", { type: "button", class: "btn sm", on: { click: () => { done(); closeSheet(); setTimeout(() => txnSheet(null, { kind: "transfer", account: from.id, to: savings ? savings.id : undefined, amount: String(saveAmt), note: `${monthName(m)} left over` }), 320); } } }, "Move to savings")) : null,
       h("button", { type: "button", class: "link-btn mcheck-off", on: { click: () => { saveSettings({ monthCheckOff: true }); closeSheet(); toast("Month-end check turned off. Turn it on again in Settings, App."); } } }, "Don't ask me every month"));
     const btn = h("button", { type: "button", class: "btn", on: { click: () => { done(); closeSheet(); toast("Great, all set for next month."); } } }, "Everything is right");
-    openSheet(`${monthName(m)} check`, body, btn);
+    toneSheet("#1c8a96", `${monthName(m)} check`, body, btn);
   }
 
   function runRules() {
@@ -1554,7 +1554,7 @@
     const n = unreadCount();
     const row = (ic, c, label, fn, side) => h("button", { type: "button", class: "set-row", style: { "--c": c }, on: { click: fn } }, h("span", { class: "set-glyph" }, icon(ic, "ico sm")), h("span", { class: "set-row-t" }, label), side || null, icon("fwd", "ico sm"));
     const then = fn => () => { closeSheet(); setTimeout(fn, 330); };
-    openSheet(meName() || "Profile", h("div", { class: "form me-menu" },
+    toneSheet("#5f7085", meName() || "Profile", h("div", { class: "form me-menu" },
       meMail() ? h("p", { class: "hint" }, document.createTextNode(meMail())) : null,
       h("div", { class: "hcard" },
         row("bell", "#e8892b", "Notifications", () => inboxSheet(), n ? h("span", { class: "set-pill num" }, `${n} ${tr("new")}`) : null),
@@ -1902,7 +1902,7 @@
         me ? null : h("button", { type: "button", class: "prof-x" + (armed === p.uid ? " armed" : ""), "aria-label": tr("Remove from this phone"), on: { click: () => { if (armed === p.uid) removeProfile(p.uid); else { armed = p.uid; draw(); } } } }, armed === p.uid ? tr("Remove") : icon("close", "ico sm")));
     }));
     draw();
-    openSheet("Profiles", h("div", { class: "form" },
+    toneSheet("#5f7085", "Profiles", h("div", { class: "form" },
       h("p", { class: "hint" }, "Each profile is a separate login with its own data. Switch without signing out."),
       body),
       h("button", { type: "button", class: "btn", disabled: list.length >= PROF_MAX, on: { click: () => { closeSheet(); addProfile(); } } }, icon("plus", "ico sm"), list.length >= PROF_MAX ? "Up to 5 profiles" : "Add a profile"));
@@ -2120,10 +2120,9 @@
       toast("Entry deleted.");
     } } }, icon("trash", "ico sm"), "Delete");
     const body = h("div", { class: "form" },
-      h("p", null, `Delete ${what} of ${fmt(Number(x.amount), x.currency, { show: true })} from ${rowDate(x.occurred_on)}${x.note ? ` (${x.note})` : ""}?`),
       h("p", { class: "hint" }, "Your account balance goes back to what it was before this entry. This can't be undone."),
       h("button", { type: "button", class: "btn alt", on: { click: closeSheet } }, "Keep it"));
-    openSheet("Delete entry?", body, btn);
+    toneSheet(["#c94a48", { sub: what, big: fmt(Number(x.amount), x.currency, { show: true }), pill: [rowDate(x.occurred_on), x.note].filter(Boolean).join(" · ") }], "Delete entry?", body, btn);
   }
 
   const SW = { el: null, open: null, x0: 0, y0: 0, dx: 0, on: false, eat: 0, t0: 0, w: 92 };
@@ -2343,8 +2342,6 @@
       const n = goalNeed(g);
       const saved = goalSaved(g);
       body.append(h("div", { class: "goal-top" },
-        h("p", { class: "income-big num" }, fmt(saved, cur, { whole: true })),
-        h("p", { class: "hint" }, `of ${fmt(g.target, cur, { whole: true, show: true })}${n.left ? ` · ${fmt(n.left, cur, { whole: true, show: true })} to go` : " · reached"}`),
         h("div", { class: "bar" }, h("span", { style: { width: Math.min(100, saved / g.target * 100) + "%", background: g.color } })),
         linked ? h("p", { class: "hint goal-link" }, icon("swap", "ico sm"), `Follows the balance of ${linked.name}`) : null,
         n.left && !n.late && g.by ? h("p", { class: "goal-sub" }, goalPlanText(g, n)) : null,
@@ -2386,7 +2383,7 @@
       closeSheet();
       toast(g ? "Goal saved." : "Goal added.");
     });
-    openSheet(g ? g.name : "New goal", body, h("button", { type: "submit", class: "btn", form: "goal-form" }, g ? "Save changes" : "Add goal"));
+    toneSheet([g ? g.color : "#17936a", g ? { sub: "Saved so far", big: money(goalSaved(g), { whole: true }), pill: `of ${money(g.target, { whole: true, show: true })}${goalNeed(g).left ? ` · ${money(goalNeed(g).left, { whole: true, show: true })} to go` : " · reached"}` } : null], g ? g.name : "New goal", body, h("button", { type: "submit", class: "btn", form: "goal-form" }, g ? "Save changes" : "Add goal"));
   }
 
   const isBill = r => r.remind != null && r.kind === "expense";
@@ -2449,20 +2446,20 @@
       toast(r ? "Bill saved." : `${name} added. We'll remind you ${f.remind === 0 ? "on the day" : f.remind === 1 ? "the day before" : `${f.remind} days before`}.`);
     });
     draw();
-    openSheet(r ? f.name || "Bill" : "Add a bill", body, h("button", { type: "submit", class: "btn", form: "bill-form" }, r ? "Save" : "Add bill"));
+    toneSheet(["#7a5cd2", r ? { sub: `${tr("Next on")} ${dayLabel(r.next_on)}`, big: fmt(Number(r.amount), r.currency, { whole: true }) } : null], r ? f.name || "Bill" : "Add a bill", body, h("button", { type: "submit", class: "btn", form: "bill-form" }, r ? "Save" : "Add bill"));
   }
 
-  function upcomingRow(r) {
+  function upcomingRow(r, later) {
     const c = cat(r.category_id);
     const d = daysTo(r.next_on);
     const bill = isBill(r);
     const when = !bill && !r.active ? tr("Paused") : d < 0 ? (d === -1 ? tr("Due yesterday") : `${-d} ${tr("days late")}`) : d === 0 ? tr("Due today") : d === 1 ? tr("Tomorrow") : `${tr("In")} ${d} ${tr("days")}`;
     const dt = new Date(r.next_on + "T12:00:00");
     return h("div", { class: "row bill-row up-row" + (bill && d <= 0 ? " due" : "") },
-      h("button", { type: "button", class: "row-hit", "aria-label": r.note || (c ? c.name : "Bill"), on: { click: () => bill ? billSheet(r) : ruleSheet(r) } }),
+      h("button", { type: "button", class: "row-hit", "aria-label": r.note || (c ? c.name : "Bill"), on: { click: () => bill ? billSheet(typeof later === "object" && later || r) : ruleSheet(typeof later === "object" && later || r) } }),
       h("span", { class: "up-date" + (d <= 0 ? " now" : d <= 3 ? " soon" : "") }, h("b", { class: "num" }, String(dt.getDate())), h("small", null, dfmt({ month: "short" }).format(dt))),
       h("span", { class: "row-main" }, h("span", { class: "row-title" }, r.note || (c ? c.name : "Repeating entry")), h("span", { class: "row-sub" + (bill && d < 0 ? " late" : "") }, [when, bill ? tr("Bill") : r.active ? tr("Added automatically") : null, (acc(r.account_id) || {}).name].filter(Boolean).join(" · "))),
-      bill && !r.active ? h("button", { type: "button", class: "chip on pay-chip", on: { click: () => payBill(r) } }, `${tr("Pay")} ${fmt(Number(r.amount), r.currency, { whole: true })}`) : h("span", { class: "row-end num " + (r.kind === "income" ? "pos" : "neg") }, (r.kind === "income" ? "+" : "−") + fmt(Number(r.amount), r.currency, { whole: true })));
+      bill && !r.active && !(later && later.id) ? h("button", { type: "button", class: "chip on pay-chip", on: { click: () => payBill(r) } }, `${tr("Pay")} ${fmt(Number(r.amount), r.currency, { whole: true })}`) : h("span", { class: "row-end num " + (r.kind === "income" ? "pos" : "neg") }, (r.kind === "income" ? "+" : "−") + fmt(Number(r.amount), r.currency, { whole: true })));
   }
   function billsCard() {
     const list = rows("rules").filter(r => !isSalaryRule(r) && DATE_RE.test(r.next_on)).sort((a, b) => (isBill(b) || b.active) - (isBill(a) || a.active) || a.next_on.localeCompare(b.next_on));
@@ -2479,14 +2476,28 @@
     go("plan");
     setTimeout(() => { const el = document.getElementById("pl-bills"); if (el) el.scrollIntoView({ block: "start", behavior: RM.matches ? "auto" : "smooth" }); }, 350);
   }
+  function upcomingDates(days) {
+    const end = ymd(new Date(Date.now() + days * 864e5)), out = [];
+    for (const r of upcomingRules(days)) for (let d = r.next_on, n = 0; d <= end && n < 12; d = nextMonthDay(d, r.day), n++) out.push({ r, d, later: n > 0 });
+    return out.sort((a, b) => a.d.localeCompare(b.d));
+  }
   function upcomingAll() {
-    const list = upcomingRules(90);
-    const out = toMain(list.filter(r => r.kind !== "income").reduce((t, r) => t + toMain(Number(r.amount), r.currency), 0), mainCur());
-    const body = h("div", { class: "stack" },
-      h("div", { class: "mk-hero k-expense" }, h("small", null, "Next 90 days"), h("strong", { class: "num" }, money(out, { whole: true })), h("span", null, `${list.length} ${tr(list.length === 1 ? "payment" : "payments")}`)),
-      list.length ? h("section", { class: "card flush" }, list.map(upcomingRow)) : h("p", { class: "empty" }, "Nothing scheduled."),
-      h("button", { type: "button", class: "btn alt", on: { click: () => { closeSheet(); setTimeout(() => billSheet(null), 300); } } }, icon("plus", "ico sm"), "Add a bill"));
-    openSheet("Coming up", body, null, { fill: true });
+    const list = upcomingDates(90), sums = new Map(), months = new Map();
+    for (const x of list) {
+      const m = x.d.slice(0, 7) < today().slice(0, 7) ? today().slice(0, 7) : x.d.slice(0, 7);
+      if (!months.has(m)) months.set(m, []);
+      months.get(m).push(x);
+      if (x.r.kind !== "income") sums.set(m, (sums.get(m) || 0) + toMain(Number(x.r.amount), x.r.currency));
+    }
+    const total = [...sums.values()].reduce((t, v) => t + v, 0);
+    const mon = m => dfmt({ month: "short" }).format(new Date(m + "-15T12:00:00"));
+    const body = h("div", { class: "stack up-all" },
+      h("div", { class: "hhead" },
+        h("div", { class: "hhero" }, h("span", { class: "hhero-sub" }, "To pay in the next 90 days"), h("strong", { class: "hhero-big num" }, money(total, { whole: true }))),
+        sums.size > 1 ? h("div", { class: "up-months" }, [...sums].map(([m, v]) => h("span", null, h("small", null, mon(m)), h("b", { class: "num" }, money(v, { whole: true }))))) : null),
+      list.length ? [...months].map(([m, xs], n) => h("section", { class: "up-group" }, n ? h("h3", { class: "up-m" }, calName(m)) : null, h("div", { class: "card flush" }, xs.map(x => upcomingRow({ ...x.r, next_on: x.d }, x.later ? x.r : null))))) : h("div", { class: "card" }, h("p", { class: "empty" }, "Nothing scheduled.")),
+      h("button", { type: "button", class: "btn", on: { click: () => { closeSheet(); setTimeout(() => billSheet(null), 300); } } }, icon("plus", "ico sm"), "Add a bill"));
+    toneSheet("#7a5cd2", "Coming up", body, null, { fill: true });
   }
   function upcomingCard() {
     const list = upcomingRules(30);
@@ -2537,7 +2548,7 @@
         d.top.map(t => h("div", { class: "cat-line" }, h("span", { class: "swatch", style: { background: t.c ? t.c.color : "#5b7083" } }), h("span", { class: "name" }, t.c ? t.c.name : "Uncategorized"), h("span", { class: "val" }, money(t.v, { whole: true })), h("span", { class: "pct" }, `${Math.round(t.v / d.s.spent * 100)}%`)))) : null,
       d.p.base > 0 ? h("section", { class: "card" }, h("div", { class: "card-head" }, h("h2", null, "Plan groups")),
         d.p.buckets.map(b => h("div", { class: "cat-line" }, h("span", { class: "swatch", style: { background: b.g.color } }), h("span", { class: "name" }, b.g.name), h("span", { class: "val" }, `${money(b.actual, { whole: true })} / ${money(b.planned, { whole: true })}`)))) : null);
-    openSheet(`${monthName(m)} summary`, body, h("button", { type: "button", class: "btn", on: { click: () => { closeSheet(); S.month = m; go("insights"); } } }, "Open full insights"));
+    toneSheet("#c9621d", `${monthName(m)} summary`, body, h("button", { type: "button", class: "btn", on: { click: () => { closeSheet(); S.month = m; go("insights"); } } }, "Open full insights"));
   }
 
   function reminderCard() {
@@ -2564,7 +2575,7 @@
 
   function reminderSheet() {
     const timeIn = h("input", { id: "rs-time", class: "input time-input", type: "time", value: PUSH.time || "21:00", "aria-label": "Reminder time" });
-    openSheet("Daily reminder", h("div", { class: "form" },
+    toneSheet("#7a5cd2", "Daily reminder", h("div", { class: "form" },
       h("p", { class: "hint" }, "A notification at the time you choose, so no expense is forgotten."),
       h("label", { class: "remind-time" }, h("span", null, "Remind me at"), timeIn)),
       h("button", { type: "button", class: "btn", on: { click: async () => { const t = /^\d{2}:\d{2}$/.test(timeIn.value) ? timeIn.value : "21:00"; closeSheet(); await enablePush(t); render(); } } }, "Turn on"));
@@ -2587,7 +2598,7 @@
 
   function budgetSheet(alerts) {
     track("budgets");
-    openSheet("Budgets to check", h("div", { class: "bud-list" },
+    toneSheet("#c94a48", "Budgets to check", h("div", { class: "bud-list" },
       alerts.map(a => {
         const over = a.spent > a.budget;
         const pct = Math.min(100, a.spent / a.budget * 100);
@@ -2996,7 +3007,7 @@
     };
     draw();
     PF.draw = draw;
-    openSheet("Portfolio", body, h("button", { type: "button", class: "btn pf-btn", on: { click: () => holdingSheet(null, true) } }, icon("plus", "ico sm"), "Add an investment"), { fill: true, headBtn: h("button", { type: "button", class: "icon-btn", "aria-label": "Refresh prices", on: { click: async () => { await loadPrices(true); draw(); toast("Prices updated."); } } }, icon("sync")) });
+    toneSheet("#d39a1c", "Portfolio", body, h("button", { type: "button", class: "btn pf-btn", on: { click: () => holdingSheet(null, true) } }, icon("plus", "ico sm"), "Add an investment"), { fill: true, headBtn: h("button", { type: "button", class: "icon-btn", "aria-label": "Refresh prices", on: { click: async () => { await loadPrices(true); draw(); toast("Prices updated."); } } }, icon("sync")) });
     loadPrices(false).then(() => { if (body.isConnected) draw(); });
   }
   const PF = { draw: null };
@@ -3612,7 +3623,7 @@
       closeSheet();
       toast(`${list.length} entries imported.`);
     } } }, `Import ${list.length} entries`);
-    openSheet("Import from a file", body, btn);
+    toneSheet("#3b74d0", "Import from a file", body, btn);
   }
 
   async function refreshRates(force) {
@@ -3748,11 +3759,11 @@
         h("h3", { class: "qwiz-title" }, "Step 1: get the Shortcut"),
         auto
           ? h("ol", { class: "qwiz-list" },
-            h("li", null, h("strong", null, "Tap the green button below.")),
+            h("li", null, h("strong", null, "Tap the button below.")),
             h("li", null, "Tap ", h("strong", null, "Add Shortcut"), "."),
             h("li", null, "Come back here to connect it."))
           : h("ol", { class: "qwiz-list" },
-            h("li", null, h("strong", null, "Tap the green button below."), " Your personal key is copied for you."),
+            h("li", null, h("strong", null, "Tap the button below."), " Your personal key is copied for you."),
             h("li", null, "On the screen that opens, tap the empty box and choose ", h("strong", null, "Paste"), "."),
             h("li", null, "Tap ", h("strong", null, "Add Shortcut"), ".")),
         auto
@@ -3781,7 +3792,7 @@
       body.replaceChildren(...kids.filter(Boolean), h("button", { type: "button", class: "link-btn qwiz-more", on: { click: () => { closeSheet(); setTimeout(() => quickSheet(true), 330); } } }, "More options"));
     };
     draw();
-    openSheet("Add without opening the app", body);
+    toneSheet("#3b74d0", "Add without opening the app", body);
     if (!store.get("quickToken", null)) ensureQuickToken().then(() => { draw(); render(); });
   }
 
@@ -3858,7 +3869,7 @@
         } } }, "Turn off quick add"));
     };
     draw();
-    openSheet("Add without opening the app", body);
+    toneSheet("#3b74d0", "Add without opening the app", body);
   }
 
   function maybeOnboard() {
@@ -3953,7 +3964,7 @@
       f.step++; draw();
     });
     draw();
-    openSheet("Welcome", body, foot);
+    toneSheet("#3b74d0", "Welcome", body, foot);
   }
 
   const TOURS = {
@@ -4083,6 +4094,10 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.137.0", items: [
+      ["", "One look for every sheet", "toneSheet(tone, title, body, footer, opts) wraps openSheet: it sets --g on the sheet, and .tone-sheet in styles.css derives the header, buttons, chips and focus colors from it. A tone can be [color, { sub, big, pill }] to add a big number. paintFields adds the icon to each .field from its input id and type. Use toneSheet for any new sheet."],
+      ["", "Coming up counts every month", "upcomingAll used upcomingRules(90), which returns each rule once, so a monthly bill counted one time in 90 days. upcomingDates(90) repeats the rule on each due date; later dates have no Pay button."]
+    ] },
     { v: "3.136.1", items: [
       ["", "Clearer loan buttons", "moneyWords(net) picks the two actions on the person card and sheet: Record payment and Lend more when they owe you, Pay back and Borrow more when you owe them, Lend and Borrow when settled. The amount sheet title and save button use the same words."]
     ] },
@@ -4630,6 +4645,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.137.0", items: [
+      ["star", "Every window redesigned", "Bills, goals, accounts, categories, salary, summaries and more now have a colored top, big numbers and cleaner forms. Coming up shows what you will pay each month."]
+    ] },
     { v: "3.136.0", items: [
       ["people", "Shared, made simple", "Everyone now has a card: swipe between people and groups. Record a payment on the card, and the app works out which loan it pays back. Sharing, WhatsApp and editing are under the three dots."]
     ] },
@@ -5004,7 +5022,7 @@
         list.length > 1 || all ? h("p", { class: "wn-ver" }, `Version ${c.v}`) : null,
         c.items.map(([ic, title, text]) => h("div", { class: "help-row" }, h("span", { class: "dot " + (i ? "neutral" : "gold") }, icon(ic, "ico sm")), h("div", null, h("h3", null, title), h("p", null, text))))
       ]));
-    openSheet(all ? "What's new" : `What's new in ${VERSION}`, body, h("button", { type: "button", class: "btn", on: { click: closeSheet } }, "Got it"));
+    toneSheet("#7a5cd2", all ? "What's new" : `What's new in ${VERSION}`, body, h("button", { type: "button", class: "btn", on: { click: closeSheet } }, "Got it"));
   }
 
   const REPORT = { busy: false, tried: null };
@@ -5277,9 +5295,9 @@
     track("help");
     const part = (ic, title, text) => h("div", { class: "help-row" }, h("span", { class: "dot neutral" }, icon(ic, "ico sm")), h("div", null, h("h3", null, title), h("p", null, text)));
     const cur = TOURS[S.view] ? S.view : "home";
-    openSheet("How it works", h("div", { class: "help-list" },
+    toneSheet("#3b74d0", "How it works", h("div", { class: "help-list" },
       part("home", "Home", "Your total balance, today's spending, your month plan and one-tap actions."),
-      part("plus", "Add", "The green + adds an expense, income or transfer. Type the amount, pick a category, save."),
+      part("plus", "Add", "The + adds an expense, income or transfer. Type the amount, pick a category, save."),
       part("list", "Activity", "Every entry, by day. Search, filter, and tap any entry to edit or delete it."),
       part("plan", "Plan", "Your budgets, goals and bills, and Insights to see where your money went."),
       part("people", "Shared", "Loans with people and shared groups for trips, the house or any bill you split."),
@@ -5419,7 +5437,7 @@
           } } }, icon("close", "ico sm"))); }))));
     };
     draw();
-    openSheet("Notifications", box, null, { headBtn: clearAll });
+    toneSheet("#c9621d", "Notifications", box, null, { headBtn: clearAll });
     INBOX.at = 0;
     loadInbox(true).then(() => { loading = false; draw(); if (S.view === "home") scheduleRender(); });
   }
@@ -5981,7 +5999,7 @@
     const pick = k => { saveSettings({ homeStyle: k }); closeSheet(); track("home", k); render(); window.scrollTo(0, 0); toast("Saved. You can switch anytime in Settings → App."); };
     const card = (k, title, text, art) => h("button", { type: "button", class: "ha-card", on: { click: () => pick(k) } }, h("span", { class: "ha-art ha-" + k, "aria-hidden": "true" }, art), h("strong", null, title), h("small", null, text));
     const bars = n => Array.from({ length: n }, () => h("i"));
-    openSheet("Which Home do you want?", h("div", { class: "form" },
+    toneSheet("#3b74d0", "Which Home do you want?", h("div", { class: "form" },
       h("div", { class: "ha-pair" },
         card("new", "New", "Starts with an answer: how your month is going and how it will end.", [h("b", null, h("u"), h("u"), icon("chart", "ico sm")), ...bars(3)]),
         card("old", "Classic", "Starts with your total balance, then everything on one page.", [h("b", null, h("u", { class: "thin" }), h("em")), h("span", { class: "ha-tiles" }, bars(3)), ...bars(2)])),
@@ -6021,7 +6039,7 @@
     const p = planFor(m), s = p.s, W = v => money(v, { whole: true }), spend = p.buckets.filter(b => !b.g.save), sum = k => spend.reduce((t, b) => t + b[k], 0);
     const groups = spend.filter(b => b.actual > b.planned + 0.5).sort((a, b) => (b.actual - b.planned) - (a.actual - a.planned));
     const cats = [...s.byCat].filter(([id, v]) => { const c = cat(id); return v > 0 && c && !c.virtual && spend.some(b => b.k === groupOf(c)); }).sort((a, b) => b[1] - a[1]).slice(0, 6), top = cats.length ? cats[0][1] : 1;
-    openSheet("What pushed you over", h("div", { class: "form hold-form" },
+    toneSheet("#c94a48", "What pushed you over", h("div", { class: "form hold-form" },
       h("div", { class: "hhead" }, h("div", { class: "hhero" }, h("span", { class: "hhero-sub" }, spentIn(m)), h("strong", { class: "hhero-big num" }, W(sum("actual"))), h("span", { class: "hhero-pill num" }, `Your plan was ${W(sum("planned"))}`))),
       groups.length ? h("section", { class: "hcard" }, groups.map(b => h("div", { class: "ov-row", style: { "--c": b.g.color } }, h("i"), h("span", null, h("strong", null, b.g.name), h("small", { class: "num" }, `${W(b.actual)} of ${W(b.planned)}`)), h("b", { class: "num" }, `${W(b.actual - b.planned)} over`)))) : null,
       cats.length ? h("div", null, h("span", { class: "hlabel" }, "Biggest this month"), h("section", { class: "hcard" }, cats.map(([id, v]) => {
@@ -6355,7 +6373,7 @@
         h("span", { class: "dot acc-dot k-" + (KIND_ICON[a.kind] ? a.kind : "cash") }, icon(KIND_ICON[a.kind] || "cash", "ico sm")),
         h("span", { class: "row-main" }, h("span", { class: "row-title" }, a.name), h("span", { class: "row-sub" }, KIND_LABEL[a.kind] || "")),
         h("span", { class: "row-end num" }, fmt(bal.get(a.id) || 0, a.currency)))));
-    openSheet("Show entries from", list);
+    toneSheet("#7a5cd2", "Show entries from", list);
   }
 
   function viewActivity() {
@@ -6463,7 +6481,7 @@
     if (!c || !split) return;
     const list = rows("transactions").filter(x => x.kind === kind && x.category_id === id && monthOf(x.occurred_on) === m).sort(byRecent);
     const total = split.reduce((t, o) => t + o.v, 0), top = Math.max(...split.map(o => o.v)) || 1;
-    openSheet(`${tr(c.name)} · ${monthName(m)}`, h("div", { class: "mk-sheet" },
+    toneSheet(c.color, `${tr(c.name)} · ${monthName(m)}`, h("div", { class: "mk-sheet" },
       back ? h("button", { type: "button", class: "link-btn mk-back", on: { click: back } }, icon("back", "ico sm"), "Back") : null,
       h("div", { class: "mk-hero k-" + kind }, h("small", null, kind === "income" ? "Came in" : "Spent"), h("strong", { class: "num" }, money(total)), h("span", null, `${list.length} ${tr(list.length === 1 ? "entry" : "entries")}`)),
       h("section", { class: "card flush mk-cats" }, h("div", { class: "card-head" }, h("h2", null, "By subcategory")),
@@ -6492,7 +6510,7 @@
       kind !== "both" && breakdown.length ? h("section", { class: "card flush mk-cats" }, h("div", { class: "card-head" }, h("h2", null, kind === "income" ? "Where it came from" : "By category")),
         breakdown.map(([k, v]) => { const c = cat(k.slice(2)); const color = c ? c.color : "#5b7083"; const split = c && !c.virtual && subSplit(m, c.id, kind); return h(split ? "button" : "div", split ? { type: "button", class: "mk-cat has-subs", on: { click: () => catMonthSheet(m, c.id, kind, () => monthKindSheet(m, kind)) } } : { class: "mk-cat" }, h("span", { class: "mk-cat-top" }, h("i", { style: { background: color } }), h("span", null, c ? c.name : kind === "income" ? "Other income" : "Uncategorized"), c && c.virtual ? h("em", { class: "loan-tag" }, "Loan") : null, h("b", { class: "num" }, money(v, { whole: true })), h("small", { class: "num" }, `${Math.round(v / (total || 1) * 100)}%`), split ? icon("fwd", "ico sm") : null), h("span", { class: "bar" }, h("span", { style: { width: (v / bigK * 100) + "%", background: color } }))); })) : null,
       list.length ? h("section", { class: "card flush" }, h("div", { class: "card-head" }, h("h2", null, "Entries")), list.map(txnRow)) : h("p", { class: "empty" }, kind === "income" ? `Nothing came in during ${monthName(m)}.` : `No spending in ${monthName(m)}.`));
-    openSheet(title, body, null, { fill: true });
+    toneSheet(kind === "income" ? "#17936a" : kind === "left" ? "#3b74d0" : "#c9621d", title, body, null, { fill: true });
   }
 
   let repMemo = { ver: -1, value: [] };
@@ -6658,7 +6676,7 @@
       subs: [hi ? [tr("Biggest month"), `${monthName(hi[0])} · ${money(hi[1], { whole: true, show: true })}`] : null, lo && lo !== hi ? [tr("Lightest month"), `${monthName(lo[0])} · ${money(lo[1], { whole: true, show: true })}`] : null, [tr("Came in"), money(income, { whole: true, show: true })], [tr(saved >= 0 ? "Saved" : "Overspent"), money(Math.abs(saved), { whole: true, show: true })]].filter(Boolean),
       total: [tr("Total spent"), money(spent, { show: true })], thanks: tr("Thank you for tracking your money") });
     const btn = count ? h("button", { type: "button", class: "btn", on: { click: () => shareReceipt(shareData(), `budgetsplit-${y}.png`, text) } }, icon("share", "ico sm"), "Share receipt") : null;
-    openSheet(`${tr("Year in review")} ${y}`, body, btn, { fill: true });
+    toneSheet("#d39a1c", `${tr("Year in review")} ${y}`, body, btn, { fill: true });
   }
 
   function spendCalendar(m, s) {
@@ -6800,7 +6818,7 @@
       const parts = groups.filter(g => s.buckets[g.id] > 0).map(g => ({ name: g.name, v: s.buckets[g.id], color: g.color }));
       if (s.income > total) parts.push({ name: tr("Kept"), v: s.income - total, color: "var(--pos)" });
       grid.append(bt("wide bt-flow", s.income > 0 ? "Money flow" : "How you divided it", null, parts.map(x => `${tr(x.name)} ${Math.round(x.v / base * 100)}%`).join(" · "),
-        () => openSheet(tr(s.income > 0 ? "Money flow" : "How you divided it"), h("div", { class: "stack" }, flow, divided), null, { fill: true }),
+        () => toneSheet("#c9621d", tr(s.income > 0 ? "Money flow" : "How you divided it"), h("div", { class: "stack" }, flow, divided), null, { fill: true }),
         h("span", { class: "bt-split", "aria-hidden": "true" }, parts.map(x => h("i", { style: { flex: `${x.v} 1 0`, background: x.color } })))));
     }
 
@@ -6810,7 +6828,7 @@
     for (let d = 1; d <= daysSoFar; d++) if (!s.days.has(dayAt(m, d))) noSpend++;
     const big = s.biggest;
     const bigCat = big ? cat(big.category_id) : null;
-    const habits = () => openSheet(tr("Habits"), h("section", { class: "card" },
+    const habits = () => toneSheet("#c9621d", tr("Habits"), h("section", { class: "card" },
       h("div", { class: "facts" },
         h("div", { class: "fact" }, h("small", null, "Per day"), h("strong", null, money(s.spent / daysSoFar, { whole: true })), h("span", null, isCur ? "so far this month" : "on average")),
         h("div", { class: "fact" }, h("small", null, "Days with no spending"), h("strong", { class: "num" }, String(noSpend)), h("span", null, `of ${daysSoFar}`)),
@@ -6832,14 +6850,14 @@
           h("span", { class: "col-label" }, monthShort(mm))))),
       h("div", { class: "legend" }, h("span", null, h("i", { class: "swatch b-out" }), "Spent"), h("span", null, h("i", { class: "swatch b-in" }), "Came in")));
     const smax = Math.max(1, ...stats.map(([, x]) => x.spent));
-    grid.append(bt("t-lilac", "Last 6 months", null, avg ? `${tr("Avg")} ${money(avg, { whole: true })}` : null, () => openSheet(tr("Last 6 months"), sixCard()),
+    grid.append(bt("t-lilac", "Last 6 months", null, avg ? `${tr("Avg")} ${money(avg, { whole: true })}` : null, () => toneSheet("#c9621d", tr("Last 6 months"), sixCard()),
       h("span", { class: "bt-bars", "aria-hidden": "true" }, stats.map(([mm, x]) => h("i", { class: mm === m ? "cur" : "", style: { height: Math.max(6, x.spent / smax * 100) + "%" } })))));
 
     const nw = netWorthCard(m);
     if (nw) {
       const series = netWorthSeries(m, 6);
       const diff = series[series.length - 1].total - series[0].total;
-      grid.append(bt("t-mint", "Net worth", money(series[series.length - 1].total, { whole: true }), diff === 0 ? null : `${diff > 0 ? "▲" : "▼"} ${money(Math.abs(diff), { whole: true })}`, () => openSheet(tr("Net worth"), netWorthCard(m))));
+      grid.append(bt("t-mint", "Net worth", money(series[series.length - 1].total, { whole: true }), diff === 0 ? null : `${diff > 0 ? "▲" : "▼"} ${money(Math.abs(diff), { whole: true })}`, () => toneSheet("#c9621d", tr("Net worth"), netWorthCard(m))));
     } else grid.append(bt("t-mint", "Expenses logged", String(s.count), s.count ? `avg ${money(s.spent / s.count, { whole: true })}` : null, habits));
 
     const rc = spendReceipt(m, s);
@@ -6850,7 +6868,7 @@
         const r = spendReceipt(m, s);
         r.addEventListener("click", e => { if (e.target.closest(".rcpt-items button")) closeSheet(); }, true);
         r.__seen = r.__done = true;
-        openSheet(`${monthName(m)} · ${tr("Receipt")}`, r, null, { fill: true });
+        toneSheet("#c9621d", `${monthName(m)} · ${tr("Receipt")}`, r, null, { fill: true });
         requestAnimationFrame(() => { r.classList.add("printing"); setTimeout(() => r.classList.add("printed"), 1700); });
       } } },
         h("span", { class: "bt-head" }, h("small", null, "Top categories"), h("em", null, tr("Receipt")), icon("fwd", "ico sm")),
@@ -8170,13 +8188,13 @@
       toast(`Saved. ${n} ${n === 1 ? tr("person owes you") : tr("people owe you")} ${fmt(total - mine, a.currency, { show: true })}.`);
     } } }, "Save split");
     draw();
-    openSheet("Split by item", body, btn, { fill: true });
+    toneSheet("#a2446f", "Split by item", body, btn, { fill: true });
   }
 
   function splitChooser() {
     const opt = (ic, title, sub, fn) => h("button", { type: "button", class: "split-opt", on: { click: () => { closeSheet(); setTimeout(fn, 330); } } },
       h("span", { class: "split-opt-ico" }, icon(ic)), h("span", { class: "row-main" }, h("span", { class: "row-title" }, title), h("span", { class: "row-sub wrap" }, sub)), icon("chev", "ico sm"));
-    openSheet("Split", h("div", { class: "form" },
+    toneSheet("#a2446f", "Split", h("div", { class: "form" },
       opt("people", "Split a bill or a trip", "Rent, dinner, a trip… Add everyone, then each expense is split and the app tells who owes whom.", () => { go("people"); newGroupSheet(); }),
       opt("up", "Loan with a person", "Money you lent someone or borrowed from someone. Mark each one as paid back when it is.", () => { go("people"); personSheet(null); }),
       opt("note", "Split a receipt by item", "Each person pays for what they had. Tax and tip are shared fairly.", itemSplitSheet),
@@ -8448,7 +8466,7 @@
         setTimeout(() => groupSheet(g.id), 300);
       } catch { btn.disabled = false; fail(err, "Couldn't save. Check your connection and try again."); }
     });
-    openSheet(`${g.meta.name}`, body, btn, { stack: true });
+    toneSheet("#a2446f", `${g.meta.name}`, body, btn, { stack: true });
   }
 
   function groupEntryInfo(id, entryId) {
@@ -8480,7 +8498,7 @@
     const btn = voted
       ? h("button", { type: "button", class: "btn alt", on: { click: () => act("unvote_delete", "Your delete request was withdrawn.") } }, "Keep it, withdraw my request")
       : h("button", { type: "button", class: "btn danger", on: { click: () => act("vote_delete", e.votes.length ? "You agreed to delete it." : "Delete requested. Everyone else needs to agree.") } }, need === 1 ? "Delete" : e.votes.length ? "Agree to delete" : "Ask to delete");
-    openSheet(e.note || kindLabel(e.kind), body, btn, { stack: true });
+    toneSheet("#a2446f", e.note || kindLabel(e.kind), body, btn, { stack: true });
   }
 
   function groupAccount(g) {
@@ -8541,7 +8559,7 @@
     if (!mv) return;
     const f = { account: groupAccount(g), category: groupCategory() };
     const body = h("div", { class: "form" }, h("p", { class: "hint" }, `${e.note || kindLabel(e.kind)} · ${fmt(mv.amount, g.meta.currency, { show: true })}`), accountPicker(f, mv.dir, mv.share > 0));
-    openSheet("Record in my accounts", body, h("button", { type: "button", class: "btn", on: { click: () => {
+    toneSheet("#a2446f", "Record in my accounts", body, h("button", { type: "button", class: "btn", on: { click: () => {
       if (!f.account) return toast("Pick an account.");
       recordGroupMoney(g, e, f.account, f.category);
       closeSheet();
@@ -8606,7 +8624,7 @@
           h("span", { class: "row-main" }, h("span", { class: "row-title" }, m.user_id === S.uid ? "Me" : m.name))))),
       used ? h("p", { class: "hint" }, `${guest.name} has entries, so they can't be removed. Link them to a member instead.`)
         : h("button", { type: "button", class: "btn danger", on: { click: () => save({ ...g.meta, guests: g.meta.guests.filter(x => x.id !== guestId) }).then(() => toast(`${guest.name} removed.`)) } }, `Remove ${guest.name}`));
-    openSheet(guest.name, body, null, { stack: true });
+    toneSheet("#a2446f", guest.name, body, null, { stack: true });
   }
 
   async function groupToLoan(g) {
@@ -8809,7 +8827,7 @@
         setTimeout(() => groupSheet(g.id), 300);
       } catch { fail(err, "Couldn't add them. Try again."); }
     }
-    openSheet(`Add to ${g.meta.name}`, body, null, { stack: true });
+    toneSheet("#a2446f", `Add to ${g.meta.name}`, body, null, { stack: true });
   }
 
   const busyUi = () => S.onboarding || !storedSettings().onboarded || TOUR.el || document.querySelector(".overlay, .lock, .viewer");
@@ -8961,7 +8979,7 @@
   function personMenu(p) {
     const net = netMine(p, loanBalances().get(p.id) || 0), balance = loanBalances().get(p.id) || 0, due = net > 0 ? dueInfo(p) : null;
     const amount = fmt(Math.abs(balance), p.currency, { show: true });
-    openSheet(p.name, h("div", { class: "form sc-menu" },
+    toneSheet("#a2446f", p.name, h("div", { class: "form sc-menu" },
       p.phone ? waButton(p.phone, balanceMessage(p, balance), "Send balance on WhatsApp", "wa") : null,
       p.phone && due ? waButton(p.phone, `Hi ${p.name}, a friendly reminder that ${amount} ${due.late ? "was due on" : "is due on"} ${dayLabel(dueOf(p)).toLowerCase()}. Thank you.`, "Send a payment reminder", "alt wa-alt") : null,
       pressMenu("list", "See all entries", null, nextSheet(() => personSheet(S.data.people.get(p.id) || p))),
@@ -8971,13 +8989,13 @@
   function groupMenu(id) {
     const g = GROUPS.list.get(id);
     if (!g) return;
-    openSheet(g.meta.name, h("div", { class: "form sc-menu" },
+    toneSheet("#a2446f", g.meta.name, h("div", { class: "form sc-menu" },
       pressMenu("people", "People in the group", "Add someone, invite by email, or leave the group", nextSheet(() => groupSheet(id, "manage"))),
       pressMenu("up", "Lend to the group", "Money one person gave to others", nextSheet(() => groupEntrySheet(id, "loan")))));
   }
   function addSharedSheet() {
     const big = (ic, color, title, sub, fn) => h("button", { type: "button", class: "sc-pick", style: { "--c": color }, on: { click: nextSheet(fn) } }, h("i", null, icon(ic, "ico")), h("span", null, h("strong", null, title), h("small", null, sub)));
-    openSheet("Who do you want to add?", h("div", { class: "form" },
+    toneSheet("#a2446f", "Who do you want to add?", h("div", { class: "form" },
       big("user", "#6d52cc", "One person", "Track money you lend or borrow", newPersonSheet),
       big("people", "#a2446f", "A group", "Split a trip, the house or a dinner", newGroupSheet),
       h("button", { type: "button", class: "link-btn split-items", on: { click: nextSheet(itemSplitSheet) } }, icon("note", "ico sm"), "Split a receipt by item")));
@@ -9189,7 +9207,7 @@
       closeSheet(); toast("Entry updated."); personSheet(S.data.people.get(p.id) || p);
     });
     draw();
-    openSheet("Edit entry", body, h("button", { type: "submit", class: "btn", form: "le-form" }, "Save changes"), { stack: true });
+    toneSheet("#a2446f", "Edit entry", body, h("button", { type: "submit", class: "btn", form: "le-form" }, "Save changes"), { stack: true });
   }
 
   function loanLedger(list) {
@@ -9213,7 +9231,7 @@
         h("span", { class: "set-glyph" }, x.of && y === x.of ? icon("check", "ico sm") : icon("link", "ico sm")),
         h("span", { class: "set-row-t" }, `${y.e.note || tr("No note")} · ${dayLabel(y.e.occurred_on)}`),
         h("span", { class: "set-pill num" }, `${fmt(y.open || y.amt, cur, { show: true })}`)))));
-    openSheet(tr("Which entry does it pay back?"), body, x.of ? h("button", { type: "button", class: "btn alt", on: { click: () => { put("loan_entries", { ...x.e, pays: null }); closeSheet(); toast("Payment unlinked."); personSheet(S.data.people.get(p.id) || p); } } }, "Not a repayment") : null, { stack: true });
+    toneSheet("#a2446f", tr("Which entry does it pay back?"), body, x.of ? h("button", { type: "button", class: "btn alt", on: { click: () => { put("loan_entries", { ...x.e, pays: null }); closeSheet(); toast("Payment unlinked."); personSheet(S.data.people.get(p.id) || p); } } }, "Not a repayment") : null, { stack: true });
   }
   function payBackSheet(p, d, fresh) {
     const cur = p.currency, inFlow = netMine(p, d.sign) > 0, open = roundCur(d.open, cur);
@@ -9231,7 +9249,7 @@
             h("span", { class: "set-glyph" }, icon("link", "ico sm")),
             h("span", { class: "set-row-t" }, `${x.e.note || tr("No note")} · ${dayLabel(x.e.occurred_on)}`),
             h("span", { class: "set-pill num" }, fmt(x.amt, cur, { show: true }))))));
-        openSheet(tr("Already paid back?"), body, h("button", { type: "button", class: "btn alt", on: { click: () => { closeSheet(); payBackSheet(p, d, true); } } }, "No, record a new payment"), { stack: true });
+        toneSheet("#a2446f", tr("Already paid back?"), body, h("button", { type: "button", class: "btn alt", on: { click: () => { closeSheet(); payBackSheet(p, d, true); } } }, "No, record a new payment"), { stack: true });
         return;
       }
     }
@@ -9784,7 +9802,7 @@
       if (!d.devices) return toast(d.saved ? (u ? "Saved to their inbox. They haven't turned on notifications, so no alert was sent." : "Saved to everyone's inbox. Nobody has notifications turned on, so no alert was sent.") : (u ? "This user hasn't turned on notifications, so nothing was sent." : "Nobody has notifications turned on yet."), d.saved ? undefined : "error");
       toast((d.sent === d.devices ? `Sent to ${d.sent} ${d.sent === 1 ? "device" : "devices"}.` : `Sent to ${d.sent} of ${d.devices} devices. The others may have turned notifications off.`) + inbox);
     });
-    openSheet(u ? "Notify this user" : "Notify everyone", body, btn);
+    toneSheet("#5f7085", u ? "Notify this user" : "Notify everyone", body, btn);
   }
 
   const USAGE = { data: null, error: false, busy: false };
@@ -10114,7 +10132,7 @@
       keepFocus(() => body.replaceChildren(...kids.filter(Boolean)));
     };
     draw();
-    openSheet(u.email || "User", body);
+    toneSheet("#5f7085", u.email || "User", body);
   }
 
   const isTyping = el => !!(el && el.matches && el.matches("input, textarea, select, [contenteditable]"));
@@ -10201,6 +10219,29 @@
     document.addEventListener("keydown", onSheetKey);
     dragToClose(sheet);
     requestAnimationFrame(() => requestAnimationFrame(() => overlay.classList.add("open")));
+  }
+
+  const accTone = a => ({ bank: "#3b74d0", card: "#7a5cd2", wallet: "#c94a48", savings: "#d39a1c", cash: "#c9621d" })[a.kind] || "#3b74d0";
+  const FIELD_ICONS = [[/pass|a-pw|recovery/i, "lock", "#5b7083"], [/date|day|month|g-by|time/i, "cal", "#7a5cd6"], [/acc$|account|-to$|-from/i, "bank", "#3b74d0"], [/cur$|rate/i, "globe", "#c2571a"], [/mail/i, "mail", "#3b74d0"], [/phone|tel/i, "phone", "#17936a"], [/cat$|categ/i, "tag", "#c14a87"], [/note|msg|text|body/i, "note", "#5b7083"], [/amt|amount|budget|target|bal|open|bx|paid|price|qty/i, "coin", "#0e8257"], [/name|title/i, "pencil", "#c14a87"]];
+  function paintFields(root) {
+    for (const el of root.querySelectorAll(".field:not(.with-ic)")) {
+      const input = [...el.children].find(k => k.matches(".input"));
+      if (!input || el.closest(".two, .inline, .keep")) continue;
+      const key = `${input.type === "date" || input.type === "time" || input.type === "month" ? "date" : input.type === "password" ? "pass" : ""} ${input.id}`;
+      const [, ic, color] = FIELD_ICONS.find(x => x[0].test(key)) || (input.inputMode === "decimal" ? [0, "coin", "#0e8257"] : [0, "pencil", "#c14a87"]);
+      el.classList.add("with-ic");
+      el.append(h("i", { class: "f-ic", "aria-hidden": "true", style: { background: color } }, icon(ic, "ico sm")));
+    }
+  }
+  function toneSheet(tone, title, body, footer, opts = {}) {
+    const [color, hero] = Array.isArray(tone) ? tone : [tone];
+    openSheet(title, body, footer, { ...opts, cls: `hold-sheet tone-sheet ${opts.cls || ""}`.trim() });
+    const sheet = [...document.querySelectorAll(".overlay .sheet")].pop();
+    sheet.style.setProperty("--g", color);
+    const box = sheet.querySelector(".sheet-body");
+    if (hero) box.prepend(h("div", { class: "hhead" }, h("div", { class: "hhero" }, h("span", { class: "hhero-sub" }, hero.sub), h("strong", { class: "hhero-big num" }, hero.big), hero.pill ? h("span", { class: "hhero-pill num" }, hero.pill) : null)));
+    paintFields(box);
+    new MutationObserver(() => paintFields(box)).observe(box, { childList: true, subtree: true });
   }
 
   const seg = (options, value, onPick, label) => {
@@ -11023,7 +11064,7 @@
       if (!d) { closeSheet(); return toast("No change. The balance is the same."); }
       txnSheet(null, { kind: d > 0 ? "income" : "expense", amount: String(Math.abs(d)), account: a.id, adjust: { from: current, to: roundCur(v, a.currency) } });
     });
-    openSheet("Change balance", body, btn);
+    toneSheet([accTone(a), { sub: a.name, big: fmt(current, a.currency, { show: true }) }], "Change balance", body, btn);
   }
 
   function openingSheet(a) {
@@ -11042,7 +11083,7 @@
       closeSheet();
       toast(`Starting balance saved. ${a.name} now has ${fmt((balances().get(a.id) || 0), a.currency, { show: true })}.`);
     });
-    openSheet("Starting balance", body, btn);
+    toneSheet(accTone(a), "Starting balance", body, btn);
   }
 
   function accountSheet(a) {
@@ -11088,7 +11129,7 @@
       toast(a ? "Account saved." : "Account added.");
     });
     draw();
-    openSheet(a ? "Edit account" : "New account", body);
+    toneSheet([a ? accTone(a) : "#3b74d0", a ? { sub: a.name, big: fmt(current, a.currency, { show: true }) } : null], a ? "Edit account" : "New account", body);
   }
 
   function categorySheet(c, kind) {
@@ -11143,7 +11184,7 @@
       toast(c ? "Category saved." : "Category added.");
     });
     draw();
-    openSheet(c ? "Edit category" : "New category", body);
+    toneSheet([c ? c.color : "#c9621d", c ? { sub: c.name, big: money(rows("transactions").filter(x => x.category_id === c.id && x.kind === c.kind && monthOf(x.occurred_on) === thisMonth()).reduce((t, x) => t + txMain(x), 0), { whole: true }), pill: "This month" } : null], c ? "Edit category" : "New category", body);
   }
 
   function ruleSheet(r) {
@@ -11181,7 +11222,7 @@
       toast("Changes saved.");
     });
     draw();
-    openSheet("Monthly entry", body);
+    toneSheet([r.kind === "income" ? "#17936a" : "#7a5cd2", { sub: r.note || (c ? c.name : "Repeating entry"), big: fmt(Number(r.amount), r.currency, { whole: true }) }], "Monthly entry", body);
   }
 
   async function shareFile(name, text, type) {
@@ -11530,7 +11571,7 @@
       closeSheet();
       toast("Password changed.");
     });
-    openSheet("Change password", body, btn);
+    toneSheet("#5f7085", "Change password", body, btn);
   }
 
   const LOCK = { el: null, hiddenAt: 0, busy: false };
@@ -11598,7 +11639,7 @@
 
   function privacySheet() {
     const part = (t, d) => h("div", { class: "prose-part" }, h("h3", null, t), h("p", null, d));
-    openSheet("Privacy and your data", h("div", { class: "prose" },
+    toneSheet("#7a5cd2", "Privacy and your data", h("div", { class: "prose" },
       part("What is stored", "Your accounts, entries, categories, plan, the people you track and their balances, your settings, and your email address for signing in. Your data is never sold."),
       part("Usage", "The app records which screens and features are used, the device type and the app version, to fix problems and improve the app. These records never include amounts, names or notes."),
       part("Gio, the AI assistant", "Only when you ask Gio a question, the question and a short summary of your numbers are sent to Groq, an AI service, to write the answer. The app does not store the conversation."),
@@ -11640,7 +11681,7 @@
       await signOut();
       toast("Your account and all its data were deleted.");
     });
-    openSheet("Delete account", body, btn);
+    toneSheet("#c94a48", "Delete account", body, btn);
   }
 
   const VAULT = { key: null, raw: null };
@@ -11798,7 +11839,7 @@
     const code = S.recoveryCode;
     if (!code) return;
     S.recoveryCode = null;
-    openSheet("Save your recovery key", h("div", { class: "form" },
+    toneSheet("#d39a1c", "Save your recovery key", h("div", { class: "form" },
       h("p", { class: "hint" }, "Your data is now encrypted, so nobody else can read it in the database. If you forget your password you can reset it by email. This key is a second way to get your data back, and the only way if you turn off reset by email in Settings. Keep it somewhere safe."),
       h("p", { class: "recovery-code num" }, code),
       h("button", { type: "button", class: "btn alt", on: { click: () => copyText(code) } }, "Copy the key")),
