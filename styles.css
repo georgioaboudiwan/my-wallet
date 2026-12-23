@@ -3756,7 +3756,9 @@ body main.view .home-grid > :is(.card.flush:has(> .swipe), .card.flush:has(> .lo
   body[data-view] .bento-page .ins-sum .tile small, body[data-view] .bento-page .ins-sum .tile span { opacity: .86; }
 }
 .bt > span:last-child { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
-body:not([data-view])::before { content: ""; position: fixed; top: 0; left: 0; right: 0; z-index: 100; height: env(safe-area-inset-top, 0px); background: #11182e; pointer-events: none; }
+#edge { position: fixed; top: 0; left: 0; right: 0; z-index: 19; height: env(safe-area-inset-top, 0px); background-color: var(--edge, #11182e); }
+body:has(.start) #edge { z-index: 111; }
+@media (min-width: 900px) { #edge { display: none; } }
 @media (max-width: 899px) {
   body[data-view="people"] .sp-aura { padding: 6px 4px 4px; border-radius: 0; border: 0 !important; outline: 0; background: transparent !important; box-shadow: none !important; clip-path: none; -webkit-mask-image: none; transform: none !important; }
   body[data-view="people"] .sp-aura::before, body[data-view="people"] .sp-aura::after, body[data-view="people"] .sp-aura .fx-glare { display: none !important; }
@@ -4470,6 +4472,7 @@ body[data-view="people"]:has(.sc-rail)::before { height: 100%; border-radius: 0;
 
 .start { --go: #11182e; --go-ink: #fff; --bg: #eef1f7; --card: #fff; --ink: #141b2d; --muted: #56617a; --faint: #8a94aa; --line: #e4e8f1; --sunk: #dde2ec; position: relative; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: #11182e; color: #fff; }
 body:has(.start) { background: #11182e; }
+.start::before { content: ""; position: absolute; top: 0; left: 0; right: 0; z-index: 1; height: calc(env(safe-area-inset-top, 0px) * 2); background: linear-gradient(#11182e 50%, rgb(17 24 46 / 0)); pointer-events: none; }
 .start-ring { position: absolute; fill: none; stroke-width: 54; stroke-linecap: round; pointer-events: none; overflow: visible; }
 .ring-a, .ring-b { stroke-dasharray: 1 2; animation: ringDraw .9s var(--ease) both; }
 .ring-a { stroke: #fff; }

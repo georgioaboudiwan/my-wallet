@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.139.0";
+  const VERSION = "3.139.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -4090,6 +4090,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.139.1", items: [
+      ["", "Pale strip under the iPhone clock", "iPhone puts a pale blur under the clock unless a real fixed element with a solid color touches the top of the page. The sticky header only counts after a scroll and body::before is not a real element, so the blur showed at launch and on the start screens. #edge in index.html is now that element, its color is --edge (theme.js before the app loads, then paintBar), and the page moves 1 px and back after the first render."]
+    ] },
     { v: "3.139.0", items: [
       ["", "Start screens redesigned", "Language picker, sign in, create account, forgot password, new password, unlock and app lock share startPage, startField and ringMark in app.js and the .start rules in styles.css. The language of the phone is highlighted. The old .login styles are removed and the status bar is navy on these screens."],
       ["", "Emails in Outlook", "The area behind the white card uses the same color as the top when an email app does not show gradients (lead in supabase/functions/send-invite/mail.ts)."],
@@ -7445,13 +7448,23 @@
     else add(v === "dark" ? "#040b08" : "#f1f5f0");
     paintBar();
   }
+  function nudgeBar() {
+    if (innerWidth < 900 && window.scrollY === 0) requestAnimationFrame(() => { window.scrollTo(0, 1); requestAnimationFrame(() => window.scrollTo(0, 0)); });
+  }
   function paintBar() {
     const band = innerWidth >= 900 ? "" : document.querySelector(".start") ? "#11182e" : document.body.dataset.view ? getComputedStyle(document.body).getPropertyValue("--h1").trim() : "";
+    const edge = band || "#11182e";
+    const root = document.documentElement;
+    const first = !paintBar.done;
+    if (document.body.dataset.view) paintBar.done = true;
+    if (first || root.style.getPropertyValue("--edge") !== edge) {
+      root.style.setProperty("--edge", edge);
+      nudgeBar();
+    }
     const swap = () => document.querySelectorAll('meta[name="theme-color"]').forEach(m => { const n = m.cloneNode(); n.content = band || m.dataset.base || m.content; m.replaceWith(n); });
     const metas = [...document.querySelectorAll('meta[name="theme-color"]')];
     if (metas.every(m => m.content === (band || m.dataset.base || m.content))) return;
     swap();
-    if (band && window.scrollY === 0) requestAnimationFrame(() => { window.scrollTo(0, 1); requestAnimationFrame(() => window.scrollTo(0, 0)); });
     clearTimeout(paintBar.t1); clearTimeout(paintBar.t2);
     paintBar.t1 = setTimeout(swap, 120);
     paintBar.t2 = setTimeout(swap, 500);

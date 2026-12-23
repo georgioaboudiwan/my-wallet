@@ -1,4 +1,4 @@
-const CACHE = "wallet-shell-v297";
+const CACHE = "wallet-shell-v298";
 const ASSETS = [
   "./",
   "./index.html",
