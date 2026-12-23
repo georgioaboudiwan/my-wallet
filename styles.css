@@ -4544,3 +4544,14 @@ body[data-view="people"]:has(.sc-rail)::before { height: 100%; border-radius: 0;
 .up-all .up-date { height: auto; min-height: 44px; padding: 6px 3px; }
 .up-all .up-date small { line-height: 1.15; text-align: center; }
 .up-months span { align-content: space-between; }
+.sheet.tx-sheet .txn .tx-head .tx-hero .tx-after { padding: 6px 13px; background: rgb(0 0 0 / .26) !important; box-shadow: none; color: #fff; }
+.sheet.tx-sheet .txn .tx-head .tx-hero .tx-after :is(span, b, b.nx, b.nx.neg) { color: #fff; -webkit-text-fill-color: #fff; }
+.sheet.tx-sheet .txn .tx-head .tx-hero .tx-after:has(b.neg) { background: #fff !important; }
+.sheet.tx-sheet .txn .tx-head .tx-hero .tx-after:has(b.neg) :is(span, b, b.nx.neg) { color: #a3231b; -webkit-text-fill-color: #a3231b; }
+.sheet.tx-sheet .txn .xf-row { color: var(--ink); }
+.sheet.tx-sheet .txn .xf-k, .sheet.tx-sheet .txn .xf-bal, .sheet.tx-sheet .txn .xf-bal i, .sheet.tx-sheet .txn .xf-row > .ico.sm:last-child { color: var(--muted); }
+.sheet.tx-sheet .txn .xf-bal b { color: var(--ink); }
+.sheet.tx-sheet .txn .xf-bal b.up { color: var(--pos); }
+.sheet.tx-sheet .txn .xf-bal b.neg { color: var(--neg); }
+.sheet.tx-sheet .txn .xf-swap { background: #fff; border-color: transparent; box-shadow: 0 4px 12px rgb(10 25 70 / .3); }
+.sheet.tx-sheet .txn .xf-swap .ico { color: var(--h2); }

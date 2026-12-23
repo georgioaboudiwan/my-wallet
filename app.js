@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.137.0";
+  const VERSION = "3.137.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -4094,6 +4094,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.137.1", items: [
+      ["", "Balance after readable again", "On the Add screen the .tx-after pill got a forced card background from the reduced blur rules while its text is white. It now has its own dark pill, and a white pill with red text when the balance goes below zero. The From and To cards of a transfer had the same clash (pale gold and mint on white) and now use the theme text colors."]
+    ] },
     { v: "3.137.0", items: [
       ["", "One look for every sheet", "toneSheet(tone, title, body, footer, opts) wraps openSheet: it sets --g on the sheet, and .tone-sheet in styles.css derives the header, buttons, chips and focus colors from it. A tone can be [color, { sub, big, pill }] to add a big number. paintFields adds the icon to each .field from its input id and type. Use toneSheet for any new sheet."],
       ["", "Coming up counts every month", "upcomingAll used upcomingRules(90), which returns each rule once, so a monthly bill counted one time in 90 days. upcomingDates(90) repeats the rule on each due date; later dates have no Pay button."]
