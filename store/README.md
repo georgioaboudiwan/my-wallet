@@ -316,6 +316,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.137.0 | Every remaining window redesigned with a colored top and cleaner forms; Coming up counts each month | Replace any screenshot that shows an old window; no privacy change, no new data collected |
 | 3.137.1 | Fix: Balance after is readable again on the Add screen, and so are the transfer cards | No listing change |
 | 3.138.0 | New app icon: a white and gold ring on navy; feature graphic and all emails redone in the new look | Use the new store icons and feature graphic; theme and background color are now #11182e |
+| 3.139.0 | New start screens: language, sign in, create account, forgot password, unlock and app lock in navy with the big ring | Retake the sign-in screenshot if the store listing uses one |
 
 ## Save for the native app
 

@@ -1,5 +1,8 @@
 window.WALLET_I18N = {
   words: {
+  "A new start screen": ["Un nouvel écran d'accueil", "شاشة بداية جديدة"],
+  "Choosing your language, signing in and unlocking the app now have a new look with your ring.": ["Le choix de la langue, la connexion et le déverrouillage ont un nouveau look avec l'anneau.", "اختيار اللغة وتسجيل الدخول وفتح القفل لها شكل جديد مع الحلقة."],
+  "10+ characters": ["10 caractères ou plus", "على الأقل 10 أحرف"],
     "A new app icon": ["Une nouvelle icône", "أيقونة جديدة للتطبيق"],
     "One ring in two parts, like your budget and what you split. On iPhone, remove the app from your Home Screen and add it again to see it.": ["Un anneau en deux parts, comme votre budget et ce que vous partagez. Sur iPhone, retirez l'app de l'écran d'accueil et ajoutez-la à nouveau pour la voir.", "حلقة من جزأين، مثل ميزانيتك وما تقسّمه. على الآيفون، أزل التطبيق من الشاشة الرئيسية وأضفه من جديد لتراها."],
     "To pay in the next 90 days": ["À payer dans les 90 prochains jours", "للدفع خلال 90 يوماً القادمة"],
@@ -154,7 +157,6 @@ window.WALLET_I18N = {
     "People": ["Personnes", "الأشخاص"],
     "Settings": ["Réglages", "الإعدادات"],
     "Wallet": ["Portefeuille", "المحفظة"],
-    "BudgetSplit": ["Mon Portefeuille", "محفظتي"],
     "Plan": ["Plan", "الخطة"],
     "Admin": ["Admin", "الإدارة"],
     "New entry": ["Nouvelle entrée", "إدخال جديد"],
@@ -339,7 +341,7 @@ window.WALLET_I18N = {
     "Use at least 10 characters.": ["Utilisez au moins 10 caractères.", "استخدم 10 أحرف على الأقل."],
     "Strong password.": ["Mot de passe solide.", "كلمة مرور قوية."],
     "If that email has an account, a reset link is on its way.": ["Si cet e-mail a un compte, un lien vient d'être envoyé.", "إذا كان لهذا البريد حساب، فقد أُرسل رابط إعادة التعيين."],
-    "BudgetSplit is locked": ["Mon Portefeuille est verrouillé", "محفظتي مقفلة"],
+    "BudgetSplit is locked": ["BudgetSplit est verrouillé", "BudgetSplit مقفل"],
     "Unlock with Face ID, Touch ID or your device passcode.": ["Déverrouillez avec Face ID, Touch ID ou le code de l'appareil.", "افتح القفل بـ Face ID أو Touch ID أو رمز الجهاز."],
     "Unlock": ["Déverrouiller", "فتح القفل"],
     "Sign out instead": ["Se déconnecter", "تسجيل الخروج بدلاً من ذلك"],
@@ -397,7 +399,7 @@ window.WALLET_I18N = {
     ["^Expense saved · (.+)$", "Dépense enregistrée · $1", "تم حفظ المصروف · $1"],
     ["^Income saved · (.+)$", "Revenu enregistré · $1", "تم حفظ الدخل · $1"],
     ["^Transfer saved · (.+)$", "Transfert enregistré · $1", "تم حفظ التحويل · $1"],
-    ["^BudgetSplit · Version (.+)$", "Mon Portefeuille · Version $1", "محفظتي · الإصدار $1"],
+    ["^BudgetSplit · Version (.+)$", "BudgetSplit · Version $1", "BudgetSplit · الإصدار $1"],
     ["^Step (\\d) of (\\d)$", "Étape $1 sur $2", "الخطوة $1 من $2"]
   ]
 };
@@ -489,7 +491,7 @@ Object.assign(window.WALLET_I18N.words, {
   "Check this matches today's rate. You can change it later in Settings.": ["Vérifiez que cela correspond au taux du jour. Vous pourrez le modifier dans Réglages.", "تأكد من مطابقته لسعر اليوم. يمكنك تغييره لاحقاً من الإعدادات."],
   "Daily reminder": ["Rappel quotidien", "التذكير اليومي"],
   "Notifications are blocked. Allow them in iPhone Settings → Notifications → Wallet.": ["Les notifications sont bloquées. Autorisez-les dans Réglages iPhone → Notifications → Wallet.", "الإشعارات محظورة. اسمح بها من إعدادات iPhone ← الإشعارات ← Wallet."],
-  "Add BudgetSplit to your Home Screen first, then open it from there.": ["Ajoutez d'abord Mon Portefeuille à l'écran d'accueil, puis ouvrez-le depuis là.", "أضف محفظتي إلى الشاشة الرئيسية أولاً ثم افتحه من هناك."],
+  "Add BudgetSplit to your Home Screen first, then open it from there.": ["Ajoutez d'abord BudgetSplit à l'écran d'accueil, puis ouvrez-le depuis là.", "أضف BudgetSplit إلى الشاشة الرئيسية أولاً ثم افتحه من هناك."],
   "This browser can't show notifications.": ["Ce navigateur ne peut pas afficher de notifications.", "هذا المتصفح لا يدعم الإشعارات."],
   "Time": ["Heure", "الوقت"],
   "Reminder time": ["Heure du rappel", "وقت التذكير"],
@@ -627,7 +629,7 @@ window.WALLET_I18N.patterns = [
   ["^Next on (.+)$", "Prochaine le $1", "التالي في $1"],
   ["^Showing (.+) only\\. Tap to show all accounts\\.$", "Affichage de $1 uniquement. Touchez pour tout afficher.", "عرض $1 فقط. اضغط لعرض كل الحسابات."],
   ["^Show more \\((\\d+)\\)$", "Afficher plus ($1)", "عرض المزيد ($1)"],
-  ["^BudgetSplit · Version (.+)$", "Mon Portefeuille · Version $1", "محفظتي · الإصدار $1"],
+  ["^BudgetSplit · Version (.+)$", "BudgetSplit · Version $1", "BudgetSplit · الإصدار $1"],
   ["^Step (\\d) of (\\d)$", "Étape $1 sur $2", "الخطوة $1 من $2"]
 ];
 Object.assign(window.WALLET_I18N.words, {

@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.138.0";
+  const VERSION = "3.139.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -192,16 +192,31 @@
   const setLang = v => { if (!LANGS[v] || v === LANG) return; LANG = v; trCache.clear(); try { localStorage.setItem("wallet:lang", v); } catch { } applyLang(); shell = null; render(); };
   const toTop = () => { window.scrollTo(0, 0); if (document.scrollingElement) document.scrollingElement.scrollTop = 0; if (shell && shell.main) shell.main.scrollTop = 0; };
   const langChosen = () => { try { return !!LANGS[localStorage.getItem("wallet:lang")]; } catch { return true; } };
+  function ringMark() {
+    const el = (tag, at) => { const n = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(at)) n.setAttribute(k, v); return n; };
+    const svg = el("svg", { viewBox: "103 103 306 306", class: "start-ring", "aria-hidden": "true" });
+    svg.append(el("path", { d: "M307.2 140.9A126 126 0 1 1 140.9 307.2", class: "ring-a", pathLength: "1" }), el("path", { d: "M132.8 229.8A126 126 0 0 1 229.8 132.8", class: "ring-b", pathLength: "1" }));
+    return svg;
+  }
+  const startTitle = () => h("h1", { class: "start-title" });
+  const startField = (id, ic, label, input, trailing) => (input.setAttribute("aria-label", tr(label)), h("label", { class: "start-field", for: id }, h("span", { class: "start-ic" }, icon(ic, "ico")), h("span", { class: "start-in" }, h("small", null, label), input), trailing || null));
+  function startPage(title, panel) {
+    root.replaceChildren(h("div", { class: "start" }, h("header", { class: "start-top" }, ringMark(), title), panel));
+    paintBar();
+    queueFx();
+  }
   function renderLangPick() {
     shell = null;
     const pick = k => { LANG = k; trCache.clear(); try { localStorage.setItem("wallet:lang", k); } catch { } applyLang(); render(); };
-    root.replaceChildren(h("div", { class: "lang-pick" },
-      h("img", { class: "login-logo", src: "icons/icon-192-r.png", alt: "" }),
-      h("h1", null, "Budget", h("span", { class: "brand-split" }, "Split")),
-      h("p", { lang: "en" }, "Choose your language"),
-      h("p", { lang: "fr" }, "Choisissez votre langue"),
-      h("p", { lang: "ar", dir: "rtl" }, "اختر لغتك"),
-      h("div", { class: "lang-list" }, Object.entries(LANGS).map(([k, name]) => h("button", { type: "button", class: "btn alt", lang: k, on: { click: () => pick(k) } }, name)))));
+    const phone = String(navigator.language || "en").slice(0, 2);
+    const main = LANGS[phone] ? phone : "en";
+    const says = { en: "Choose your language", fr: "Choisissez votre langue", ar: "اختر لغتك" };
+    root.replaceChildren(h("div", { class: "start full" }, ringMark(),
+      h("div", { class: "start-low" },
+        h("h1", { class: "start-title" }, h("span", null, "Budget"), h("span", null, "Split")),
+        h("p", { lang: main }, document.createTextNode(says[main])),
+        Object.entries(LANGS).map(([k, name]) => h("button", { type: "button", class: "start-btn" + (k === main ? " main" : ""), lang: k, "aria-label": `${name}. ${says[k]}`, on: { click: () => pick(k) } }, document.createTextNode(name))))));
+    paintBar();
   }
   const TR_ATTRS = new Set(["placeholder", "aria-label", "title", "alt"]);
 
@@ -1932,18 +1947,17 @@
     let email = "";
     let password = "";
     const err = h("p", { class: "form-err", role: "alert" });
-    const panel = h("form", { class: "login-panel", novalidate: true });
-
-    const field = (id, ic, input, trailing) => h("label", { class: "login-field", for: id }, icon(ic, "ico"), input, trailing || null);
+    const title = startTitle();
+    const panel = h("form", { class: "start-panel", novalidate: true });
 
     const draw = () => {
       const create = mode === "create";
       const forgot = mode === "forgot";
-      const emailIn = h("input", { id: "a-email", type: "email", autocomplete: "username", inputmode: "email", autocapitalize: "none", spellcheck: "false", enterkeyhint: "next", placeholder: "Email", value: email, "aria-label": "Email",
+      const emailIn = h("input", { id: "a-email", type: "email", autocomplete: "username", inputmode: "email", autocapitalize: "none", spellcheck: "false", enterkeyhint: "next", placeholder: "you@mail.com", value: email, "aria-label": "Email",
         on: { input: e => { email = e.target.value; } } });
-      const passIn = h("input", { id: "a-pass", type: showPass ? "text" : "password", autocomplete: create ? "new-password" : "current-password", enterkeyhint: "go", placeholder: create ? "New password (10+ characters)" : "Password", maxlength: "72", value: password, "aria-label": "Password",
+      const passIn = h("input", { id: "a-pass", type: showPass ? "text" : "password", autocomplete: create ? "new-password" : "current-password", enterkeyhint: "go", placeholder: create ? "10+ characters" : "Your password", maxlength: "72", value: password, "aria-label": "Password",
         on: { input: e => { password = e.target.value; meter(); } } });
-      const eye = h("button", { type: "button", class: "login-eye", "aria-label": showPass ? "Hide password" : "Show password", on: { click: () => { showPass = !showPass; draw(); document.getElementById("a-pass").focus(); } } }, icon(showPass ? "eyeOff" : "eye", "ico"));
+      const eye = h("button", { type: "button", class: "start-eye", "aria-label": showPass ? "Hide password" : "Show password", on: { click: () => { showPass = !showPass; draw(); document.getElementById("a-pass").focus(); } } }, icon(showPass ? "eyeOff" : "eye", "ico"));
       const strength = h("div", { class: "login-meter", "aria-hidden": "true" }, h("span"), h("span"), h("span"));
       const meterText = h("p", { class: "login-hint" });
       const meter = () => {
@@ -1953,13 +1967,12 @@
         strength.dataset.score = String(score);
         meterText.textContent = tr(!p ? "Use at least 10 characters." : score === 1 ? `${10 - p.length} more character${10 - p.length === 1 ? "" : "s"} needed.` : score === 2 ? "Okay. Add numbers or symbols to make it stronger." : "Strong password.");
       };
+      title.textContent = tr(forgot ? "Reset your password" : create ? "Create your free account" : "Welcome back");
       panel.replaceChildren(...[
-        forgot
-          ? h("div", { class: "login-title" }, h("h2", null, "Reset your password"), h("p", null, "Enter your email and we'll send you a link to choose a new password."))
-          : h("div", { class: "login-title" }, h("h2", null, create ? "Create your free account" : "Welcome back"), h("p", null, create ? "Track spending, plan your month and split bills with friends." : "Sign in to see your accounts and shared groups.")),
-        h("div", { class: "login-fields" },
-          field("a-email", "mail", emailIn),
-          forgot ? null : field("a-pass", "lock", passIn, eye)),
+        create || forgot ? h("p", { class: "start-note" }, forgot ? "Enter your email and we'll send you a link to choose a new password." : "Track spending, plan your month and split bills with friends.") : null,
+        h("div", { class: "start-fields" },
+          startField("a-email", "mail", "Email", emailIn),
+          forgot ? null : startField("a-pass", "lock", create ? "New password" : "Password", passIn, eye)),
         mode === "signin" ? h("button", { type: "button", class: "link-btn login-link", on: { click: () => { mode = "forgot"; err.textContent = ""; draw(); } } }, "Forgot password?") : null,
         create ? h("div", { class: "login-strength" }, strength, meterText) : null,
         err,
@@ -1970,7 +1983,8 @@
         forgot ? null : h("p", { class: "login-switch" }, create ? "Already have an account?" : "New to BudgetSplit?", " ", h("button", { type: "button", class: "link-btn", on: { click: () => { mode = create ? "signin" : "create"; err.textContent = ""; draw(); } } }, create ? "Sign in" : "Create an account")),
         h("p", { class: "login-note" }, icon("shield", "ico sm"), h("span", null, "Your data is private and encrypted in transit.")),
         profileBack(),
-        h("div", { class: "login-langs" }, Object.entries(LANGS).map(([k, name]) => h("button", { type: "button", class: "link-btn", "aria-pressed": String(k === LANG), on: { click: () => setLang(k) } }, name)))].filter(Boolean));
+        h("div", { class: "login-langs" }, Object.entries(LANGS).map(([k, name]) => h("button", { type: "button", class: "link-btn", "aria-pressed": String(k === LANG), on: { click: () => setLang(k) } }, name))),
+        legalLinks("login-legal")].filter(Boolean));
       meter();
     };
 
@@ -1980,7 +1994,7 @@
       err.textContent = "";
       const target = email.trim().toLowerCase();
       if (!navigator.onLine) return fail(err, "You're offline. Connect to the internet to sign in.");
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target) || target.length > 254) return fail(err, "Enter a valid email address.", panel.querySelector(".login-field"));
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target) || target.length > 254) return fail(err, "Enter a valid email address.", panel.querySelector(".start-field"));
       if (mode === "forgot") {
         busy = true; draw();
         const { error } = await sb.auth.resetPasswordForEmail(target, { redirectTo: location.origin + location.pathname });
@@ -1989,8 +2003,8 @@
         mode = "signin"; draw();
         return toast("If that email has an account, a reset link is on its way.");
       }
-      if (!password) return fail(err, "Enter your password.", panel.querySelectorAll(".login-field")[1]);
-      if (mode === "create" && (password.length < 10 || password.length > 72)) return fail(err, "Use a password of at least 10 characters.", panel.querySelectorAll(".login-field")[1]);
+      if (!password) return fail(err, "Enter your password.", panel.querySelectorAll(".start-field")[1]);
+      if (mode === "create" && (password.length < 10 || password.length > 72)) return fail(err, "Use a password of at least 10 characters.", panel.querySelectorAll(".start-field")[1]);
       busy = true; draw();
       const res = mode === "create"
         ? await sb.auth.signUp({ email: target, password })
@@ -2020,25 +2034,7 @@
     draw();
     loadProviders().then(changed => { if (changed && !busy && root.contains(panel)) draw(); });
     if (notice) err.textContent = notice;
-    root.replaceChildren(h("div", { class: "login" },
-      h("header", { class: "login-hero" },
-        orb(380, "login-orb"),
-        h("div", { class: "login-brand" },
-          h("img", { class: "login-logo", src: "icons/icon-192-r.png", alt: "" }),
-          h("h1", null, ...brandMark()),
-          h("p", null, "Budget, track spending, split bills and loans.")),
-        h("div", { class: "login-card", "aria-hidden": "true" },
-          h("span", { class: "fx-glare" }),
-          h("span", { class: "lc-label" }, "Total balance"),
-          h("span", { class: "lc-total num" }, "$2,450"),
-          h("span", { class: "lc-row" }, h("i", { class: "lc-bar a" }), h("i", { class: "lc-bar b" }), h("i", { class: "lc-bar c" }))),
-        h("ul", { class: "login-perks" },
-          h("li", null, icon("chart", "ico sm"), "Insights"),
-          h("li", null, icon("plan", "ico sm"), "Budgets"),
-          h("li", null, icon("people", "ico sm"), "Split bills"))),
-      panel,
-      legalLinks("login-legal")));
-    queueFx();
+    startPage(title, panel);
   }
 
   const legalLinks = cls => h("nav", { class: "legal-links " + cls },
@@ -2906,7 +2902,7 @@
       for (const c of document.querySelectorAll("canvas.tank")) if (!c.__tank) tankInit(c); else c.__tank.read();
       for (const c of document.querySelectorAll("canvas.orbit")) if (!c.__orb) orbitFx(c); else c.__orb.sync();
       for (const r of document.querySelectorAll(".rcpt-card")) if (!r.__seen) { r.__seen = true; if (RM.matches || !("IntersectionObserver" in window)) { r.__done = true; r.classList.add("printing", "printed"); } else { const io = new IntersectionObserver(es => { if (es.some(en => en.isIntersecting)) { io.disconnect(); r.__done = true; r.classList.add("printing"); setTimeout(() => r.classList.add("printed"), 1700); } }, { threshold: 0.2 }); io.observe(r); } } else if (r.__done) r.classList.add("printing", "printed");
-      for (const el of document.querySelectorAll(".wallet > .hero, .pf-card:not(.pf-empty), .pf-hero, .login-card")) if (!el.__tilt) tiltInit(el);
+      for (const el of document.querySelectorAll(".wallet > .hero, .pf-card:not(.pf-empty), .pf-hero")) if (!el.__tilt) tiltInit(el);
       const a = document.querySelector(".wallet > .hero .hero-total"); if (a) countUp(a, "home");
       const nw = document.querySelector(".wallet > .hero .nw-total"); if (nw) countUp(nw, "homeNW");
       const b = document.querySelector(".pf-card .pf-total"); if (b) countUp(b, "pf");
@@ -4094,6 +4090,11 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.139.0", items: [
+      ["", "Start screens redesigned", "Language picker, sign in, create account, forgot password, new password, unlock and app lock share startPage, startField and ringMark in app.js and the .start rules in styles.css. The language of the phone is highlighted. The old .login styles are removed and the status bar is navy on these screens."],
+      ["", "Emails in Outlook", "The area behind the white card uses the same color as the top when an email app does not show gradients (lead in supabase/functions/send-invite/mail.ts)."],
+      ["", "App name in French and Arabic", "The lock screen, install message and version line now say BudgetSplit, not the old name."]
+    ] },
     { v: "3.138.0", items: [
       ["", "New app icon", "A flat navy icon with one ring in two parts, white and gold (icons/icon.svg is the source). New file names end in -r so browsers and Android refresh it. Every older file name holds the same picture, so emails and the deployed functions show it without a deploy. Manifest colors are now navy."],
       ["", "Emails in the new design", "supabase/functions/send-invite/mail.ts holds one layout (mail, card, TONES) for the group invite, monthly summary and release emails. supabase/email-templates/build.mjs uses the same file to write the six sign-in templates, which are pasted in Supabase, Authentication, Emails. Invites now point to Shared, not Split."]
@@ -4652,6 +4653,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.139.0", items: [
+      ["star", "A new start screen", "Choosing your language, signing in and unlocking the app now have a new look with your ring."]
+    ] },
     { v: "3.138.0", items: [
       ["star", "A new app icon", "One ring in two parts, like your budget and what you split. On iPhone, remove the app from your Home Screen and add it again to see it."]
     ] },
@@ -7442,7 +7446,7 @@
     paintBar();
   }
   function paintBar() {
-    const band = innerWidth < 900 && document.body.dataset.view ? getComputedStyle(document.body).getPropertyValue("--h1").trim() : "";
+    const band = innerWidth >= 900 ? "" : document.querySelector(".start") ? "#11182e" : document.body.dataset.view ? getComputedStyle(document.body).getPropertyValue("--h1").trim() : "";
     const swap = () => document.querySelectorAll('meta[name="theme-color"]').forEach(m => { const n = m.cloneNode(); n.content = band || m.dataset.base || m.content; m.replaceWith(n); });
     const metas = [...document.querySelectorAll('meta[name="theme-color"]')];
     if (metas.every(m => m.content === (band || m.dataset.base || m.content))) return;
@@ -11529,16 +11533,17 @@
   function renderNewPassword() {
     shell = null;
     const err = h("p", { class: "form-err", role: "alert" });
-    const input = passField("np-pass", "New password (10+ characters)", "new-password");
+    const input = passField("np-pass", "10+ characters", "new-password");
     const btn = h("button", { class: "btn login-go", type: "submit" }, "Save new password");
-    const panel = h("form", { class: "login-panel solo", novalidate: true },
-      h("div", { class: "login-title" }, h("img", { class: "login-logo", src: "icons/icon-192-r.png", alt: "" }), h("h2", null, "Choose a new password"), h("p", null, S.email)),
-      h("div", { class: "login-fields" }, h("label", { class: "login-field", for: "np-pass" }, icon("lock", "ico"), input)),
+    const title = h("h1", { class: "start-title" }, "Choose a new password");
+    const panel = h("form", { class: "start-panel", novalidate: true },
+      h("p", { class: "start-note" }, S.email),
+      h("div", { class: "start-fields" }, startField("np-pass", "lock", "New password", input)),
       err, btn);
     panel.addEventListener("submit", async ev => {
       ev.preventDefault();
       const v = input.value;
-      if (v.length < 10) return fail(err, "Use a password of at least 10 characters.", panel.querySelector(".login-field"));
+      if (v.length < 10) return fail(err, "Use a password of at least 10 characters.", panel.querySelector(".start-field"));
       btn.disabled = true;
       const { error } = await sb.auth.updateUser({ password: v });
       btn.disabled = false;
@@ -11550,8 +11555,7 @@
       recoverySheet();
       sync();
     });
-    root.replaceChildren(h("div", { class: "login" }, panel));
-    queueFx();
+    startPage(title, panel);
     input.focus();
   }
 
@@ -11633,17 +11637,18 @@
       const ok = await verifyDevice();
       LOCK.busy = false;
       if (!ok) return;
-      LOCK.el.remove(); LOCK.el = null; LOCK.hiddenAt = 0;
+      LOCK.el.remove(); LOCK.el = null; LOCK.hiddenAt = 0; paintBar();
     };
-    LOCK.el = h("div", { class: "lock", role: "dialog", "aria-modal": "true", "aria-label": "BudgetSplit is locked" },
-      h("img", { class: "login-logo", src: "icons/icon-192-r.png", alt: "" }),
-      h("h2", null, "BudgetSplit is locked"),
-      h("p", null, "Unlock with Face ID, Touch ID or your device passcode."),
-      h("button", { type: "button", class: "btn", on: { click: tryUnlock } }, icon("lock", "ico"), "Unlock"),
-      h("button", { type: "button", class: "link-btn", on: { click: () => { LOCK.el.remove(); LOCK.el = null; signOut(); } } }, "Sign out instead"));
+    LOCK.el = h("div", { class: "lock start full", role: "dialog", "aria-modal": "true", "aria-label": "BudgetSplit is locked" }, ringMark(),
+      h("div", { class: "start-low" },
+        h("h2", { class: "start-title" }, "BudgetSplit is locked"),
+        h("p", null, "Unlock with Face ID, Touch ID or your device passcode."),
+        h("button", { type: "button", class: "start-btn main", on: { click: tryUnlock } }, icon("lock", "ico"), "Unlock"),
+        h("button", { type: "button", class: "start-btn", on: { click: () => { LOCK.el.remove(); LOCK.el = null; signOut(); } } }, "Sign out instead")));
     document.querySelectorAll(".overlay").forEach(o => o.remove());
     document.body.classList.remove("locked");
     document.body.append(LOCK.el);
+    paintBar();
     tryUnlock();
   }
 
@@ -11868,18 +11873,18 @@
     const oauth = isOAuth();
     const needRecovery = S.unlockNeed === "recovery" || oauth;
     const err = h("p", { class: "form-err", role: "alert" });
-    const pass = passField("ul-pass", "Password", "current-password");
+    const pass = passField("ul-pass", "Your password", "current-password");
     const rec = needRecovery ? h("input", { id: "ul-rec", class: "input", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", placeholder: "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX", "aria-label": "Recovery key" }) : null;
     const btn = h("button", { class: "btn login-go", type: "submit" }, "Unlock");
-    const panel = h("form", { class: "login-panel solo", novalidate: true },
-      h("div", { class: "login-title" }, h("div", { class: "orb-wrap" }, orb(210, "unlock-orb"), h("img", { class: "login-logo", src: "icons/icon-192-r.png", alt: "" })), h("h2", null, "Unlock your data"),
-        h("p", null, oauth ? "Reset by email is turned off for this account, so your recovery key is needed to open your encrypted data on this device." : needRecovery ? "Your password was changed by email, so your recovery key is needed once to open your encrypted data." : "Your data is encrypted with your password. Enter it once on this device.")),
-      h("div", { class: "login-fields" }, oauth ? null : h("label", { class: "login-field", for: "ul-pass" }, icon("lock", "ico"), pass), rec ? h("label", { class: "login-field", for: "ul-rec" }, icon("shield", "ico"), rec) : null),
+    const title = h("h1", { class: "start-title" }, "Unlock your data");
+    const panel = h("form", { class: "start-panel", novalidate: true },
+      h("p", { class: "start-note" }, oauth ? "Reset by email is turned off for this account, so your recovery key is needed to open your encrypted data on this device." : needRecovery ? "Your password was changed by email, so your recovery key is needed once to open your encrypted data." : "Your data is encrypted with your password. Enter it once on this device."),
+      h("div", { class: "start-fields" }, oauth ? null : startField("ul-pass", "lock", "Password", pass), rec ? startField("ul-rec", "shield", "Recovery key", rec) : null),
       err, btn,
       h("button", { type: "button", class: "link-btn login-link center", on: { click: signOut } }, "Sign out"));
     panel.addEventListener("submit", async ev => {
       ev.preventDefault();
-      if (!oauth && !pass.value) return fail(err, "Enter your password.", panel.querySelector(".login-field"));
+      if (!oauth && !pass.value) return fail(err, "Enter your password.", panel.querySelector(".start-field"));
       if (rec && normRecovery(rec.value).length !== 24) return fail(err, "Enter the 24-character recovery key.", rec);
       if (!navigator.onLine) return fail(err, "Connect to the internet to unlock your data.");
       btn.disabled = true;
@@ -11897,8 +11902,7 @@
       recoverySheet();
       sync();
     });
-    root.replaceChildren(h("div", { class: "login" }, panel));
-    queueFx();
+    startPage(title, panel);
     (oauth ? rec : pass).focus();
   }
 
