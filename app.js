@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.139.1";
+  const VERSION = "3.139.2";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -1695,11 +1695,14 @@
     if (!boot && document.visibilityState !== "visible" && "Notification" in window && Notification.permission === "granted" && navigator.serviceWorker) navigator.serviceWorker.ready.then(r => r.showNotification(tr(title), { body, tag: "budget-" + top.c.id, icon: "icons/icon-192-r.png" })).catch(() => { });
   }
 
+  const bandWatch = window.ResizeObserver ? new ResizeObserver(() => fitBand()) : null;
+  let bandEl = null;
   function fitBand() {
     requestAnimationFrame(() => {
       if (!shell || !document.body.dataset.view || !shell.main.isConnected) return;
       const stack = shell.main.firstElementChild;
       if (!stack) return;
+      if (bandWatch && bandEl !== stack) { if (bandEl) bandWatch.unobserve(bandEl); bandWatch.observe(stack); bandEl = stack; }
       const acts = stack.querySelector(":scope > .aura-wrap > .aura-acts");
       const full = acts || stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .sx-tabs, :scope > .pl-hero, :scope > .nh-hero, :scope > .ins-sum");
       const a = stack.firstElementChild, b = a && a.nextElementSibling;
@@ -4090,6 +4093,10 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.139.2", items: [
+      ["", "Blur under the iPhone clock, real cause", "With apple-mobile-web-app-status-bar-style set to black-translucent, iOS 26 and later always blur the top of an installed app and no element can stop it. It is now default: the page starts below the clock and iPhone fills that strip with the color of the solid fixed or sticky element at the top (#edge or the header). iPhone may keep the old setting on icons added before this version, so removing and adding the icon again can be needed."],
+      ["", "Colored top follows its content", "fitBand now also runs when the page content changes size (ResizeObserver), so the balance on Home no longer falls below the blue."]
+    ] },
     { v: "3.139.1", items: [
       ["", "Pale strip under the iPhone clock", "iPhone puts a pale blur under the clock unless a real fixed element with a solid color touches the top of the page. The sticky header only counts after a scroll and body::before is not a real element, so the blur showed at launch and on the start screens. #edge in index.html is now that element, its color is --edge (theme.js before the app loads, then paintBar), and the page moves 1 px and back after the first render."]
     ] },
