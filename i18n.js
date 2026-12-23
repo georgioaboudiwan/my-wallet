@@ -2474,3 +2474,34 @@ window.WALLET_I18N.patterns.unshift(
   ["^(\\S+) to pay back$", "$1 à rembourser", "$1 لسداده"],
   ["^(\\S+) due on (.+)$", "$1 à payer le $2", "$1 تستحق في $2"]
 );
+Object.assign(window.WALLET_I18N.words, {
+  "When your month starts": ["Début de votre mois", "متى يبدأ شهرك"],
+  "Payday": ["Jour de paie", "يوم الراتب"],
+  "The 1st": ["Le 1er", "أول الشهر"],
+  "On the 1st": ["Le 1er", "في أول الشهر"],
+  "Calendar months": ["Mois du calendrier", "أشهر التقويم"],
+  "On payday": ["Le jour de paie", "في يوم الراتب"],
+  "Paycheck to paycheck": ["D'une paie à l'autre", "من راتب إلى راتب"],
+  "No salary logged yet. Add your salary first, then come back here.": ["Aucun salaire enregistré. Ajoutez d'abord votre salaire, puis revenez ici.", "لا راتب مسجّل بعد. أضف راتبك أولاً ثم عد إلى هنا."],
+  "Now": ["Maintenant", "الآن"],
+  "Pick at least one payday.": ["Choisissez au moins un jour de paie.", "اختر يوم راتب واحداً على الأقل."],
+  "Add your salary first.": ["Ajoutez d'abord votre salaire.", "أضف راتبك أولاً."],
+  "Which ones start a new period?": ["Lesquels démarrent une nouvelle période ?", "أيّها يبدأ فترة جديدة؟"],
+  "Leave small extras off. When a new salary comes in, Home asks before starting a new period.": ["Ne cochez pas les petits extras. Quand un salaire arrive, l'accueil demande avant de démarrer une période.", "اترك المبالغ الإضافية الصغيرة. عند وصول راتب جديد، تسألك الرئيسية قبل بدء فترة جديدة."],
+  "Your entries and their dates don't change, only how they are grouped.": ["Vos opérations et leurs dates ne changent pas, seulement leur regroupement.", "عملياتك وتواريخها لا تتغير، فقط طريقة تجميعها."],
+  "Your months now start on payday.": ["Vos mois commencent maintenant le jour de paie.", "أشهرك تبدأ الآن في يوم الراتب."],
+  "Your months start on the 1st again.": ["Vos mois commencent de nouveau le 1er.", "عادت أشهرك تبدأ في أول الشهر."],
+  "Budgets and statistics start again from that day.": ["Budgets et statistiques repartent de ce jour.", "تبدأ الميزانيات والإحصاءات من جديد من ذلك اليوم."],
+  "This period": ["Cette période", "هذه الفترة"],
+  "Yes, start": ["Oui, démarrer", "نعم، ابدأ"],
+  "No, it's extra": ["Non, c'est un extra", "لا، هذا مبلغ إضافي"],
+  "New period started.": ["Nouvelle période démarrée.", "بدأت فترة جديدة."],
+  "Months that start on payday": ["Des mois qui commencent le jour de paie", "أشهر تبدأ في يوم الراتب"],
+  "Count from paycheck to paycheck instead of from the 1st. Home, Insights, Plan and budgets all follow. Turn it on in Settings → Money → When your month starts.": ["Comptez d'une paie à l'autre au lieu du 1er. Accueil, Analyses, Plan et budgets suivent. Activez-le dans Réglages → Argent → Début de votre mois.", "احسب من راتب إلى راتب بدل أول الشهر. تتبعه الرئيسية والتحليلات والخطة والميزانيات. فعّله من الإعدادات ← المال ← متى يبدأ شهرك."]
+});
+window.WALLET_I18N.patterns.unshift(
+  ["^Start a new period from (.+)\\?$", "Démarrer une nouvelle période le $1 ?", "هل تبدأ فترة جديدة من $1؟"],
+  ["^At this pace, you'll have (.+) on (.+)\\.$", "À ce rythme, vous aurez $1 le $2.", "بهذه الوتيرة، سيكون معك $1 في $2."],
+  ["^Income logged: (.+)$", "Revenus enregistrés : $1", "الدخل المسجّل: $1"],
+  ["^Since (.+)$", "Depuis le $1", "منذ $1"]
+);

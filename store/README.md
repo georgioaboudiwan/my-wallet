@@ -70,6 +70,7 @@ ASK GIO, YOUR AI ASSISTANT
 • Ask about any month of the past year or any expense by name
 
 STAY ON TRACK
+• Count your month from the 1st or from payday
 • Budget alerts at 80% and 100%
 • A weekly cash count and a month-end check
 • Repeating payments spotted and turned into bills
@@ -107,6 +108,7 @@ VOYEZ OÙ VA VOTRE ARGENT
 • Dépensé, reçu et restant chaque mois
 • Votre mois sous forme de reçu, catégorie par catégorie
 • Un plan mensuel avec des budgets
+• Un mois qui commence le 1er ou le jour de paie
 • Une prévision de votre solde en fin de mois
 • Un calendrier des dépenses : chaque jour du mois d'un coup d'œil
 
@@ -149,6 +151,7 @@ PRIVÉ PAR CONCEPTION
 • المصروف والوارد والمتبقي لكل شهر
 • شهرك على شكل إيصال، فئة بفئة
 • خطة شهرية مع ميزانيات
+• شهر يبدأ في أول الشهر أو في يوم الراتب
 • توقّع لرصيدك في نهاية الشهر
 • تقويم المصاريف: كل أيام الشهر بنظرة واحدة
 
@@ -308,6 +311,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.132.0 | Gio opens as a daily brief in the screen's color; expenses can be added from the chat with Undo | Refresh the Gio screenshot. No privacy change: the brief is worked out on the phone |
 | 3.133.0 | New Home that starts with how the month is going and how it will end; existing users choose New or Classic, new users start on New | Regenerate the Home screenshot with the new Home; consider "know how your month will end" in the description |
 | 3.134.0 | Plan is a tab with budgets, goals and bills; Insights sits next to it at the top | Refresh every screenshot that shows the bottom bar; regenerate Plan and Insights |
+| 3.135.0 | Months can start on payday: Home, Insights, Plan and budgets count from paycheck to paycheck | Listing updated in all three languages; no privacy change (the choice is stored in the encrypted settings) |
 
 ## Save for the native app
 

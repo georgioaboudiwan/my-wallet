@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.134.0";
+  const VERSION = "3.135.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -150,7 +150,7 @@
   let LANG = (() => { try { const v = localStorage.getItem("wallet:lang"); return LANGS[v] ? v : "en"; } catch { return "en"; } })();
   const PATTERNS = I18N.patterns.map(([re, fr, ar]) => [new RegExp(re), fr, ar]);
   const trCache = new Map();
-  const tr = str => {
+  const trBase = str => {
     if (LANG === "en" || typeof str !== "string" || !str) return str;
     const i = LANG === "fr" ? 0 : 1;
     const w = I18N.words[str];
@@ -173,6 +173,17 @@
     if (trCache.size > 500) trCache.clear();
     trCache.set(str, out);
     return out;
+  };
+  const PERIOD_SAYS = [/^(this month|This month|Biggest this month|so far this month|Over budget this month|Spending fast this month|Last 6 months|Average of your last 3 months)$/, /^entr(y|ies) this month$/, /left over this month\. Keep/, /^This month: /, /over plan this month\??$/, /^You're now over this month's plan\.$/, /spent this month$/, /spen[dt] this month\?$/, /^Came in this month and not/, /^Money you gave to people this month/, /back to you this month\.$/, /^Put this month's savings aside/];
+  const PERIOD_WORDS = [
+    [/\b(this|This|last|Last) month\b/g, "$1 period"], [/\blast (\d) months\b/g, "last $1 periods"], [/\bLast 6 months\b/g, "Last 6 periods"],
+    [/\bce mois(-ci)?\b/g, "cette période"], [/\bCe mois(-ci)?\b/g, "Cette période"], [/\bdu mois\b/g, "de la période"], [/\b(\d) derniers mois\b/g, "$1 dernières périodes"],
+    [/هذا الشهر/g, "هذه الفترة"]
+  ];
+  const tr = str => {
+    const out = trBase(str);
+    if (typeof str !== "string" || !/month/.test(str) || !PERIOD_SAYS.some(re => re.test(str)) || !payOn()) return out;
+    return PERIOD_WORDS.reduce((t, [re, to]) => t.replace(re, to), out);
   };
   const brandMark = () => { const [a, b] = LANG === "ar" ? ["ميزانية ", "وتقسيم"] : ["Budget", "Split"]; return [document.createTextNode(a), h("span", { class: "brand-split" }, document.createTextNode(b))]; };
   const dateLocale = () => LANG === "fr" ? "fr-FR" : LANG === "ar" ? "ar-LB-u-nu-latn" : "en-GB";
@@ -282,16 +293,86 @@
   const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   let todayCache = { t: 0, v: "" };
   const today = () => { const n = Date.now(); if (n - todayCache.t > 1000) todayCache = { t: n, v: ymd(new Date(n)) }; return todayCache.v; };
-  const thisMonth = () => today().slice(0, 7);
-  const monthOf = s => String(s).slice(0, 7);
+  const calMonthOf = s => String(s).slice(0, 7);
+  const thisMonth = () => monthOf(today());
+  const monthOf = s => { const p = payPeriods(); return p ? p.keyOf(String(s)) : calMonthOf(s); };
   const shiftMonth = (m, k) => { const [y, mo] = m.split("-").map(Number); return ymd(new Date(y, mo - 1 + k, 1)).slice(0, 7); };
-  const daysInMonth = m => { const [y, mo] = m.split("-").map(Number); return new Date(y, mo, 0).getDate(); };
+  const calDays = m => { const [y, mo] = m.split("-").map(Number); return new Date(y, mo, 0).getDate(); };
+  const addDays = (d, k) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() + k); return ymd(x); };
+  const dayGap = (a, b) => Math.round((Date.parse(b + "T12:00:00") - Date.parse(a + "T12:00:00")) / 864e5);
+  const PAY = { cal: 0, key: "", v: null };
+  const asCalendar = fn => { PAY.cal++; try { return fn(); } finally { PAY.cal--; } };
+  const payTx = id => { const x = S.data.transactions.get(id); return x && x.kind === "income" && DATE_RE.test(x.occurred_on) ? x : null; };
+  const payOn = () => !!payPeriods();
+  function payPeriods() {
+    if (PAY.cal) return null;
+    const cfg = settings().pay;
+    if (!cfg.on) return null;
+    const t = today(), key = ver + "|" + t + "|" + cfg.on + "|" + cfg.day + "|" + cfg.ids.join();
+    if (PAY.key !== key) { PAY.key = key; PAY.v = buildPeriods(cfg, t); }
+    return PAY.v;
+  }
+  const payKey = (d, day) => {
+    const m = calMonthOf(d);
+    return [shiftMonth(m, -1), m, shiftMonth(m, 1)].map(k => ({ k, gap: Math.abs(dayGap(d, `${k}-${pad(Math.min(day, calDays(k)))}`)) })).sort((a, b) => a.gap - b.gap)[0].k;
+  };
+  function buildPeriods(cfg, t) {
+    const starts = [...new Set(cfg.ids.map(payTx).filter(x => x && x.occurred_on <= t).map(x => x.occurred_on))].sort();
+    if (!starts.length) return null;
+    const list = [];
+    for (const start of starts) {
+      const prev = list[list.length - 1], k = payKey(start, cfg.day);
+      if (prev) prev.end = addDays(start, -1);
+      list.push({ k: prev && k <= prev.k ? shiftMonth(prev.k, 1) : k, start, end: "" });
+    }
+    const rule = rows("rules").find(r => r.active && isSalaryRule(r)), day = rule ? Number(rule.day) || cfg.day : cfg.day;
+    const cur = list[list.length - 1];
+    let next = `${calMonthOf(cur.start)}-${pad(Math.min(day, calDays(calMonthOf(cur.start))))}`;
+    while (dayGap(cur.start, next) < 15) next = nextMonthDay(next, day);
+    cur.end = addDays(next, -1) < t ? t : addDays(next, -1);
+    const first = list[0], before = shiftMonth(first.k, -1), byKey = new Map(list.map(p => [p.k, p]));
+    let old = null;
+    const oldStart = () => {
+      if (old) return old;
+      const from = calMonthOf(first.start) < before ? `${calMonthOf(first.start)}-01` : `${before}-01`;
+      let seen = "";
+      for (const x of rows("transactions")) if (x.occurred_on >= from && x.occurred_on < first.start && (!seen || x.occurred_on < seen)) seen = x.occurred_on;
+      return old = seen && !rows("transactions").some(x => x.occurred_on < from) ? seen : from;
+    };
+    const ahead = n => { let start = addDays(cur.end, 1), end = start; for (let i = 1; ; i++) { let nx = nextMonthDay(start, day); if (dayGap(start, nx) < 15) nx = nextMonthDay(nx, day); end = addDays(nx, -1); if (i === n) return { start, end }; start = nx; } };
+    const range = k => {
+      const hit = byKey.get(k);
+      if (hit) return hit;
+      if (k > cur.k) { let n = 0; for (let x = cur.k; x < k; x = shiftMonth(x, 1)) n++; return ahead(n); }
+      if (k === before) return { start: oldStart(), end: addDays(first.start, -1) };
+      return { start: `${k}-01`, end: `${k}-${pad(calDays(k))}` };
+    };
+    const keys = new Map();
+    const find = d => {
+      if (!DATE_RE.test(d)) return calMonthOf(d);
+      if (d < first.start) { const k = calMonthOf(d); return k > before ? before : k; }
+      if (d > cur.end) { let k = cur.k; do k = shiftMonth(k, 1); while (range(k).end < d); return k; }
+      for (let i = list.length - 1; i >= 0; i--) if (d >= list[i].start) return list[i].k;
+      return before;
+    };
+    return { list, range, gap: k => k > first.k && k < cur.k && !byKey.has(k), keyOf: d => { let k = keys.get(d); if (!k) keys.set(d, k = find(d)); return k; } };
+  }
+  const monthStart = m => { const p = payPeriods(); return p ? p.range(m).start : m + "-01"; };
+  const monthEnd = m => { const p = payPeriods(); return p ? p.range(m).end : `${m}-${pad(calDays(m))}`; };
+  const daysInMonth = m => { const p = payPeriods(); return p ? dayGap(p.range(m).start, p.range(m).end) + 1 : calDays(m); };
+  const dayAt = (m, d) => payOn() ? addDays(monthStart(m), d - 1) : `${m}-${pad(d)}`;
+  const dayNo = () => dayGap(monthStart(thisMonth()), today()) + 1;
   const FMT_CACHE = new Map();
   const dfmt = opts => { const loc = dateLocale(), k = "d" + loc + JSON.stringify(opts); let f = FMT_CACHE.get(k); if (!f) { f = new Intl.DateTimeFormat(loc, opts); FMT_CACHE.set(k, f); } return f; };
   const nfmt = opts => { const k = "n" + JSON.stringify(opts); let f = FMT_CACHE.get(k); if (!f) { f = new Intl.NumberFormat("en-US", opts); FMT_CACHE.set(k, f); } return f; };
-  const monthLabel = m => dfmt({ month: "long", year: "numeric" }).format(new Date(m + "-01T12:00:00"));
-  const monthShort = m => dfmt({ month: "short" }).format(new Date(m + "-01T12:00:00"));
-  const monthName = m => dfmt({ month: "long" }).format(new Date(m + "-01T12:00:00"));
+  const calLabel = m => dfmt({ month: "long", year: "numeric" }).format(new Date(m + "-01T12:00:00"));
+  const calShort = m => dfmt({ month: "short" }).format(new Date(m + "-01T12:00:00"));
+  const calName = m => dfmt({ month: "long" }).format(new Date(m + "-01T12:00:00"));
+  const dayMonth = d => dfmt({ day: "numeric", month: "short" }).format(new Date(d + "T12:00:00"));
+  const monthName = m => payOn() ? `${dayMonth(monthStart(m))} – ${dayMonth(monthEnd(m))}` : calName(m);
+  const monthLabel = m => payOn() ? monthName(m) : calLabel(m);
+  const monthShort = m => payOn() ? dayMonth(monthStart(m)) : calShort(m);
+  const spentIn = m => payOn() ? `${tr("Spent")} · ${monthName(m)}` : `Spent in ${monthName(m)}`;
   const dayLabel = s => {
     if (s === today()) return "Today";
     if (s === ymd(new Date(Date.now() - 864e5))) return "Yesterday";
@@ -445,6 +526,7 @@
   const settingsId = () => "settings:" + S.uid;
   const storedSettings = () => (S.data.settings.get(settingsId()) || {}).data || {};
   let settingsSrc = null, settingsCache = null;
+  const idList = v => Array.isArray(v) ? [...new Set(v.filter(x => typeof x === "string" && x.length <= 160))].slice(-60) : [];
   const settings = () => {
     const d = storedSettings();
     if (settingsCache && settingsSrc === d) return settingsCache;
@@ -476,6 +558,7 @@
       incomeMode: d.incomeMode === "fixed" || d.incomeMode === "auto" ? d.incomeMode : (Number(d.income) > 0 ? "fixed" : "auto"),
       incomeSteps: d.incomeSteps && typeof d.incomeSteps === "object" ? Object.fromEntries(Object.entries(d.incomeSteps).filter(([k, v]) => /^\d{4}-\d{2}$/.test(k) && Number(v) > 0).map(([k, v]) => [k, Number(v)])) : {},
       incomeByMonth: d.incomeByMonth && typeof d.incomeByMonth === "object" ? Object.fromEntries(Object.entries(d.incomeByMonth).filter(([k, v]) => /^\d{4}-\d{2}$/.test(k) && Number(v) > 0).map(([k, v]) => [k, Number(v)])) : {},
+      pay: (p => ({ on: p.on === true, day: Number(p.day) >= 1 && Number(p.day) <= 28 ? Math.round(Number(p.day)) : 1, ids: idList(p.ids), skip: idList(p.skip) }))(d.pay && typeof d.pay === "object" ? d.pay : {}),
       seeded: !!d.seeded,
       name: typeof d.name === "string" ? d.name : ""
     };
@@ -909,7 +992,6 @@
   }
   const salaryOn = () => rows("rules").some(r => r.active && isSalaryRule(r));
   const EARLY_DAYS = 10;
-  const dayGap = (a, b) => Math.round((Date.parse(b + "T12:00:00") - Date.parse(a + "T12:00:00")) / 864e5);
   const earlySalary = (on = today()) => rows("rules").filter(r => r.active && !r.deleted_at && acc(r.account_id) && DATE_RE.test(r.next_on) && isSalaryRule(r)
     && r.next_on > on && dayGap(on, r.next_on) <= EARLY_DAYS && !S.data.transactions.has(`${r.id}@${r.next_on}`)).sort((a, b) => a.next_on < b.next_on ? -1 : 1)[0] || null;
   function salaryMatch(f, a, amt) {
@@ -1022,7 +1104,7 @@
     return h("section", { class: "payday" },
       h("span", { class: "payday-ico" }, icon(c ? catIconName(c) || "work" : "work")),
       h("div", { class: "payday-main" },
-        h("strong", null, late ? `Did your ${monthName(r.next_on.slice(0, 7))} salary come in?` : "Payday! Did your salary come in?"),
+        h("strong", null, late ? `Did your ${calName(r.next_on.slice(0, 7))} salary come in?` : "Payday! Did your salary come in?"),
         h("small", null, `${fmt(Number(r.amount), r.currency || a.currency, { show: true })} → ${a.name}`)),
       h("div", { class: "payday-acts" },
         h("button", { type: "button", class: "btn sm", on: { click: () => confirmSalary(r, Number(r.amount)) } }, "Yes, add it"),
@@ -1030,9 +1112,77 @@
         h("button", { type: "button", class: "link-btn", on: { click: () => { store.set("paySnooze:" + r.id, today()); render(); } } }, "Not yet")));
   }
 
+  const salaryRows = () => rows("transactions").filter(x => x.kind === "income" && isSalaryCat(cat(x.category_id)) && x.occurred_on <= today()).sort(byRecent);
+  function usualPay(list) {
+    const rule = rows("rules").find(r => r.active && isSalaryRule(r));
+    return rule ? toMain(Number(rule.amount), rule.currency) : Math.max(0, ...list.map(txMain));
+  }
+  function mainPaydays() {
+    const list = salaryRows(), min = usualPay(list) * 0.5, out = [];
+    for (const x of [...list].reverse()) if (txMain(x) >= min && (!out.length || dayGap(out[out.length - 1].occurred_on, x.occurred_on) > 10)) out.push(x);
+    return out;
+  }
+  const payDay = list => { const g = salaryGuess(); return g.rule ? Number(g.rule.day) || 1 : list.length ? Math.min(28, Number(list[list.length - 1].occurred_on.slice(8))) : 1; };
+  function periodCard() {
+    const p = payPeriods();
+    if (!p) return null;
+    const cfg = settings().pay, last = p.list[p.list.length - 1];
+    const pays = salaryRows(), min = usualPay(pays) * 0.5;
+    const x = pays.find(r => r.occurred_on > last.start && txMain(r) >= min && !cfg.skip.includes(r.id) && !cfg.ids.includes(r.id));
+    if (!x) return null;
+    const answer = patch => { saveSettings({ pay: { ...settings().pay, ...patch } }); S.month = null; };
+    return h("section", { class: "payday" },
+      h("span", { class: "payday-ico" }, icon("cal")),
+      h("div", { class: "payday-main" },
+        h("strong", null, `Start a new period from ${dayMonth(x.occurred_on)}?`),
+        h("small", null, `${fmt(Number(x.amount), x.currency, { show: !S.hidden })} · ${tr("Budgets and statistics start again from that day.")}`)),
+      h("div", { class: "payday-acts" },
+        h("button", { type: "button", class: "btn sm", on: { click: () => { answer({ ids: [...settings().pay.ids, x.id] }); track("plan", "period_new"); toast("New period started."); } } }, "Yes, start"),
+        h("button", { type: "button", class: "btn sm alt", on: { click: () => answer({ skip: [...settings().pay.skip, x.id] }) } }, "No, it's extra")));
+  }
+  function periodSheet() {
+    const cfg = settings().pay, list = salaryRows().slice(0, 24);
+    let on = cfg.on;
+    const picked = new Set((cfg.ids.some(payTx) ? cfg.ids : mainPaydays().map(x => x.id)));
+    const body = h("div", { class: "form period-form" });
+    const err = h("p", { class: "form-err", role: "alert" });
+    const chosen = () => salaryRows().filter(x => picked.has(x.id));
+    const draw = () => {
+      err.textContent = "";
+      const pick = (v, title, sub) => h("button", { type: "button", class: "period-opt", "aria-pressed": String(on === v), on: { click: () => { on = v; draw(); } } }, icon(v ? "work" : "cal", "ico"), h("span", null, h("strong", null, title), h("small", null, sub)));
+      const kids = [h("div", { class: "period-opts" }, pick(false, "On the 1st", "Calendar months"), pick(true, "On payday", "Paycheck to paycheck"))];
+      if (on && !list.length) kids.push(h("p", { class: "hint" }, "No salary logged yet. Add your salary first, then come back here."));
+      if (on && list.length) {
+        const pv = buildPeriods({ day: payDay(chosen()), ids: [...picked] }, today()), cur = pv && pv.list[pv.list.length - 1];
+        kids.push(h("p", { class: "period-now" }, cur ? `${tr("Now")}: ${dayMonth(cur.start)} – ${dayMonth(cur.end)}` : tr("Pick at least one payday.")),
+          h("span", { class: "hlabel" }, "Which ones start a new period?"),
+          h("div", { class: "card flush" }, list.map(x => h("label", { class: "row period-row" },
+            h("span", { class: "row-main" }, h("span", { class: "row-title" }, dayLabel(x.occurred_on)), h("span", { class: "row-sub" }, `${fmt(Number(x.amount), x.currency, { show: !S.hidden })} · ${(acc(x.account_id) || {}).name || ""}`)),
+            h("input", { type: "checkbox", checked: picked.has(x.id), "aria-label": dayLabel(x.occurred_on), on: { change: e => { if (e.target.checked) picked.add(x.id); else picked.delete(x.id); draw(); } } })))),
+          h("p", { class: "hint" }, "Leave small extras off. When a new salary comes in, Home asks before starting a new period."));
+      }
+      kids.push(h("p", { class: "hint" }, "Your entries and their dates don't change, only how they are grouped."), err);
+      body.replaceChildren(...kids);
+    };
+    const save = () => {
+      const days = chosen();
+      if (on && !days.length) return fail(err, list.length ? "Pick at least one payday." : "Add your salary first.");
+      const ids = on ? days.map(x => x.id) : cfg.ids;
+      const newest = days[0] ? days[0].occurred_on : "";
+      const skip = on ? list.filter(x => !picked.has(x.id) && x.occurred_on >= newest).map(x => x.id) : cfg.skip;
+      saveSettings({ pay: { on, day: on ? payDay([...days].reverse()) : cfg.day, ids, skip } });
+      S.month = null; S.calDay = null;
+      track("plan", on ? "period_pay" : "period_cal");
+      closeSheet();
+      render();
+      toast(on ? "Your months now start on payday." : "Your months start on the 1st again.");
+    };
+    draw();
+    openSheet("When your month starts", body, h("button", { type: "button", class: "btn", on: { click: save } }, "Save"));
+  }
+
   const checkMonth = () => {
-    const t = today(), d = Number(t.slice(8)), m = t.slice(0, 7);
-    const last = new Date(Number(m.slice(0, 4)), Number(m.slice(5)), 0).getDate();
+    const d = dayNo(), m = thisMonth(), last = daysInMonth(m);
     return d >= last - 1 ? m : d <= 7 ? shiftMonth(m, -1) : null;
   };
   const leftOver = m => { const st = monthStats(m); return roundCur(st.income - st.spent, mainCur()); };
@@ -1159,7 +1309,7 @@
     return out;
   }
   function monthStats(m) {
-    const k = ver + ":" + m;
+    const k = ver + ":" + (payOn() ? "p:" : "") + m;
     if (memo.has(k)) return memo.get(k);
     const s = { spent: 0, income: 0, byCat: new Map(), buckets: Object.fromEntries(planGroups().map(g => [g.id, 0])), days: new Map(), biggest: null, count: 0 };
     for (const x of [...rows("transactions"), ...loanOnlyTx(m)]) {
@@ -1235,7 +1385,7 @@
     const p = planFor(m);
     if (!(p.base > 0)) return null;
     const left = p.buckets.filter(b => !b.g.save).reduce((a, b) => a + b.planned - b.actual, 0);
-    const daysLeft = daysInMonth(m) - Number(today().slice(8)) + 1;
+    const daysLeft = daysInMonth(m) - dayNo() + 1;
     return { perDay: Math.max(0, left) / daysLeft, left, daysLeft };
   }
 
@@ -1311,7 +1461,7 @@
       for (const c of rows("categories")) if (c.kind === "expense" && Number(c.budget) > 0) { total += Number(c.budget); used += st.byCat.get(c.id) || 0; }
     }
     if (!(total > 0)) return { mood: "calm", share: 0 };
-    const share = used / total, time = Number(today().slice(8)) / daysInMonth(m);
+    const share = used / total, time = dayNo() / daysInMonth(m);
     return { mood: share > 1 ? "over" : share > 0.25 && share > time + 0.12 ? "fast" : "calm", share: Math.max(0, Math.min(1, share)) };
   }
   const ADD_SAYS = { calm: "", fast: "Spending fast this month", over: "Over budget this month" };
@@ -2062,7 +2212,7 @@
     return toMain(v, a.currency);
   };
   const goalWeights = (g, from, n) => Array.from({ length: n }, (_, i) => { const m = shiftMonth(from, i); return { m, w: g.boost.includes(Number(m.slice(5))) ? g.bx : 1 }; });
-  const boostText = g => g.boost.map(n => monthShort(`2000-${String(n).padStart(2, "0")}`)).join(", ");
+  const boostText = g => g.boost.map(n => calShort(`2000-${String(n).padStart(2, "0")}`)).join(", ");
   const goalNeed = g => {
     const saved = goalSaved(g);
     const left = Math.max(0, g.target - saved);
@@ -2091,7 +2241,7 @@
   };
   const goalPlanText = (g, n) => g.boost.length && n.plan.some(p => p.w !== 1)
     ? `${money(n.normal, { whole: true })} a month, ${money(n.normal * g.bx, { whole: true })} in ${boostText(g)}`
-    : `${money(n.perMonth, { whole: true })} a month until ${monthLabel(g.by)}`;
+    : `${money(n.perMonth, { whole: true })} a month until ${calLabel(g.by)}`;
   const saveGoals = list => saveSettings({ goals: list });
 
   function goalChart(g, n) {
@@ -2102,7 +2252,7 @@
     const y = v => H - padY - Math.max(0, v) / hi * (H - 2 * padY);
     const bw = (W - gap * (plan.length - 1)) / plan.length;
     const el = (tag, attrs) => { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
-    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "goal-chart", role: "img", preserveAspectRatio: "none", "aria-label": plan.map(p => `${monthName(p.m)}: ${money(p.total, { whole: true, show: true })}`).join(". ") });
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "goal-chart", role: "img", preserveAspectRatio: "none", "aria-label": plan.map(p => `${calName(p.m)}: ${money(p.total, { whole: true, show: true })}`).join(". ") });
     plan.forEach((p, i) => svg.append(el("rect", { x: (i * (bw + gap)).toFixed(1), y: y(p.total).toFixed(1), width: bw.toFixed(1), height: (H - padY - y(p.total)).toFixed(1), rx: "3", fill: g.color, class: p.w !== 1 ? "gc-bar boost" : "gc-bar" })));
     svg.append(el("line", { x1: "0", x2: String(W), y1: y(g.target).toFixed(1), y2: y(g.target).toFixed(1), class: "gc-target" }));
     if (n.pace) {
@@ -2112,7 +2262,7 @@
     const step = Math.ceil(plan.length / 8);
     return h("div", { class: "goal-fc" },
       svg,
-      h("div", { class: "nw-labels" }, plan.map((p, i) => h("span", { class: p.w !== 1 ? "gc-boost" : null }, i % step === 0 || i === plan.length - 1 ? monthShort(p.m) : ""))),
+      h("div", { class: "nw-labels" }, plan.map((p, i) => h("span", { class: p.w !== 1 ? "gc-boost" : null }, i % step === 0 || i === plan.length - 1 ? calShort(p.m) : ""))),
       h("div", { class: "gc-key" },
         h("span", null, h("i", { class: "gc-sw", style: { background: g.color } }), "Plan"),
         n.pace ? h("span", null, h("i", { class: "gc-sw pace" }), "Your pace") : null,
@@ -2125,7 +2275,7 @@
     if (n.done != null) lines.push(h("p", { class: "goal-sub " + (n.done ? "pos" : "neg") }, n.done ? "This month: done" : `This month: ${money(n.toDo, { whole: true })} more to put aside`));
     if (n.pace) {
       const end = n.pace.path[n.pace.path.length - 1];
-      lines.push(h("p", { class: "goal-sub" + (end >= g.target - 0.5 ? " pos" : "") }, end >= g.target - 0.5 ? `At your pace you'll reach it by ${monthLabel(g.by)}` : `At your pace: ${money(Math.max(0, end), { whole: true })} by ${monthLabel(g.by)}, ${money(g.target - end, { whole: true })} short`));
+      lines.push(h("p", { class: "goal-sub" + (end >= g.target - 0.5 ? " pos" : "") }, end >= g.target - 0.5 ? `At your pace you'll reach it by ${calLabel(g.by)}` : `At your pace: ${money(Math.max(0, end), { whole: true })} by ${calLabel(g.by)}, ${money(g.target - end, { whole: true })} short`));
     }
     return lines;
   }
@@ -2172,7 +2322,7 @@
         f.boost = f.boost.includes(k) ? f.boost.filter(x => x !== k) : [...f.boost, k].sort((p, q) => p - q);
         e.currentTarget.setAttribute("aria-pressed", String(f.boost.includes(k)));
         bxWrap.hidden = !f.boost.length;
-      } } }, monthShort(`2000-${String(k).padStart(2, "0")}`)))),
+      } } }, calShort(`2000-${String(k).padStart(2, "0")}`)))),
       h("small", { class: "hint" }, "Months you get more pay, like a bonus. The plan asks you to put more aside in those months."),
       bxWrap);
     const move = sign => amountSheet({
@@ -2362,7 +2512,7 @@
     const prev = monthStats(shiftMonth(m, -1));
     const p = planFor(m);
     let noSpend = 0;
-    for (let d = 1; d <= daysInMonth(m); d++) if (!s.days.has(`${m}-${pad(d)}`)) noSpend++;
+    for (let d = 1; d <= daysInMonth(m); d++) if (!s.days.has(dayAt(m, d))) noSpend++;
     const top = [...s.byCat].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, v]) => ({ c: cat(id), v }));
     return { s, prev, p, noSpend, top, change: prev.spent > 0 && s.spent > 0 ? Math.round((s.spent - prev.spent) / prev.spent * 100) : null };
   }
@@ -2452,12 +2602,12 @@
 
   function recapCard() {
     const pm = shiftMonth(thisMonth(), -1);
-    if (Number(today().slice(8)) > 10 || store.get("recapSeen", "") === pm || !monthStats(pm).count) return null;
+    if (dayNo() > 10 || store.get("recapSeen", "") === pm || !monthStats(pm).count) return null;
     const d = recapData(pm);
     const seen = () => store.set("recapSeen", pm);
     return h("section", { class: "card recap" },
       h("div", { class: "card-head" }, h("h2", null, `${monthName(pm)} summary`), h("button", { type: "button", class: "link-btn", on: { click: () => { seen(); render(); } } }, "Dismiss")),
-      h("p", null, `You spent ${money(d.s.spent, { whole: true })}${d.change != null && d.change !== 0 ? `, ${Math.abs(d.change)}% ${d.change > 0 ? "more" : "less"} than the month before` : ""}${d.p.base > 0 ? (d.s.spent <= d.p.base ? `, and stayed ${money(d.p.base - d.s.spent, { whole: true })} under plan.` : `, ${money(d.s.spent - d.p.base, { whole: true })} over plan.`) : "."}`),
+      h("p", null, `You spent ${money(d.s.spent, { whole: true })}${d.change != null && d.change !== 0 ? `, ${Math.abs(d.change)}% ${d.change > 0 ? "more" : "less"} than the ${payOn() ? "period" : "month"} before` : ""}${d.p.base > 0 ? (d.s.spent <= d.p.base ? `, and stayed ${money(d.p.base - d.s.spent, { whole: true })} under plan.` : `, ${money(d.s.spent - d.p.base, { whole: true })} over plan.`) : "."}`),
       h("button", { type: "button", class: "btn alt", on: { click: () => { seen(); recapSheet(pm); } } }, "See the summary"));
   }
 
@@ -3134,7 +3284,7 @@
     const people = new Map(rows("people").map(p => [p.id, p]));
     const loans = loanRows();
     return months.map(mm => {
-      const end = `${mm}-${pad(daysInMonth(mm))}`;
+      const end = monthEnd(mm);
       const b = new Map(accounts.map(a => [a.id, Number(a.opening_balance) || 0]));
       const add = (id, v) => { if (b.has(id)) b.set(id, b.get(id) + v); };
       for (const x of txns) {
@@ -3933,6 +4083,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.135.0", items: [
+      ["", "Paycheck periods", "settings.pay = { on, day, ids, skip }. ids are the salary entries that start a period; dates are read live from those entries, so editing or deleting one moves the period. monthOf, thisMonth, daysInMonth, monthStart and monthEnd go through payPeriods(); keys stay YYYY-MM (the payday month nearest to the start) so incomeByMonth and incomeSteps keep working. The current period ends the day before the next payday, or today when the salary is late. asCalendar() keeps the year review, the monthly email, repeat detection and the year total for Gio on calendar months. periodSheet opens from the month label in Insights and Plan and from Settings > Money. periodCard on Home asks before a new salary starts a period."]
+    ] },
     { v: "3.134.0", items: [
       ["", "Plan tab", "The fourth tab is now Plan. planTabs() at the top of viewPlan and viewInsights switches between the two; both keep their own view name, color and usage tracking, and the bar highlights Plan for both. billsCard() on Plan lists bills and repeating entries (salary excluded, it has its own card) with paused ones last. Settings > Money > Repeating and bills opens that card. The Plan tile under More on the new Home became Insights."]
     ] },
@@ -4470,6 +4623,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.135.0", items: [
+      ["cal", "Months that start on payday", "Count from paycheck to paycheck instead of from the 1st. Home, Insights, Plan and budgets all follow. Turn it on in Settings → Money → When your month starts."]
+    ] },
     { v: "3.134.0", items: [
       ["plan", "Plan is now a tab", "Plan has its own tab, with your budgets, goals and bills in one place. Insights is right next to it: tap Insights at the top."]
     ] },
@@ -4845,18 +5001,18 @@
   async function maybeMonthlyReport() {
     if (REPORT.busy || !sb || !S.session || !navigator.onLine || !VAULT.key || !storedSettings().onboarded) return;
     const st = storedSettings();
-    const prev = shiftMonth(thisMonth(), -1);
+    const prev = shiftMonth(calMonthOf(today()), -1);
     if (st.reportOff || st.reportSent === prev || REPORT.tried === prev) return;
     if (!S.last || !Object.keys(S.last).length) return;
     REPORT.busy = true; REPORT.tried = prev;
     try {
-      const s = monthStats(prev);
+      const s = asCalendar(() => monthStats(prev));
       if (!s.count && !s.income) { saveSettings({ reportSent: prev }); return; }
-      const before = monthStats(shiftMonth(prev, -1));
+      const before = asCalendar(() => monthStats(shiftMonth(prev, -1)));
       const round = v => Math.round(Number(v) || 0);
       const cats = [...s.byCat].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, v]) => { const c = cat(id); return { name: c ? c.name : "Uncategorized", amount: round(v), budget: c && Number(c.budget) ? round(Number(c.budget)) : 0, color: c && /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#5b7083" }; });
       const big = s.biggest ? { name: (cat(s.biggest.category_id) || {}).name || "Expense", note: s.biggest.note || "", amount: round(txMain(s.biggest)), date: s.biggest.occurred_on } : null;
-      const { data } = await sb.functions.invoke("send-invite", { body: { action: "report", month: prev, cur: mainCur(), spent: round(s.spent), income: round(s.income), plan: round(planFor(prev).base), prevSpent: round(before.spent), count: s.count, cats, big, name: settings().name || "" } });
+      const { data } = await sb.functions.invoke("send-invite", { body: { action: "report", month: prev, cur: mainCur(), spent: round(s.spent), income: round(s.income), plan: round(asCalendar(() => planFor(prev)).base), prevSpent: round(before.spent), count: s.count, cats, big, name: settings().name || "" } });
       if (data && (data.emailed || data.already)) saveSettings({ reportSent: prev });
     } catch { } finally { REPORT.busy = false; }
   }
@@ -4894,6 +5050,7 @@
     const M = v => fmt(v, mainCur(), { show: true });
     const L = [];
     L.push(`Main currency: ${mainCur()}. Today: ${today()}.`);
+    if (payOn()) L.push(`Months here run from paycheck to paycheck: "this month" means the current period ${monthName(m)}, not the calendar month.`);
     L.push(`This month (${monthName(m)}): spent ${M(s.spent)}${s.loanOut ? ` (incl. ${M(s.loanOut)} given to people)` : ""}, came in ${M(s.income)}${s.loanIn ? ` (incl. ${M(s.loanIn)} from people)` : ""}, left over ${M(s.income - s.spent)}. Last month spent ${M(ps.spent)}, came in ${M(ps.income)}.`);
     const plan = planFor(m);
     if (plan.base > 0) L.push(`Month plan: ${M(plan.base)}, ${M(plan.base - s.spent)} left.`);
@@ -4916,7 +5073,7 @@
       const mm = shiftMonth(m, -k), st = monthStats(mm);
       if (!st.spent && !st.income) continue;
       const top = [...st.byCat].filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id, v]) => `${cat(id) ? tr(cat(id).name) : "Uncategorized"} ${M(v)}`).join(", ");
-      hist.push(`${mm}: spent ${M(st.spent)}, came in ${M(st.income)}${top ? ` (${top})` : ""}`);
+      hist.push(`${payOn() ? monthName(mm) : mm}: spent ${M(st.spent)}, came in ${M(st.income)}${top ? ` (${top})` : ""}`);
     }
     if (hist.length) L.push("Past months, newest first: " + hist.join(" | ") + ".");
     const words = String(q || "").toLowerCase().normalize("NFKD").split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 3 && !/^(the|and|how|much|did|spend|spent|what|when|for|with|this|that|last|month|year|money|from|have|many|times|kam|2adde|sarafet|sraft|chou|shou|fine|bade|baddi|was|were|are|you|your|mon|les|des|pour|une|combien)$/.test(w));
@@ -4932,9 +5089,9 @@
         L.push(`Entries matching the question (all time, ${hit.length} found, net ${M(sum)}; newest first): ` + hit.slice(0, 40).map(x => { const c = cat(x.category_id); return `${x.occurred_on} ${c ? withSub(c.name, x) : x.kind}${x.note ? ` "${String(x.note).slice(0, 40)}"` : ""} ${x.kind === "income" || x.kind === "loan_in" ? "+" : "-"}${fmt(Number(x.amount), x.currency, { show: true })}`; }).join("; ") + ".");
       }
     }
-    const yr = m.slice(0, 4);
+    const yr = today().slice(0, 4);
     let ySpent = 0, yIn = 0;
-    for (let k = 0; k < 12; k++) { const mm = `${yr}-${String(k + 1).padStart(2, "0")}`; if (mm > m) break; const st = monthStats(mm); ySpent += st.spent; yIn += st.income; }
+    for (let k = 0; k < 12; k++) { const mm = `${yr}-${String(k + 1).padStart(2, "0")}`; if (mm > calMonthOf(today())) break; const st = asCalendar(() => monthStats(mm)); ySpent += st.spent; yIn += st.income; }
     L.push(`This year (${yr}) so far: spent ${M(ySpent)}, came in ${M(yIn)}.`);
     const openLoans = rows("people").map(p => {
       const Lg = loanLedger(loanRows().filter(e => e.person_id === p.id));
@@ -5676,13 +5833,12 @@
     const to = acc(x.to_account_id);
     return -toMain(amt, x.currency) + (to ? toMain(Number(x.to_amount) || 0, to.currency) : 0);
   }
-  const addDays = (d, k) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() + k); return ymd(x); };
   function forecastData() {
     const k = "fc:" + ver + ":" + today();
     if (memo.has(k)) return memo.get(k);
     const t = today(), m = thisMonth();
-    const endM = daysInMonth(m) - Number(t.slice(8)) < 6 ? shiftMonth(m, 1) : m;
-    const start = `${m}-01`, end = `${endM}-${pad(daysInMonth(endM))}`;
+    const endM = daysInMonth(m) - dayNo() < 6 ? shiftMonth(m, 1) : m;
+    const start = monthStart(m), end = monthEnd(endM);
     const txns = rows("transactions").filter(x => x.account_id && DATE_RE.test(x.occurred_on));
     let res = null;
     if (txns.length >= 5 && rows("accounts").length) {
@@ -5784,7 +5940,7 @@
     const dd = d => dfmt({ day: "numeric", month: "short" }).format(new Date(d + "T12:00:00"));
     const lowFuture = f.low.d > f.t;
     const below = f.low.v < 0;
-    const head = f.end.slice(0, 7) === thisMonth() ? "Month-end forecast" : "Forecast";
+    const head = !payOn() && f.end.slice(0, 7) === thisMonth() ? "Month-end forecast" : "Forecast";
     return h("section", { class: "card fc-card" + (below ? " warn" : "") },
       h("div", { class: "card-head" }, h("h2", null, head)),
       h("div", { class: "fc-plot", role: "img", "aria-label": `${tr("Lowest point")} ${money(f.low.v, { whole: true, show: true })}, ${dd(f.low.d)}. ${tr(`On ${dd(f.end)}`)}: ${money(f.last.v, { whole: true, show: true })}.` }, svg, tags),
@@ -5832,7 +5988,7 @@
     svg.append(el("path", { d: path(0, ti + 1), class: "nh-past" }), el("path", { d: path(ti, n), class: "nh-next" }), el("circle", { cx: X(n - 1).toFixed(1), cy: Y(f.last.v).toFixed(1), r: "5.5", class: "nh-end" }));
     const day = d => dfmt({ day: "numeric", month: "short" }).format(new Date(d + "T12:00:00"));
     const x = X(ti) / W * 100;
-    return h("div", { class: "nh-fc" }, svg, h("div", { class: "nh-days" }, x > 20 ? h("span", null, day(`${thisMonth()}-01`)) : null, h("span", { class: "nh-today", style: { left: `${Math.max(7, Math.min(innerWidth < 360 ? 68 : 74, x)).toFixed(1)}%` } }, "Today"), h("span", { class: "nh-last" }, day(f.end))));
+    return h("div", { class: "nh-fc" }, svg, h("div", { class: "nh-days" }, x > 20 ? h("span", null, day(monthStart(thisMonth()))) : null, h("span", { class: "nh-today", style: { left: `${Math.max(7, Math.min(innerWidth < 360 ? 68 : 74, x)).toFixed(1)}%` } }, "Today"), h("span", { class: "nh-last" }, day(f.end))));
   }
 
   function homeHero(m, safe, total, invested) {
@@ -5840,7 +5996,7 @@
     const W = v => money(v, { whole: true });
     const bad = !!safe && safe.left < 0.5, tone = bad ? "over" : mood === "fast" ? "fast" : "calm";
     const title = !(p.base > 0) ? `You have ${W(total)}` : over > 0.5 ? `You're ${W(over)} over plan` : bad ? `Your spending money for ${monthName(m)} is used up` : mood === "fast" ? `You're spending fast. ${W(safe.perDay)} a day is left` : `You're on track. You can spend ${W(safe.perDay)} a day`;
-    const line = !f ? "Add a few more entries to see where your month is heading." : f.firstNeg ? `At this pace, you'll go below zero on ${dayLabel(f.firstNeg.d)}.` : `At this pace, you'll end ${monthName(monthOf(f.end))} with ${W(f.last.v)}.`;
+    const line = !f ? "Add a few more entries to see where your month is heading." : f.firstNeg ? `At this pace, you'll go below zero on ${dayLabel(f.firstNeg.d)}.` : payOn() ? `At this pace, you'll have ${W(f.last.v)} on ${dayMonth(f.end)}.` : `At this pace, you'll end ${monthName(monthOf(f.end))} with ${W(f.last.v)}.`;
     const toPlan = () => { S.month = m; go("plan"); };
     return h("section", { class: "nh-hero" },
       p.base > 0 ? h("span", { class: "nh-tag " + tone }, h("i"), monthName(m)) : null,
@@ -5856,7 +6012,7 @@
     const groups = spend.filter(b => b.actual > b.planned + 0.5).sort((a, b) => (b.actual - b.planned) - (a.actual - a.planned));
     const cats = [...s.byCat].filter(([id, v]) => { const c = cat(id); return v > 0 && c && !c.virtual && spend.some(b => b.k === groupOf(c)); }).sort((a, b) => b[1] - a[1]).slice(0, 6), top = cats.length ? cats[0][1] : 1;
     openSheet("What pushed you over", h("div", { class: "form hold-form" },
-      h("div", { class: "hhead" }, h("div", { class: "hhero" }, h("span", { class: "hhero-sub" }, `Spent in ${monthName(m)}`), h("strong", { class: "hhero-big num" }, W(sum("actual"))), h("span", { class: "hhero-pill num" }, `Your plan was ${W(sum("planned"))}`))),
+      h("div", { class: "hhead" }, h("div", { class: "hhero" }, h("span", { class: "hhero-sub" }, spentIn(m)), h("strong", { class: "hhero-big num" }, W(sum("actual"))), h("span", { class: "hhero-pill num" }, `Your plan was ${W(sum("planned"))}`))),
       groups.length ? h("section", { class: "hcard" }, groups.map(b => h("div", { class: "ov-row", style: { "--c": b.g.color } }, h("i"), h("span", null, h("strong", null, b.g.name), h("small", { class: "num" }, `${W(b.actual)} of ${W(b.planned)}`)), h("b", { class: "num" }, `${W(b.actual - b.planned)} over`)))) : null,
       cats.length ? h("div", null, h("span", { class: "hlabel" }, "Biggest this month"), h("section", { class: "hcard" }, cats.map(([id, v]) => {
         const c = cat(id);
@@ -5980,7 +6136,7 @@
     }
     const wallet = h("div", { class: "wallet" }, balCard);
 
-    const pay = paydayCard();
+    const pay = paydayCard() || periodCard();
     const mEnd = pay ? null : monthEndCard() || cashCheckCard();
     const coming = upcomingCard();
     const billTeaser = coming && coming.classList.contains("bill-teaser") ? coming : null;
@@ -5999,7 +6155,7 @@
     const spentToday = s.days.get(today()) || 0;
     const tiles = (h("div", { class: "tiles" },
       h("button", { type: "button", class: "tile", on: { click: () => { S.filter = { q: "", kind: "all", account: null }; go("activity"); } } }, h("small", null, "Spent today"), h("strong", null, money(spentToday, { whole: true }))),
-      h("button", { type: "button", class: "tile", on: { click: () => { S.month = m; go("insights"); } } }, h("small", null, `Spent in ${monthShort(m)}`), h("strong", null, money(s.spent, { whole: true }))),
+      h("button", { type: "button", class: "tile", on: { click: () => { S.month = m; go("insights"); } } }, h("small", null, payOn() ? `Since ${dayMonth(monthStart(m))}` : `Spent in ${monthShort(m)}`), h("strong", null, money(s.spent, { whole: true }))),
       safe
         ? h("button", { type: "button", class: "tile " + (safe.left >= 0 ? "good" : "bad"), on: { click: () => { S.month = m; go("plan"); } } }, h("small", null, "Safe to spend"), h("strong", null, money(safe.perDay, { whole: true })), h("span", null, "per day"))
         : h("button", { type: "button", class: "tile", on: { click: () => go("plan") } }, h("small", null, "Safe to spend"), h("strong", null, "—"), h("span", null, "Set a plan"))));
@@ -6273,10 +6429,11 @@
   function monthSwitcher(ahead = 0) {
     const m = S.month || thisMonth();
     const last = shiftMonth(thisMonth(), ahead);
+    const step = k => { const p = payPeriods(); let x = shiftMonth(m, k); while (p && p.gap(x)) x = shiftMonth(x, k); S.month = x; render(); };
     return h("div", { class: "month" },
-      h("button", { type: "button", class: "icon-btn", "aria-label": "Previous month", on: { click: () => { S.month = shiftMonth(m, -1); render(); } } }, icon("back")),
-      h("strong", null, monthLabel(m)),
-      h("button", { type: "button", class: "icon-btn", "aria-label": "Next month", disabled: m >= last, on: { click: () => { S.month = shiftMonth(m, 1); render(); } } }, icon("fwd")));
+      h("button", { type: "button", class: "icon-btn", "aria-label": "Previous month", on: { click: () => step(-1) } }, icon("back")),
+      h("button", { type: "button", class: "month-pick", "aria-label": `${monthLabel(m)}. ${tr("When your month starts")}`, on: { click: periodSheet } }, h("strong", null, monthLabel(m)), icon("chev", "ico sm")),
+      h("button", { type: "button", class: "icon-btn", "aria-label": "Next month", disabled: m >= last, on: { click: () => step(1) } }, icon("fwd")));
   }
 
   function subSplit(m, id, kind) {
@@ -6308,7 +6465,7 @@
     const s = monthStats(m);
     const kinds = kind === "expense" ? ["expense", "loan_out"] : kind === "income" ? ["income", "loan_in"] : ["expense", "loan_out", "income", "loan_in"];
     const list = [...rows("transactions"), ...loanOnlyTx(m)].filter(x => monthOf(x.occurred_on) === m && kinds.includes(x.kind)).sort(byRecent);
-    const title = kind === "expense" ? `${tr("Spent in")} ${monthName(m)}` : kind === "income" ? `${tr("Came in")} · ${monthName(m)}` : `${monthName(m)} · ${tr("in and out")}`;
+    const title = kind === "expense" ? tr(spentIn(m)) : kind === "income" ? `${tr("Came in")} · ${monthName(m)}` : `${monthName(m)} · ${tr("in and out")}`;
     const sums = new Map();
     for (const x of list) { const k = x.kind === "loan_out" ? "e:__lent" : x.kind === "loan_in" ? "i:__borrowed" : (x.kind === "income" ? "i:" : "e:") + (x.category_id || ""); sums.set(k, (sums.get(k) || 0) + txMain(x)); }
     const total = kind === "expense" ? s.spent : kind === "income" ? s.income : s.income - s.spent;
@@ -6329,7 +6486,8 @@
   }
 
   let repMemo = { ver: -1, value: [] };
-  function findRepeating() {
+  const findRepeating = () => asCalendar(findRepeatingRaw);
+  function findRepeatingRaw() {
     if (repMemo.ver === ver) return repMemo.value;
     const since = ymd(new Date(Date.now() - 125 * 864e5));
     const ruleNotes = new Set(rows("rules").map(r => String(r.note || "").trim().toLowerCase()).filter(Boolean));
@@ -6437,7 +6595,8 @@
   }
   const brandPair = () => LANG === "ar" ? ["ميزانية ", "وتقسيم"] : ["Budget", "Split"];
 
-  function yearSheet(y) {
+  const yearSheet = y => asCalendar(() => yearSheetRaw(y));
+  function yearSheetRaw(y) {
     track("view", "year_review");
     const last = Math.min(12, y < Number(today().slice(0, 4)) ? 12 : Number(today().slice(5, 7)));
     const months = Array.from({ length: last }, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`);
@@ -6495,13 +6654,13 @@
   function spendCalendar(m, s) {
     const t = today(), n = daysInMonth(m), isCur = m === thisMonth();
     if (m > thisMonth()) return null;
-    const last = isCur ? Number(t.slice(8)) : n;
+    const last = isCur ? dayNo() : n;
     let max = 0, zero = 0;
-    for (let d = 1; d <= last; d++) { const v = s.days.get(`${m}-${pad(d)}`) || 0; if (v > max) max = v; if (!v) zero++; }
+    for (let d = 1; d <= last; d++) { const v = s.days.get(dayAt(m, d)) || 0; if (v > max) max = v; if (!v) zero++; }
     if (!max) return null;
     { const vs = [...s.days.values()].filter(v => v > 0).sort((a, b) => a - b); if (vs.length >= 6) max = Math.min(max, vs[Math.floor(vs.length * 0.85)] * 1.25); }
     if (!S.calDay || monthOf(S.calDay) !== m || S.calDay > t) S.calDay = isCur ? t : [...s.days].sort((a, b) => b[1] - a[1])[0][0];
-    const lead = (new Date(m + "-01T12:00:00").getDay() + 6) % 7;
+    const lead = (new Date(monthStart(m) + "T12:00:00").getDay() + 6) % 7;
     const wd = dfmt({ weekday: "narrow" });
     const heat = v => { const r = Math.min(1, Math.sqrt(v / max)), hot = r > .6 ? Math.round((r - .6) / .4 * 100) : 0; return `color-mix(in srgb, color-mix(in srgb, var(--neg) ${hot}%, var(--gold)) ${Math.round(16 + r * 64)}%, transparent)`; };
     const dd = d => dfmt({ day: "numeric", month: "short" }).format(new Date(d + "T12:00:00"));
@@ -6509,10 +6668,10 @@
     for (let i = 0; i < 7; i++) cells.push(h("span", { class: "cal-h", "aria-hidden": "true" }, wd.format(new Date(2024, 0, 1 + i, 12))));
     for (let i = 0; i < lead; i++) cells.push(h("span", { class: "cal-pad", "aria-hidden": "true" }));
     for (let d = 1; d <= n; d++) {
-      const key = `${m}-${pad(d)}`, v = s.days.get(key) || 0, future = d > last;
+      const key = dayAt(m, d), num = String(Number(key.slice(8))), v = s.days.get(key) || 0, future = d > last;
       const cls = "cal-d num" + (future ? " later" : v ? "" : " zero") + (key === t ? " today" : "") + (key === S.calDay ? " sel" : "");
-      cells.push(future ? h("span", { class: cls, "aria-hidden": "true" }, String(d))
-        : h("button", { type: "button", class: cls, style: v ? { background: heat(v) } : null, "aria-pressed": String(key === S.calDay), "aria-label": `${dd(key)}, ${v ? money(v, { whole: true, show: true }) : tr("No spending")}`, on: { click: () => { S.calDay = key; render(); } } }, String(d)));
+      cells.push(future ? h("span", { class: cls, "aria-hidden": "true" }, num)
+        : h("button", { type: "button", class: cls, style: v ? { background: heat(v) } : null, "aria-pressed": String(key === S.calDay), "aria-label": `${dd(key)}, ${v ? money(v, { whole: true, show: true }) : tr("No spending")}`, on: { click: () => { S.calDay = key; render(); } } }, num));
     }
     const sel = S.calDay;
     const list = rows("transactions").filter(x => x.occurred_on === sel).sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
@@ -6636,9 +6795,9 @@
     }
 
     const isCur = m === thisMonth();
-    const daysSoFar = isCur ? Number(today().slice(8)) : daysInMonth(m);
+    const daysSoFar = isCur ? dayNo() : daysInMonth(m);
     let noSpend = 0;
-    for (let d = 1; d <= daysSoFar; d++) if (!s.days.has(`${m}-${pad(d)}`)) noSpend++;
+    for (let d = 1; d <= daysSoFar; d++) if (!s.days.has(dayAt(m, d))) noSpend++;
     const big = s.biggest;
     const bigCat = big ? cat(big.category_id) : null;
     const habits = () => openSheet(tr("Habits"), h("section", { class: "card" },
@@ -6765,7 +6924,7 @@
   };
   const incomeTab = m => { const st = settings(); return st.incomeByMonth[m] > 0 ? "month" : st.incomeMode === "fixed" && fixedIncome(m) > 0 ? "fixed" : "auto"; };
   const incomeTabs = (m, cur, pick) => h("div", { class: "pl-seg", role: "group", "aria-label": tr("Where the amount comes from") },
-    [["auto", "As received"], ["fixed", "Every month"], ["month", `Only ${monthShort(m)}`]].map(([k, t]) => h("button", { type: "button", "aria-pressed": String(k === cur), on: { click: () => { if (k !== cur) pick(k); } } }, t)));
+    [["auto", "As received"], ["fixed", "Every month"], ["month", payOn() ? "This period" : `Only ${monthShort(m)}`]].map(([k, t]) => h("button", { type: "button", "aria-pressed": String(k === cur), on: { click: () => { if (k !== cur) pick(k); } } }, t)));
 
   function planHero(m, p) {
     const groups = planGroups();
@@ -6775,10 +6934,10 @@
       if (k === "fixed" && fixedIncome(m) > 0) return saveSettings({ incomeMode: "fixed", incomeByMonth: incomeOwn(m) });
       incomeSheet(m, k);
     };
-    const note = p.source === "actual" ? "From the income you logged" : p.source === "estimate" ? "Average of your last 3 months" : p.source === "none" ? "Tap to set your income" : p.s.income > 0 && Math.round(p.s.income) !== Math.round(p.base) ? `You logged ${money(p.s.income, { whole: true })} in ${monthName(m)}` : null;
+    const note = p.source === "actual" ? "From the income you logged" : p.source === "estimate" ? "Average of your last 3 months" : p.source === "none" ? "Tap to set your income" : p.s.income > 0 && Math.round(p.s.income) !== Math.round(p.base) ? payOn() ? `Income logged: ${money(p.s.income, { whole: true })}` : `You logged ${money(p.s.income, { whole: true })} in ${monthName(m)}` : null;
     return h("section", { class: "pl-hero" },
       h("button", { type: "button", class: "pl-amt", "aria-label": `${tr("Change the amount")}: ${p.base > 0 ? money(p.base, { whole: true }) : "—"}`, on: { click: () => incomeSheet(m) } },
-        h("span", null, h("small", null, `Money to divide in ${monthName(m)}`), h("strong", { class: "num" }, p.base > 0 ? money(p.base, { whole: true }) : "—"), note ? h("em", null, note) : null),
+        h("span", null, h("small", null, payOn() ? "Money to divide" : `Money to divide in ${monthName(m)}`), h("strong", { class: "num" }, p.base > 0 ? money(p.base, { whole: true }) : "—"), note ? h("em", null, note) : null),
         h("i", { "aria-hidden": "true" }, icon("pencil", "ico sm"))),
       incomeTabs(m, tab, pick),
       h("button", { type: "button", class: "pl-split", "aria-label": tr("Change the split"), on: { click: planSplitSheet } }, allocBar(groups, groups.reduce((t, g) => t + g.pct, 0))));
@@ -6860,7 +7019,7 @@
     if (early && early.id === sr.id) kids.push(h("div", { class: "sal-early" },
       h("span", { class: "sal-early-txt" }, h("strong", null, "Paid early?"), h("small", null, `Payday is ${tr(dayLabel(sr.next_on))}`)),
       h("button", { type: "button", class: "btn sm", on: { click: () => { track("add", "salary_early"); salaryOther(sr); } } }, icon("check", "ico sm"), h("span", null, "Add salary"))));
-    else if (got) kids.push(h("p", { class: "sal-got" }, icon("check", "ico sm"), h("span", null, `${monthName(thisMonth())} salary received · ${tr(dayLabel(got.occurred_on))}`)));
+    else if (got) kids.push(h("p", { class: "sal-got" }, icon("check", "ico sm"), h("span", null, `${calName(calMonthOf(sr.next_on > today() ? shiftMonth(calMonthOf(sr.next_on), -1) : sr.next_on))} salary received · ${tr(dayLabel(got.occurred_on))}`)));
     return kids;
   }
 
@@ -7030,6 +7189,7 @@
           setNav("bank", "#3b74d0", "Accounts", null, () => settingsOpen("accounts"), count(live.length)),
           setNav("tag", "#c14a87", "Categories", null, () => settingsOpen("categories"), count(rows("categories").length)),
           setNav("work", "#2e9e6b", "Salary", null, salarySheet, sal && acc(sal.account_id) ? fmt(Number(sal.amount), sal.currency || acc(sal.account_id).currency, { whole: true }) : "Off"),
+          setNav("cal", "#0d7a59", "When your month starts", null, periodSheet, tr(payOn() ? "Payday" : "The 1st")),
           setNav("repeat", "#7a5cd6", "Repeating and bills", null, openBills, count(rows("rules").length)),
           setNav("coin", "#b07d12", "Investments", null, portfolioSheet, count(holdings().length)),
           setNav("globe", "#c2571a", "Currency and rates", null, () => settingsOpen("currency"), mainCur())),
@@ -9426,11 +9586,13 @@
     const months = [];
     for (let k = 11; k >= 0; k--) {
       const m = shiftMonth(today().slice(0, 7), -k);
-      const ms = monthStats(m);
+      const ms = asCalendar(() => monthStats(m));
       months.push({ month: m, spent: Math.round(ms.spent * 100) / 100, came_in: Math.round(ms.income * 100) / 100, invested: Math.round((ms.invested || 0) * 100) / 100, by_category: Object.fromEntries([...ms.byCat].map(([id, v]) => [catName(id) || "Uncategorized", Math.round(v * 100) / 100])) });
     }
+    const pp = payPeriods();
     return {
       app_version: VERSION,
+      pay_periods: pp ? pp.list.slice(-12).map(p => { const ms = monthStats(p.k); return { from: p.start, to: p.end, spent: Math.round(ms.spent * 100) / 100, came_in: Math.round(ms.income * 100) / 100, invested: Math.round((ms.invested || 0) * 100) / 100, by_category: Object.fromEntries([...ms.byCat].map(([id, v]) => [catName(id) || "Uncategorized", Math.round(v * 100) / 100])) }; }) : undefined,
       main_currency: mainCur(),
       rates_per_usd: st.rates,
       amounts_in: "each item's own currency; month totals in main_currency",
@@ -10350,7 +10512,7 @@
         if (!r) return look.replaceChildren();
         const btn = (label, fn, go) => h("button", { type: "button", class: "look-btn" + (go ? " go" : ""), on: { click: fn } }, label);
         if (r.k === "sal" || r.k === "salok") {
-          const sr = r.r, m = monthName(sr.next_on.slice(0, 7));
+          const sr = r.r, m = calName(sr.next_on.slice(0, 7));
           look.replaceChildren(h("span", { class: "look-ico" }, icon(r.k === "salok" ? "check" : "work", "ico sm")),
             r.k === "sal"
               ? h("div", { class: "look-main" }, h("strong", null, `Is this your ${m} salary?`), h("small", { class: "num" }, `Payday is ${tr(dayLabel(sr.next_on))} · ${fmt(Number(sr.amount), sr.currency, { show: true })}`))
