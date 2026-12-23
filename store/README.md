@@ -320,6 +320,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.139.1 | Fix: no more pale strip under the iPhone clock at launch | No listing change |
 | 3.139.2 | Fix: iPhone clock strip is a solid color (new icons on the Home Screen); colored top always covers the balance | No listing change |
 | 3.139.3 | Balance and Investments side by side on Home; prices load on Home | Retake the Home screenshot if it shows investments |
+| 3.140.0 | Investments in detail: gold by lira, ounce, bar or jewelry with brand and pieces; more fields for silver, crypto, stocks and the rest | Retake the investments screenshot if the listing uses one |
 
 ## Save for the native app
 

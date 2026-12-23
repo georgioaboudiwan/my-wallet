@@ -31,6 +31,27 @@
   ];
   const HOLD_TYPES = ["gold", "silver", "crypto", "stock", "other"];
   const CRYPTOS = [["bitcoin", "BTC", "Bitcoin"], ["ethereum", "ETH", "Ethereum"], ["tether", "USDT", "Tether"], ["binancecoin", "BNB", "BNB"], ["solana", "SOL", "Solana"], ["ripple", "XRP", "XRP"], ["usd-coin", "USDC", "USD Coin"], ["dogecoin", "DOGE", "Dogecoin"], ["cardano", "ADA", "Cardano"], ["tron", "TRX", "TRON"], ["the-open-network", "TON", "Toncoin"], ["avalanche-2", "AVAX", "Avalanche"], ["polkadot", "DOT", "Polkadot"], ["chainlink", "LINK", "Chainlink"], ["litecoin", "LTC", "Litecoin"], ["shiba-inu", "SHIB", "Shiba Inu"], ["bitcoin-cash", "BCH", "Bitcoin Cash"], ["stellar", "XLM", "Stellar"], ["monero", "XMR", "Monero"], ["pepe", "PEPE", "Pepe"]];
+  const OZ_G = 31.1035;
+  const HOLD_FORMS = {
+    gold: [["lira", "coin", "Lira"], ["ounce", "ounce", "Ounce"], ["bar", "ingot", "Bar"], ["jewel", "ring", "Jewelry"], ["loose", "scale", "By weight"]],
+    silver: [["coin", "coin", "Coins"], ["bar", "ingot", "Bar"], ["loose", "scale", "By weight"]]
+  };
+  const barSizes = list => list.map(g => [`b${String(g).replace(".", "-")}`, g === OZ_G ? "Bar 1 oz" : g >= 1000 ? `Bar ${g / 1000} kg` : `Bar ${g} g`, g, 24]);
+  const HOLD_MODELS = {
+    "gold:lira": [["sovereign", "English lira", 7.988, 22], ["half-sovereign", "Half English lira", 3.994, 22], ["five-sovereign", "Five English liras", 39.94, 22], ["ottoman", "Ottoman lira (Rashadi)", 7.216, 22], ["lira-other", "Other lira", null, 22]],
+    "gold:ounce": [["ounce-bar", "Ounce bar", OZ_G, 24], ["maple", "Maple Leaf", OZ_G, 24], ["britannia", "Britannia", OZ_G, 24], ["philharmonic", "Philharmonic", OZ_G, 24], ["kangaroo", "Kangaroo", OZ_G, 24], ["buffalo", "American Buffalo", OZ_G, 24], ["eagle", "American Eagle", 33.931, 22], ["krugerrand", "Krugerrand", 33.931, 22], ["ounce-other", "Other ounce", OZ_G, 24]],
+    "gold:bar": [...barSizes([1, 2.5, 5, 10, 20, OZ_G, 50, 100, 250, 500, 1000]), ["tola", "Bar 10 tola", 116.638, 24], ["bar-other", "Other bar", null, 24]],
+    "gold:jewel": [["ring", "Ring", null, 18], ["bracelet", "Bracelet", null, 21], ["necklace", "Necklace", null, 18], ["earrings", "Earrings", null, 18], ["pendant", "Pendant", null, 18], ["set", "Jewelry set", null, 18], ["jewel-other", "Other jewelry", null, 18]],
+    "silver:coin": [["maple", "Maple Leaf", OZ_G, 24], ["eagle", "American Eagle", OZ_G, 24], ["britannia", "Britannia", OZ_G, 24], ["philharmonic", "Philharmonic", OZ_G, 24], ["kangaroo", "Kangaroo", OZ_G, 24], ["krugerrand", "Krugerrand", OZ_G, 24], ["coin-other", "Other coin", null, 24]],
+    "silver:bar": [...barSizes([OZ_G, 50, 100, 250, 500, 1000, 5000]), ["bar-other", "Other bar", null, 24]]
+  };
+  const HOLD_BRANDS = ["Valcambi", "PAMP", "Argor-Heraeus", "Heraeus", "Metalor", "Umicore", "Credit Suisse", "Emirates Gold", "Istanbul Gold Refinery", "Nadir", "Perth Mint", "Royal Mint", "Royal Canadian Mint", "Rand Refinery"];
+  const HOLD_CUSTODY = {
+    crypto: ["Binance", "Bybit", "OKX", "Kraken", "Coinbase", "KuCoin", "Ledger", "Trezor", "Trust Wallet", "MetaMask"],
+    stock: ["Amana", "Interactive Brokers", "eToro", "Saxo", "Swissquote", "XTB", "Trading 212", "Revolut"]
+  };
+  const HOLD_KINDS = [["land", "Land"], ["home", "House"], ["car", "Car"], ["watch", "Watch"], ["art", "Art"], ["business", "Business"], ["fund", "Fund or deposit"], ["something", "Something else"]];
+  const HOLD_PHOTO_RE = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.jpg$/;
   const HOLD_META = { gold: ["coin", "#c99a1c", "Gold"], silver: ["coin", "#8a97a6", "Silver"], crypto: ["chip", "#e8892b", "Crypto"], stock: ["chart", "#3b74d0", "Stock or ETF"], other: ["piggy", "#7a5cd6", "Other"] };
   const KIND_LABEL = { cash: "Cash", bank: "Bank", card: "Card", wallet: "E-wallet", savings: "Savings" };
   const KIND_ICON = { cash: "cash", bank: "bank", card: "card", wallet: "phone", savings: "piggy" };
@@ -55,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.139.3";
+  const VERSION = "3.140.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -118,6 +139,10 @@
     moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z",
     cut: "M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12",
     park: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM10 17V7h3a3 3 0 0 1 0 6h-3",
+    ounce: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z",
+    ingot: "M7.5 7h9L20.5 17h-17zM9.5 12.5h5",
+    ring: "M12 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM9.5 3h5l2 2.5L12 9 7.5 5.5z",
+    scale: "M12 4v16M8 20h8M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z",
     gem: "M6 3h12l4 6-10 12L2 9zM2 9h20M12 21 8 9l4-6 4 6z",
     chip: "M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3M7 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM10 10h4v4h-4z",
     more: "M5 12h.01M12 12h.01M19 12h.01",
@@ -564,7 +589,17 @@
         value: Number(x.value) > 0 ? Number(x.value) : null, valCur: CUR_RE.test(x.valCur || "") ? x.valCur : null,
         from: typeof x.from === "string" && ID_RE.test(x.from) ? x.from : null,
         fees: Number(x.fees) > 0 ? Number(x.fees) : null,
-        feeTx: Array.isArray(x.feeTx) ? x.feeTx.filter(t => typeof t === "string" && ID_RE.test(t)).slice(-24) : []
+        feeTx: Array.isArray(x.feeTx) ? x.feeTx.filter(t => typeof t === "string" && ID_RE.test(t)).slice(-24) : [],
+        form: (HOLD_FORMS[x.type] || []).some(k => k[0] === x.form) ? x.form : null,
+        model: typeof x.model === "string" && /^[a-z0-9-]{1,24}$/.test(x.model) ? x.model : null,
+        pcs: Number.isInteger(Number(x.pcs)) && Number(x.pcs) >= 1 && Number(x.pcs) <= 9999 ? Number(x.pcs) : null,
+        gw: Number(x.gw) > 0 ? Number(x.gw) : null,
+        brand: String(x.brand || "").slice(0, 40), place: String(x.place || "").slice(0, 40), shop: String(x.shop || "").slice(0, 40), serial: String(x.serial || "").slice(0, 60),
+        cond: ["sealed", "opened"].includes(x.cond) ? x.cond : null,
+        kind: x.type === "other" && HOLD_KINDS.some(k => k[0] === x.kind) ? x.kind : null,
+        bought: DATE_RE.test(x.bought || "") ? x.bought : null,
+        spot: Number(x.spot) > 0 ? Number(x.spot) : null,
+        photo: HOLD_PHOTO_RE.test(x.photo || "") ? x.photo : null
       })) : [],
       goals: Array.isArray(d.goals) ? d.goals.filter(g => g && typeof g.id === "string" && Number(g.target) > 0).slice(0, 12).map((g, i) => ({ id: g.id.slice(0, 40), name: String(g.name || "Goal").slice(0, 40), target: Number(g.target), saved: Math.max(0, Number(g.saved) || 0), account: typeof g.account === "string" ? g.account.slice(0, 64) : "", by: /^\d{4}-\d{2}$/.test(g.by || "") ? g.by : "", boost: Array.isArray(g.boost) ? [...new Set(g.boost.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 12))].sort((p, q) => p - q) : [], bx: Number(g.bx) >= 1.1 && Number(g.bx) <= 5 ? Math.round(Number(g.bx) * 100) / 100 : 1.75, color: /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : COLORS[i % COLORS.length] })) : [],
       buckets: Array.isArray(d.buckets) && d.buckets.length
@@ -2632,10 +2667,7 @@
     if (x.type === "other") return x.value ? convert(x.value, x.valCur || mainCur(), "USD") : null;
     const p = priceOf(x);
     if (!p || !(p.usd >= 0)) return null;
-    if (x.type === "gold" || x.type === "silver") {
-      const grams = x.unit === "oz" ? x.qty * OZ : x.unit === "kg" ? x.qty * 1000 : x.qty;
-      return grams / OZ * p.usd * (x.type === "gold" ? x.karat / 24 : 1);
-    }
+    if (isMetal(x)) return fineOz(x) * p.usd;
     return x.qty * p.usd;
   }
   const holdMain = x => { const v = holdUSD(x); return v == null ? null : convert(v, "USD", mainCur()); };
@@ -2671,9 +2703,30 @@
     } catch { priceFailAt = Date.now(); } finally { priceBusy = null; done(); }
   }
   const holdIcon = x => { const [ic, c] = HOLD_META[x.type]; return h("span", { class: "dot", style: { background: x.type === "crypto" ? "#e8892b" : c } }, x.type === "crypto" ? h("span", { class: "hold-tick" }, (CRYPTOS.find(k => k[0] === x.sym) || [, "?"])[1].slice(0, 4)) : x.type === "stock" ? h("span", { class: "hold-tick" }, String(x.sym).toUpperCase().slice(0, 4)) : icon(ic, "ico sm")); };
-  const holdTitle = x => x.name || (x.type === "crypto" ? (CRYPTOS.find(k => k[0] === x.sym) || [, , x.sym])[2] : x.type === "stock" ? String(x.sym).toUpperCase() : tr(HOLD_META[x.type][2]));
   const trimNum = n => String(+Number(n).toFixed(8));
-  const holdSub = x => x.type === "gold" ? `${trimNum(x.qty)} ${x.unit} · ${x.karat}K` : x.type === "silver" ? `${trimNum(x.qty)} ${x.unit}` : x.type === "crypto" ? `${trimNum(x.qty)} ${(CRYPTOS.find(k => k[0] === x.sym) || [, x.sym])[1]}` : x.type === "stock" ? `${trimNum(x.qty)} ${tr(x.qty === 1 ? "share" : "shares")}` : tr("Value you entered");
+  const isMetal = x => x.type === "gold" || x.type === "silver";
+  const inPieces = x => isMetal(x) && !!x.form && x.form !== "loose";
+  const modelsOf = x => HOLD_MODELS[`${x.type}:${x.form}`] || [];
+  const modelOf = x => modelsOf(x).find(m => m[0] === x.model) || null;
+  const takesBrand = x => inPieces(x) && (x.form === "bar" || x.model === "ounce-bar" || x.model === "ounce-other");
+  const holdPiece = x => { const m = inPieces(x) ? modelOf(x) : null; return m ? `${x.pcs > 1 ? `${x.pcs} × ` : ""}${tr(m[1])}` : ""; };
+  const holdGrams = x => x.unit === "oz" ? x.qty * OZ : x.unit === "kg" ? x.qty * 1000 : x.qty;
+  const fineOz = x => holdGrams(x) / OZ * (x.type === "gold" ? x.karat / 24 : 1);
+  const kindName = x => { const k = HOLD_KINDS.find(o => o[0] === x.kind); return k ? tr(k[1]) : ""; };
+  const holdTitle = x => x.name || holdPiece(x) || (x.type === "crypto" ? (CRYPTOS.find(k => k[0] === x.sym) || [, , x.sym])[2] : x.type === "stock" ? String(x.sym).toUpperCase() : x.type === "other" && kindName(x) || tr(HOLD_META[x.type][2]));
+  const holdSub = x => {
+    if (isMetal(x)) return [x.name ? holdPiece(x) : null, `${inPieces(x) ? +x.qty.toFixed(2) : trimNum(x.qty)} ${x.unit}`, x.type === "gold" ? `${x.karat}K` : null, takesBrand(x) ? x.brand : null].filter(Boolean).join(" · ");
+    if (x.type === "crypto") return [`${trimNum(x.qty)} ${(CRYPTOS.find(k => k[0] === x.sym) || [, x.sym])[1]}`, x.place].filter(Boolean).join(" · ");
+    if (x.type === "stock") return [`${trimNum(x.qty)} ${tr(x.qty === 1 ? "share" : "shares")}`, x.place].filter(Boolean).join(" · ");
+    return x.name && kindName(x) || tr("Value you entered");
+  };
+  function metalNote(items) {
+    const grams = items.reduce((t, x) => t + holdGrams(x), 0);
+    const paid = items.filter(x => x.cost && fineOz(x) > 0);
+    const oz = paid.reduce((t, x) => t + fineOz(x), 0);
+    const avg = oz ? paid.reduce((t, x) => t + costMain(x), 0) / oz : null;
+    return h("p", { class: "hint metal-note num" }, [`${tr("Total")} ${grams >= 1000 ? `${+(grams / 1000).toFixed(3)} kg` : `${+grams.toFixed(2)} g`}`, avg ? `${tr("Average paid")} ${money(avg, { whole: true })} / ${tr("oz")}` : null].filter(Boolean).join(" · "));
+  }
   function holdRow(x) {
     const v = holdMain(x), c = costMain(x), p = priceOf(x);
     const gain = v != null && c ? v - c : null;
@@ -2998,7 +3051,7 @@
       for (const t of HOLD_TYPES) {
         const items = list.filter(x => x.type === t).sort((p, q) => (holdMain(q) || 0) - (holdMain(p) || 0));
         if (!items.length) continue;
-        kids.push(h("section", { class: "card flush pf-group" }, h("div", { class: "card-head" }, h("h2", null, HOLD_META[t][2]), h("span", { class: "card-sub num" }, money(st.by[t] || 0, { whole: true }))), items.map(holdRow)));
+        kids.push(h("section", { class: "card flush pf-group" }, h("div", { class: "card-head" }, h("h2", null, HOLD_META[t][2]), h("span", { class: "card-sub num" }, money(st.by[t] || 0, { whole: true }))), t === "gold" || t === "silver" ? metalNote(items) : null, items.map(holdRow)));
       }
       if (list.length) kids.push(h("p", { class: "hint center" }, "Tap an investment to change or remove it. Prices refresh every 10 minutes."));
       body.replaceChildren(...kids);
@@ -3045,19 +3098,40 @@
   function removeHolding(x) {
     const linked = holdingEntries(x);
     saveSettings({ holdings: settings().holdings.filter(y => y.id !== x.id) });
+    if (x.photo) dropReceipt(x.photo);
     if (linked.length) putMany(linked.map(e => ({ t: "transactions", r: { ...e, deleted_at: new Date().toISOString() } })));
   }
-  function investTx(hid, accId, cost, cur, note) {
+  function investTx(hid, accId, cost, cur, note, day) {
     const a = acc(accId);
     if (!a || !(cost > 0.004)) return null;
     const amount = roundCur(convert(cost, cur || mainCur(), a.currency), a.currency);
     if (!(amount > 0)) return null;
-    return { t: "transactions", r: { id: `inv-${hid}-${Date.now().toString(36)}`.slice(0, 160), kind: "invest", amount, currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: null, to_amount: null, category_id: null, note: note ? String(note).slice(0, 200) : null, occurred_on: today(), rule_id: null, receipt: null, created_at: new Date().toISOString() } };
+    return { t: "transactions", r: { id: `inv-${hid}-${Date.now().toString(36)}`.slice(0, 160), kind: "invest", amount, currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: null, to_amount: null, category_id: null, note: note ? String(note).slice(0, 200) : null, occurred_on: day || today(), rule_id: null, receipt: null, created_at: new Date().toISOString() } };
   }
   function holdingSheet(x, stack) {
     if (stack === undefined) stack = !!document.querySelector(".pf-sheet");
     const st = settings();
-    const f = x ? { ...x, cost: x.cost ? String(x.cost) : "", value: x.value ? String(x.value) : "", qty: x.qty ? trimNum(x.qty) : "" } : { id: newId(), type: "gold", sym: "", name: "", qty: "", unit: "g", karat: 21, cost: "", costCur: mainCur(), value: "", valCur: mainCur() };
+    const f = x ? { ...x, cost: x.cost ? String(x.cost) : "", value: x.value ? String(x.value) : "", qty: x.qty ? trimNum(x.qty) : "" } : { id: newId(), type: "gold", sym: "", name: "", qty: "", unit: "g", karat: 21, cost: "", costCur: mainCur(), value: "", valCur: mainCur(), bought: today() };
+    const metalForm = t => t === "silver" ? "coin" : usedCurrencies().includes("LBP") ? "lira" : "ounce";
+    for (const k of ["brand", "place", "shop", "serial"]) f[k] = f[k] || "";
+    f.pcs = String(f.pcs || 1);
+    f.gw = f.gw ? trimNum(f.gw) : "";
+    let brandOther = !!f.brand && !HOLD_BRANDS.includes(f.brand), moreOpen = false, saving = false;
+    const setModel = id => {
+      const m = modelsOf(f).find(o => o[0] === id) || modelsOf(f)[0];
+      if (!m) { f.model = null; return; }
+      f.model = m[0];
+      f.gw = m[2] ? trimNum(m[2]) : "";
+      f.karat = m[3];
+    };
+    const setForm = id => {
+      if (f.form === id) return;
+      if (id === "loose") { const c = current(); if (inPieces(c)) { f.qty = c.qty ? trimNum(+c.qty.toFixed(3)) : ""; f.unit = "g"; } }
+      f.form = id;
+      f.pcs = "1";
+      if (id !== "loose") setModel();
+    };
+    if (!x) setForm(metalForm(f.type));
     if (!f.costCur) f.costCur = mainCur();
     if (!f.valCur) f.valCur = mainCur();
     f.from = investFrom(x ? x.from : store.get("lastAcc:invest", null));
@@ -3068,7 +3142,8 @@
     let removeArmed = false;
     const byAmt = () => f.mode === "amount" && (f.type === "stock" || f.type === "crypto");
     const current = () => {
-      const c = { ...f, qty: parseQty(f.qty) || 0, cost: parseAmt(f.cost) || null, value: parseAmt(f.value) || null, sym: f.type === "stock" ? f.sym.toUpperCase().trim() : f.sym };
+      const c = { ...f, qty: parseQty(f.qty) || 0, cost: parseAmt(f.cost) || null, value: parseAmt(f.value) || null, sym: f.type === "stock" ? f.sym.toUpperCase().trim() : f.sym, pcs: Math.min(9999, Math.floor(parseQty(f.pcs) || 0)), gw: parseQty(f.gw) || null };
+      if (inPieces(c)) { c.qty = +(c.pcs * (c.gw || 0)).toFixed(6); c.unit = "g"; }
       if (byAmt()) {
         const p = priceOf(c);
         const usd = c.cost ? convert(c.cost, c.costCur || mainCur(), "USD") : 0;
@@ -3076,16 +3151,27 @@
       }
       return c;
     };
-    const heroTitle = c => c.type === "stock" ? (c.sym || tr("Stock or ETF")) : c.type === "crypto" ? (CRYPTOS.find(k => k[0] === c.sym) || [, , tr("Crypto")])[2] : c.type === "other" ? (c.name.trim() || tr("Other")) : `${tr(HOLD_META[c.type][2])}${c.type === "gold" ? ` · ${c.karat}K` : ""}`;
+    const heroTitle = c => c.type === "stock" ? (c.sym || tr("Stock or ETF")) : c.type === "crypto" ? (CRYPTOS.find(k => k[0] === c.sym) || [, , tr("Crypto")])[2] : c.type === "other" ? (c.name.trim() || kindName(c) || tr("Other")) : `${holdPiece(c) || tr(HOLD_META[c.type][2])}${c.type === "gold" ? ` · ${c.karat}K` : ""}`;
+    const overEl = h("strong", { class: "hold-over num" });
+    const spotOf = c => { const p = priceOf(c); return c.bought === today() ? (p ? p.usd : null) : x && c.bought === x.bought ? x.spot || null : null; };
+    const paintOver = c => {
+      const spot = isMetal(c) && c.cost && c.qty > 0 ? spotOf(c) : null;
+      const row = overEl.closest(".hrow");
+      if (row) row.hidden = !spot;
+      if (!spot) return;
+      const base = convert(fineOz(c) * spot, "USD", mainCur()), over = convert(c.cost, c.costCur || mainCur(), mainCur()) - base;
+      overEl.textContent = `${sgn(over)}${money(Math.abs(over), { show: true })} · ${sgn(over)}${Math.abs(over / base * 100).toFixed(1)}%`;
+    };
     const paint = () => {
       const c = current();
       const v = holdMain(c);
       const p = c.type === "other" ? null : priceOf(c);
-      const paidM = c.cost && c.type !== "other" ? convert(c.cost, c.costCur || mainCur(), mainCur()) : null;
+      const paidM = c.cost ? convert(c.cost, c.costCur || mainCur(), mainCur()) : null;
       const sub = [heroTitle(c), p ? `${fmt(p.usd, "USD", { show: true })}${c.type === "gold" || c.type === "silver" ? ` / ${tr("oz")}` : ""}` : null].filter(Boolean).join(" · ");
       const waiting = v == null && c.type !== "other" && (c.qty > 0 || byAmt() && c.cost > 0);
-      const bits = [c.type !== "other" && c.qty > 0 ? `${byAmt() ? "≈ " : ""}${holdSub(c)}` : null, v != null && paidM && !byAmt() ? `${sgn(v - paidM)}${money(Math.abs(v - paidM), { show: true })}` : null, waiting ? tr(navigator.onLine ? "Getting the price…" : "Prices show when you're online.") : null].filter(Boolean);
+      const bits = [c.type !== "other" && c.qty > 0 ? `${byAmt() ? "≈ " : ""}${inPieces(c) ? `${+c.qty.toFixed(2)} g` : holdSub({ ...c, name: "", place: "" })}` : null, v != null && paidM && !byAmt() ? `${sgn(v - paidM)}${money(Math.abs(v - paidM), { show: true })}` : null, waiting ? tr(navigator.onLine ? "Getting the price…" : "Prices show when you're online.") : null].filter(Boolean);
       hero.replaceChildren(h("span", { class: "hhero-sub" }, sub), h("strong", { class: "hhero-big num" }, v != null ? money(v, { show: true }) : paidM ? money(paidM, { show: true }) : "—"), bits.length ? h("span", { class: "hhero-pill num" }, bits.join(" · ")) : null);
+      paintOver(c);
     };
     let scanning = false;
     const scanInput = h("input", { type: "file", accept: "image/*", hidden: true, on: { change: async e => {
@@ -3104,16 +3190,63 @@
     } } });
     let priceT = 0;
     const askPrice = () => { clearTimeout(priceT); const k = holdKey(current()); if (k && current().sym !== "" || k && (f.type === "gold" || f.type === "silver")) priceT = setTimeout(() => loadPrices(false, [k]).then(paint), 450); paint(); };
-    const RC = { tick: ["chart", "#3b74d0"], coin: ["chip", "#e8892b"], name: ["tag", "#7a5cd6"], qty: ["list", "#3b74d0"], paid: ["coin", "#12b886"], val: ["gem", "#7a5cd6"], pur: ["star", "#c99a1c"] };
+    const RC = { tick: ["chart", "#3b74d0"], coin: ["chip", "#e8892b"], name: ["tag", "#7a5cd6"], qty: ["list", "#3b74d0"], paid: ["coin", "#12b886"], val: ["gem", "#7a5cd6"], pur: ["star", "#c99a1c"], piece: ["coin", "#c99a1c"], brand: ["shield", "#b0662a"], pcs: ["grid", "#3b74d0"], gw: ["scale", "#0e8a8a"], date: ["cal", "#d0523b"], over: ["chart", "#7a5cd6"], serial: ["tag", "#56657a"], shop: ["bag", "#c14a87"], place: ["lock", "#2f6f9f"], cond: ["gift", "#2e9e6b"], photo: ["cam", "#8a6be0"], kind: ["home", "#c2571a"] };
     const hrow = (k, label, ctl, hint, tag) => h(tag || "label", { class: "hrow" }, h("i", { class: "hrow-ic", style: { background: RC[k][1] } }, icon(RC[k][0], "ico sm")), h("span", { class: "hrow-main" }, h("span", { class: "hrow-l" }, label), hint ? h("small", null, hint) : null), ctl);
     const ctl = (...k) => h("span", { class: "hrow-ctl" }, ...k);
     const curMini = (id, value, onPick) => h("select", { id, "aria-label": tr("Currency"), on: { change: e => onPick(e.target.value) } }, [...new Set([...usedCurrencies(), ...Object.keys(CURRENCIES)])].map(c => h("option", { value: c, selected: c === value }, c)));
     const numIn = (id, key, then) => h("input", { id, class: "hrow-in num", inputmode: "decimal", value: f[key], placeholder: "0", on: { input: e => { f[key] = e.target.value; if (then) then(); } } });
+    const textIn = (id, key, ph, max, listId) => h("input", { id, class: "hrow-in hrow-text", value: f[key], placeholder: ph, maxlength: String(max), autocomplete: "off", list: listId || null, on: { input: e => { f[key] = e.target.value; if (key === "name") paint(); } } });
+    const pick = (id, value, opts, onPick) => h("select", { id, class: "hrow-in", on: { change: e => onPick(e.target.value) } }, opts.map(([v, l]) => h("option", { value: v, selected: v === value }, l)));
+    const dateRow = () => hrow("date", "Date bought", h("input", { id: "h-bought", class: "hrow-in hrow-date", type: "date", value: f.bought || "", max: today(), on: { change: e => { f.bought = DATE_RE.test(e.target.value) && e.target.value <= today() ? e.target.value : null; paint(); } } }));
+    const placeRow = (label, ph) => {
+      const opts = HOLD_CUSTODY[f.type];
+      return [hrow("place", label, textIn("h-place", "place", ph, 40, opts ? "h-places" : null), tr("optional")), opts ? h("datalist", { id: "h-places" }, opts.map(o => h("option", { value: o }))) : null];
+    };
+    const pcsIn = h("input", { id: "h-pcs", class: "hrow-in num", inputmode: "numeric", value: f.pcs, "aria-label": "Pieces", on: { input: e => { f.pcs = e.target.value; paint(); } } });
+    const step = d => { f.pcs = String(Math.max(1, Math.min(9999, (Math.floor(parseQty(f.pcs)) || 0) + d))); pcsIn.value = f.pcs; paint(); };
+    const photoIn = h("input", { type: "file", accept: "image/*", hidden: true, on: { change: async e => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      const blob = await shrinkImage(file);
+      if (!blob) return toast("That photo couldn't be read. Try another one.", "error");
+      f.blob = blob;
+      draw();
+    } } });
+    const metalRows = () => {
+      const rows = [];
+      if (inPieces(f)) {
+        rows.push(hrow("piece", f.form === "bar" ? "Size" : "Type", pick("h-model", f.model, modelsOf(f).map(m => [m[0], m[1]]), v => { setModel(v); draw(); })));
+        if (takesBrand(f)) {
+          rows.push(hrow("brand", "Brand", pick("h-brand", brandOther ? "*" : f.brand, [["", "Not set"], ...HOLD_BRANDS.map(b => [b, b]), ["*", "Other brand"]], v => { brandOther = v === "*"; f.brand = brandOther ? "" : v; draw(); })));
+          if (brandOther) rows.push(hrow("brand", "Brand name", textIn("h-brandname", "brand", "", 40)));
+        }
+        pcsIn.value = f.pcs;
+        rows.push(hrow("pcs", "Pieces", h("span", { class: "hrow-step" }, h("button", { type: "button", "aria-label": "One less", on: { click: () => step(-1) } }, icon("minus", "ico sm")), pcsIn, h("button", { type: "button", "aria-label": "One more", on: { click: () => step(1) } }, icon("plus", "ico sm"))), null, "div"),
+          hrow("gw", "Weight of one piece", ctl(numIn("h-gw", "gw", paint), h("span", { class: "hrow-cur" }, "g"))));
+      } else rows.push(hrow("qty", "How much", ctl(numIn("h-qty", "qty", paint), h("select", { id: "h-unit", on: { change: e => { f.unit = e.target.value; paint(); } } }, [["g", "grams"], ["oz", "ounces"], ["kg", "kilos"]].map(([u, l]) => h("option", { value: u, selected: f.unit === u }, tr(l)))))));
+      if (f.type === "gold") rows.push(hrow("pur", "Purity", h("span", { class: "hrow-chips hrow-karat" }, [24, 22, 21, 18, 14].map(k => h("button", { type: "button", class: "chip-btn" + (f.karat === k ? " on" : ""), "aria-pressed": String(f.karat === k), on: { click: () => { f.karat = k; draw(); } } }, `${k}K`))), null, "div"));
+      return rows;
+    };
+    const moreCard = () => {
+      const has = f.blob || f.photo;
+      const photoBtn = h("button", { type: "button", class: "chip-btn" + (has ? " on" : ""), on: { click: () => {
+        if (f.blob) { f.blob = null; return draw(); }
+        if (f.photo) return receiptViewer(f.photo, () => { f.photo = null; draw(); });
+        photoIn.click();
+      } } }, f.blob ? "Remove" : f.photo ? "View" : "Add");
+      const rows = [hrow("name", "Name", textIn("h-gname", "name", tr("Wedding gift…"), 40))];
+      if (inPieces(f) && f.form !== "jewel") rows.push(hrow("serial", "Serial number", textIn("h-serial", "serial", tr("On the certificate"), 60)));
+      rows.push(hrow("shop", "Bought from", textIn("h-shop", "shop", tr("Shop name"), 40)), hrow("place", "Kept in", textIn("h-place", "place", tr("Home, bank safe…"), 40)));
+      if (inPieces(f) && f.form !== "jewel") rows.push(hrow("cond", "Condition", h("span", { class: "hrow-chips" }, [["sealed", "Sealed"], ["opened", "Opened"]].map(([v, l]) => h("button", { type: "button", class: "chip-btn" + (f.cond === v ? " on" : ""), "aria-pressed": String(f.cond === v), on: { click: () => { f.cond = f.cond === v ? null : v; draw(); } } }, l))), null, "div"));
+      rows.push(hrow("photo", "Receipt photo", h("span", { class: "hrow-chips" }, photoBtn), "Private to your account, not encrypted like the rest", "div"), photoIn);
+      return h("details", { class: "hcard np-more", open: moreOpen, on: { toggle: e => { moreOpen = e.target.open; } } }, h("summary", null, "More details (optional)"), rows);
+    };
     const draw = () => {
       const sh = body.closest(".sheet");
       if (sh) sh.dataset.ht = f.type;
       const kids = [h("div", { class: "hhead" },
-        h("div", { class: "hold-types" }, HOLD_TYPES.map(t => h("button", { type: "button", class: "hold-type" + (f.type === t ? " on" : ""), "aria-pressed": String(f.type === t), on: { click: () => { if (x) return; f.type = t; f.sym = t === "crypto" ? "bitcoin" : ""; draw(); askPrice(); } }, disabled: !!x && f.type !== t },
+        h("div", { class: "hold-types" }, HOLD_TYPES.map(t => h("button", { type: "button", class: "hold-type" + (f.type === t ? " on" : ""), "aria-pressed": String(f.type === t), on: { click: () => { if (x || f.type === t) return; f.type = t; f.sym = t === "crypto" ? "bitcoin" : ""; f.place = ""; f.form = null; f.model = null; if (HOLD_FORMS[t]) setForm(metalForm(t)); draw(); askPrice(); } }, disabled: !!x && f.type !== t },
           h("span", { class: "dot", style: { background: HOLD_META[t][1] } }, icon(HOLD_META[t][0], "ico sm")), h("span", null, HOLD_META[t][2])))),
         hero)];
       if (f.type === "stock" && !x) kids.push(h("button", { type: "button", class: "is-scan hold-scan" + (scanning ? " busy" : ""), disabled: scanning, on: { click: () => scanInput.click() } },
@@ -3121,23 +3254,29 @@
         h("span", null, h("strong", null, scanning ? "Reading the screenshot…" : "Scan a broker screenshot"), h("small", null, scanning ? "This takes a few seconds" : "Your positions are added in one tap. Read on your phone, never uploaded.")),
         scanning ? h("span", { class: "is-spin" }) : icon("fwd", "ico sm")), scanInput);
       if (f.type === "stock" || f.type === "crypto") kids.push(h("div", { class: "seg-row" }, [["qty", f.type === "stock" ? "Number of shares" : "Number of coins"], ["amount", "Amount invested"]].map(([m, l]) => h("button", { type: "button", class: "chip-btn" + (f.mode === m ? " on" : ""), "aria-pressed": String(f.mode === m), on: { click: () => { if (f.mode === m) return; if (m === "qty") { const c = current(); if (c.qty > 0) f.qty = trimNum(c.qty); } f.mode = m; draw(); } } }, l))));
+      if (isMetal(f)) kids.push(h("div", { class: "hold-forms n" + HOLD_FORMS[f.type].length, role: "group", "aria-label": "What you have" }, HOLD_FORMS[f.type].map(([k, ic, l]) => { const on = (f.form || "loose") === k; return h("button", { type: "button", class: "hold-shape" + (on ? " on" : ""), "aria-pressed": String(on), on: { click: () => { setForm(k); draw(); } } }, icon(ic), h("span", null, l)); })));
       const rows = [];
       if (f.type === "stock") rows.push(hrow("tick", "Ticker", h("input", { id: "h-sym", class: "hrow-in", value: f.sym, placeholder: "VOO", autocapitalize: "characters", autocomplete: "off", spellcheck: "false", maxlength: "15", on: { input: e => { f.sym = e.target.value.replace(/[^A-Za-z0-9.^=_-]/g, ""); askPrice(); } } })));
       if (f.type === "crypto") rows.push(hrow("coin", "Coin", h("select", { id: "h-coin", class: "hrow-in", on: { change: e => { f.sym = e.target.value; askPrice(); } } }, CRYPTOS.map(([id, t, n]) => h("option", { value: id, selected: f.sym === id }, `${n} · ${t}`)))));
       if (f.type === "other") rows.push(
+        hrow("kind", "Kind", pick("h-kind", f.kind || "", [["", "Not set"], ...HOLD_KINDS], v => { f.kind = v || null; paint(); })),
         hrow("name", "Name", h("input", { id: "h-name", class: "hrow-in", value: f.name, placeholder: tr("Land, a watch…"), maxlength: "40", on: { input: e => { f.name = e.target.value; paint(); } } })),
-        hrow("val", "What it's worth now", ctl(numIn("h-val", "value", paint), curMini("h-valcur", f.valCur, k => { f.valCur = k; paint(); }))));
+        hrow("val", "What it's worth now", ctl(numIn("h-val", "value", paint), curMini("h-valcur", f.valCur, k => { f.valCur = k; paint(); }))),
+        hrow("paid", "You paid", ctl(numIn("h-cost", "cost", paint), curMini("h-costcur", f.costCur, k => { f.costCur = k; paint(); })), tr("optional")),
+        dateRow());
       else {
         if (byAmt()) rows.push(hrow("paid", "How much you invested", ctl(numIn("h-amt", "cost", paint), curMini("h-amtcur", f.costCur, k => { f.costCur = k; paint(); })), f.type === "stock" ? "We work out the shares from today's price. For the exact number, use Number of shares." : "We work out the coins from today's price. For the exact number, use Number of coins."));
-        else rows.push(hrow("qty", f.type === "stock" ? "Number of shares" : f.type === "crypto" ? "Number of coins" : "How much", ctl(numIn("h-qty", "qty", paint),
-          f.type === "gold" || f.type === "silver" ? h("select", { id: "h-unit", on: { change: e => { f.unit = e.target.value; paint(); } } }, [["g", "grams"], ["oz", "ounces"], ["kg", "kilos"]].map(([u, l]) => h("option", { value: u, selected: f.unit === u }, tr(l)))) : null)));
-        if (f.type === "gold") rows.push(hrow("pur", "Purity", h("span", { class: "hrow-chips" }, [24, 22, 21, 18, 14].map(k => h("button", { type: "button", class: "chip-btn" + (f.karat === k ? " on" : ""), on: { click: () => { f.karat = k; draw(); } } }, `${k}K`))), null, "div"),
-          hrow("name", "Name (optional)", h("input", { id: "h-gname", class: "hrow-in", value: f.name, placeholder: tr("Coin, bar…"), maxlength: "40", on: { input: e => { f.name = e.target.value; paint(); } } })));
+        else if (isMetal(f)) rows.push(...metalRows());
+        else rows.push(hrow("qty", f.type === "stock" ? "Number of shares" : "Number of coins", ctl(numIn("h-qty", "qty", paint))));
         if (!byAmt()) rows.push(hrow("paid", "You paid", ctl(numIn("h-cost", "cost", paint), curMini("h-costcur", f.costCur, k => { f.costCur = k; paint(); })), tr("optional")));
+        rows.push(dateRow());
+        if (isMetal(f)) rows.push(hrow("over", f.type === "gold" ? "Over the gold price" : "Over the silver price", overEl, "What you paid above the metal itself", "div"));
+        else rows.push(...placeRow(f.type === "stock" ? "Broker" : "Kept in", tr(f.type === "stock" ? "Amana, IBKR…" : "Binance, Ledger…")));
       }
       kids.push(h("div", { class: "hcard" }, rows));
       if (f.type === "stock") kids.push(h("p", { class: "hint hcard-note" }, "The symbol you see in your broker app. For other markets add the suffix, like SAP.DE or 2222.SR."));
       if (f.type !== "other") kids.push(...paidFromField(f, draw));
+      if (isMetal(f)) kids.push(moreCard());
       kids.push(err);
       if (x) {
         const linked = holdingEntries(x);
@@ -3153,14 +3292,20 @@
       body.replaceChildren(...kids);
       paint();
     };
-    const save = () => {
+    const save = async () => {
+      if (saving) return;
       const c = current();
       if (c.type === "stock" && !/^[A-Z0-9.^=_-]{1,15}$/.test(c.sym)) return fail(err, "Enter the ticker, like AAPL.");
       if (byAmt() && !(c.cost > 0)) return fail(err, "Enter how much you invested.");
       if (byAmt() && !(c.qty > 0)) return fail(err, navigator.onLine ? "Getting the price… try again in a moment." : "Prices show when you're online.");
+      if (inPieces(c) && !(c.pcs >= 1)) return fail(err, "Enter how many pieces you have.");
+      if (inPieces(c) && !(c.gw > 0)) return fail(err, "Enter the weight of one piece.");
       if (c.type === "other" ? !c.value : !(c.qty > 0)) return fail(err, c.type === "other" ? "Enter what it's worth." : "Enter how much you have.");
-      if (c.type === "other" && !c.name.trim()) return fail(err, "Give it a name.");
-      const item = { id: c.id, type: c.type, sym: c.type === "crypto" || c.type === "stock" ? c.sym : "", name: c.name.trim(), qty: c.type === "other" ? 0 : c.qty, unit: c.unit, karat: c.karat, cost: c.cost, costCur: c.costCur, value: c.type === "other" ? c.value : null, valCur: c.type === "other" ? c.valCur : null, from: c.type === "other" ? null : f.from, fees: x ? x.fees || null : null };
+      if (c.type === "other" && !c.name.trim() && !c.kind) return fail(err, "Give it a name.");
+      const item = { id: c.id, type: c.type, sym: c.type === "crypto" || c.type === "stock" ? c.sym : "", name: c.name.trim(), qty: c.type === "other" ? 0 : c.qty, unit: c.unit, karat: c.karat, cost: c.cost, costCur: c.costCur, value: c.type === "other" ? c.value : null, valCur: c.type === "other" ? c.valCur : null, from: c.type === "other" ? null : f.from, fees: x ? x.fees || null : null,
+        form: isMetal(c) ? c.form || null : null, model: inPieces(c) ? c.model : null, pcs: inPieces(c) ? c.pcs : null, gw: inPieces(c) ? c.gw : null,
+        brand: takesBrand(c) ? c.brand.trim() : "", place: c.type === "other" ? "" : c.place.trim(), shop: isMetal(c) ? c.shop.trim() : "", serial: inPieces(c) && c.form !== "jewel" ? c.serial.trim() : "",
+        cond: inPieces(c) && c.form !== "jewel" ? c.cond || null : null, kind: c.type === "other" ? c.kind || null : null, bought: c.bought || null, spot: isMetal(c) ? spotOf(c) : null, photo: isMetal(c) ? f.photo || null : null };
       const list = st.holdings.filter(y => y.id !== item.id);
       if (!x && list.length >= 60) return fail(err, "You can track up to 60 investments.");
       const prevCost = x && x.cost && x.from ? convert(x.cost, x.costCur || mainCur(), c.costCur || mainCur()) : 0;
@@ -3171,17 +3316,32 @@
       if (sent && sent < paidAcc - 0.004) return fail(err, "The amount sent is less than what you paid.");
       const fee = sent ? sent - paidAcc : 0;
       if (fee > 0.004) item.fees = roundCur((x && x.fees || 0) + convert(fee, fa.currency, c.costCur || mainCur()), c.costCur || mainCur());
-      const tx = item.from && c.cost ? investTx(item.id, item.from, paid, c.costCur, holdTitle(item)) : null;
+      let photoNote = null;
+      if (f.blob && isMetal(c)) {
+        if (!navigator.onLine) photoNote = "Saved without the photo. Connect to the internet to attach it.";
+        else {
+          saving = true;
+          const path = `${S.uid}/${crypto.randomUUID()}.jpg`;
+          let up = null;
+          try { up = await sb.storage.from("receipts").upload(path, f.blob, { contentType: "image/jpeg", cacheControl: "3600" }); } catch { up = { error: true }; }
+          saving = false;
+          if (up.error) photoNote = "Saved, but the photo couldn't be uploaded. Open it to try again.";
+          else item.photo = path;
+        }
+      }
+      if (x && x.photo && x.photo !== item.photo) dropReceipt(x.photo);
+      const tx = item.from && c.cost ? investTx(item.id, item.from, paid, c.costCur, holdTitle(item), x ? null : item.bought) : null;
       const feeMoves = fee > 0.004 ? feeItems(fa.id, fee, fa.currency, `${tr("Investment fee")} · ${holdTitle(item)}`) : [];
       item.feeTx = [...(x && x.feeTx || []), ...feeMoves.filter(m => m.t === "transactions").map(m => m.r.id)].slice(-24);
-      saveSettings({ holdings: x ? st.holdings.map(y => y.id === item.id ? item : y) : [...list, item] });
+      saveSettings({ holdings: x ? settings().holdings.map(y => y.id === item.id ? item : y) : [...settings().holdings, item] });
       const moves = [tx, ...feeMoves].filter(Boolean);
       if (moves.length) putMany(moves);
       if (item.type !== "other") store.set("lastAcc:invest", item.from);
       track("add", "invest_" + c.type);
       closeSheet();
       if (PF.draw && document.querySelector(".pf-sheet")) setTimeout(PF.draw, 50);
-      toast(x ? "Saved." : "Added to your investments.");
+      if (photoNote) toast(photoNote, "error");
+      else toast(x ? "Saved." : "Added to your investments.");
       loadPrices(false);
     };
     draw();
@@ -4093,6 +4253,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.140.0", items: [
+      ["", "Investments in detail", "Gold: Lira, Ounce, Bar, Jewelry or By weight; silver: Coin, Bar or By weight. Each piece comes from HOLD_MODELS with its weight and karat, both editable. qty and unit g are still what the value is worked out from, so older holdings need no change and open as By weight. New optional fields on a holding, all inside the encrypted settings: form, model, pcs, gw, brand, place, shop, serial, cond, kind, bought, spot, photo. spot is the metal price on the day it was added, for the amount paid over it. The receipt photo uses the receipts bucket. Crypto and stocks have where they are kept or the broker, and everything has the date bought, which also dates the entry taken from the account. The Claude snapshot gets pieces, brand and date bought, never the serial number, shop or place."]
+    ] },
     { v: "3.139.3", items: [
       ["", "Investments back on Home", "Home never called loadPrices, so with no saved prices the portfolio value was 0 and the small invested button was hidden. viewHome now loads prices when there are investments, and homeWorth shows Balance and Investments as two boxes on the blue top. Assets without a price count at what was paid. Tapping opens the accounts or the portfolio."]
     ] },
@@ -4666,6 +4829,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.140.0", items: [
+      ["coin", "Your gold, piece by piece", "Choose a lira, an ounce, a bar or jewelry and the weight and karat fill in. Add the brand, how many you have, where you keep them and the receipt. Silver, crypto and stocks have more details too."]
+    ] },
     { v: "3.139.0", items: [
       ["star", "A new start screen", "Choosing your language, signing in and unlocking the app now have a new look with your ring."]
     ] },
@@ -9767,7 +9933,7 @@
       plan: { groups: planGroups().map(g => ({ name: g.name, percent: g.pct, saving: !!g.save })), income_mode: st.incomeMode, monthly_income: fixedIncome(today().slice(0, 7)) || undefined },
       repeating: rows("rules").map(r => ({ kind: r.kind, amount: Number(r.amount), currency: r.currency, account: accName(r.account_id), category: catName(r.category_id) || undefined, note: r.note || undefined, day: r.day, next: r.next_on, active: r.active !== false })),
       people: rows("people").map(p => ({ name: p.name, currency: p.currency, owes_you: roundCur(netMine(p, lb.get(p.id) || 0), p.currency), loans: loanRows().filter(e => e.person_id === p.id && e.occurred_on >= since).map(e => ({ date: e.occurred_on, you_gave: roundCur(netMine(p, Number(e.amount)), p.currency), note: e.note || undefined })) })),
-      investments: holdings().map(x => { const v = holdUSD(x); return { name: holdTitle(x), type: x.type, quantity: x.type === "other" ? undefined : x.qty, unit: x.type === "gold" || x.type === "silver" ? x.unit : undefined, karat: x.type === "gold" ? x.karat : undefined, paid: x.cost || undefined, paid_currency: x.cost ? x.costCur || mainCur() : undefined, worth_usd: v != null ? Math.round(v * 100) / 100 : undefined, paid_from: x.from ? accName(x.from) || undefined : undefined }; })
+      investments: holdings().map(x => { const v = holdUSD(x); return { name: holdTitle(x), type: x.type, quantity: x.type === "other" ? undefined : x.qty, unit: x.type === "gold" || x.type === "silver" ? x.unit : undefined, karat: x.type === "gold" ? x.karat : undefined, pieces: x.pcs || undefined, brand: x.brand || undefined, bought: x.bought || undefined, paid: x.cost || undefined, paid_currency: x.cost ? x.costCur || mainCur() : undefined, worth_usd: v != null ? Math.round(v * 100) / 100 : undefined, paid_from: x.from ? accName(x.from) || undefined : undefined }; })
     };
   }
   async function pushClaude() {
