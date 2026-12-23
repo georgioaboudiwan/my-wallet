@@ -38,7 +38,7 @@
   };
   const barSizes = list => list.map(g => [`b${String(g).replace(".", "-")}`, g === OZ_G ? "Bar 1 oz" : g >= 1000 ? `Bar ${g / 1000} kg` : `Bar ${g} g`, g, 24]);
   const HOLD_MODELS = {
-    "gold:lira": [["sovereign", "English lira", 7.988, 22], ["half-sovereign", "Half English lira", 3.994, 22], ["five-sovereign", "Five English liras", 39.94, 22], ["ottoman", "Ottoman lira (Rashadi)", 7.216, 22], ["lira-other", "Other lira", null, 22]],
+    "gold:lira": [["sovereign", "English lira", 7.988, 22], ["local", "Lebanese lira", 8, 21], ["half-local", "Half Lebanese lira", 4, 21], ["quarter-local", "Quarter Lebanese lira", 2, 21], ["half-sovereign", "Half English lira", 3.994, 22], ["five-sovereign", "Five English liras", 39.94, 22], ["ottoman", "Ottoman lira (Rashadi)", 7.216, 22], ["local-rashadi", "Local Rashadi", 7.2, 21], ["lira-other", "Other lira", null, 22]],
     "gold:ounce": [["ounce-bar", "Ounce bar", OZ_G, 24], ["maple", "Maple Leaf", OZ_G, 24], ["britannia", "Britannia", OZ_G, 24], ["philharmonic", "Philharmonic", OZ_G, 24], ["kangaroo", "Kangaroo", OZ_G, 24], ["buffalo", "American Buffalo", OZ_G, 24], ["eagle", "American Eagle", 33.931, 22], ["krugerrand", "Krugerrand", 33.931, 22], ["ounce-other", "Other ounce", OZ_G, 24]],
     "gold:bar": [...barSizes([1, 2.5, 5, 10, 20, OZ_G, 50, 100, 250, 500, 1000]), ["tola", "Bar 10 tola", 116.638, 24], ["bar-other", "Other bar", null, 24]],
     "gold:jewel": [["ring", "Ring", null, 18], ["bracelet", "Bracelet", null, 21], ["necklace", "Necklace", null, 18], ["earrings", "Earrings", null, 18], ["pendant", "Pendant", null, 18], ["set", "Jewelry set", null, 18], ["jewel-other", "Other jewelry", null, 18]],
@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.140.0";
+  const VERSION = "3.140.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -2715,7 +2715,7 @@
   const kindName = x => { const k = HOLD_KINDS.find(o => o[0] === x.kind); return k ? tr(k[1]) : ""; };
   const holdTitle = x => x.name || holdPiece(x) || (x.type === "crypto" ? (CRYPTOS.find(k => k[0] === x.sym) || [, , x.sym])[2] : x.type === "stock" ? String(x.sym).toUpperCase() : x.type === "other" && kindName(x) || tr(HOLD_META[x.type][2]));
   const holdSub = x => {
-    if (isMetal(x)) return [x.name ? holdPiece(x) : null, `${inPieces(x) ? +x.qty.toFixed(2) : trimNum(x.qty)} ${x.unit}`, x.type === "gold" ? `${x.karat}K` : null, takesBrand(x) ? x.brand : null].filter(Boolean).join(" · ");
+    if (isMetal(x)) return [x.name ? holdPiece(x) : null, `${inPieces(x) ? +x.qty.toFixed(2) : trimNum(x.qty)} ${x.unit}`, x.type === "gold" ? `${x.karat}K` : null, takesBrand(x) && x.brand ? tr(x.brand) : null].filter(Boolean).join(" · ");
     if (x.type === "crypto") return [`${trimNum(x.qty)} ${(CRYPTOS.find(k => k[0] === x.sym) || [, x.sym])[1]}`, x.place].filter(Boolean).join(" · ");
     if (x.type === "stock") return [`${trimNum(x.qty)} ${tr(x.qty === 1 ? "share" : "shares")}`, x.place].filter(Boolean).join(" · ");
     return x.name && kindName(x) || tr("Value you entered");
@@ -3116,7 +3116,7 @@
     for (const k of ["brand", "place", "shop", "serial"]) f[k] = f[k] || "";
     f.pcs = String(f.pcs || 1);
     f.gw = f.gw ? trimNum(f.gw) : "";
-    let brandOther = !!f.brand && !HOLD_BRANDS.includes(f.brand), moreOpen = false, saving = false;
+    let brandOther = !!f.brand && f.brand !== "Local" && !HOLD_BRANDS.includes(f.brand), moreOpen = false, saving = false;
     const setModel = id => {
       const m = modelsOf(f).find(o => o[0] === id) || modelsOf(f)[0];
       if (!m) { f.model = null; return; }
@@ -3218,7 +3218,7 @@
       if (inPieces(f)) {
         rows.push(hrow("piece", f.form === "bar" ? "Size" : "Type", pick("h-model", f.model, modelsOf(f).map(m => [m[0], m[1]]), v => { setModel(v); draw(); })));
         if (takesBrand(f)) {
-          rows.push(hrow("brand", "Brand", pick("h-brand", brandOther ? "*" : f.brand, [["", "Not set"], ...HOLD_BRANDS.map(b => [b, b]), ["*", "Other brand"]], v => { brandOther = v === "*"; f.brand = brandOther ? "" : v; draw(); })));
+          rows.push(hrow("brand", "Brand", pick("h-brand", brandOther ? "*" : f.brand, [["", "Not set"], ["Local", "Local"], ...HOLD_BRANDS.map(b => [b, b]), ["*", "Other brand"]], v => { brandOther = v === "*"; f.brand = brandOther ? "" : v; draw(); })));
           if (brandOther) rows.push(hrow("brand", "Brand name", textIn("h-brandname", "brand", "", 40)));
         }
         pcsIn.value = f.pcs;
@@ -4253,6 +4253,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.140.1", items: [
+      ["", "Lebanese gold lira", "Locally made liras in the gold list: full 8 g, half 4 g and quarter 2 g at 21K, and the local Rashadi at 7.2 g 21K. Local is also a brand for bars and ounce bars."]
+    ] },
     { v: "3.140.0", items: [
       ["", "Investments in detail", "Gold: Lira, Ounce, Bar, Jewelry or By weight; silver: Coin, Bar or By weight. Each piece comes from HOLD_MODELS with its weight and karat, both editable. qty and unit g are still what the value is worked out from, so older holdings need no change and open as By weight. New optional fields on a holding, all inside the encrypted settings: form, model, pcs, gw, brand, place, shop, serial, cond, kind, bought, spot, photo. spot is the metal price on the day it was added, for the amount paid over it. The receipt photo uses the receipts bucket. Crypto and stocks have where they are kept or the broker, and everything has the date bought, which also dates the entry taken from the account. The Claude snapshot gets pieces, brand and date bought, never the serial number, shop or place."]
     ] },

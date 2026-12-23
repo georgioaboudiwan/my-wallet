@@ -2667,3 +2667,10 @@ Object.assign(window.WALLET_I18N.words, {
 window.WALLET_I18N.patterns.unshift(
   ["^Bar ([\\d.]+ (?:g|kg|oz|tola))$", "Lingot $1", "سبيكة $1"]
 );
+Object.assign(window.WALLET_I18N.words, {
+  "Lebanese lira": ["Livre or libanaise", "ليرة لبنانية"],
+  "Half Lebanese lira": ["Demi-livre libanaise", "نصف ليرة لبنانية"],
+  "Quarter Lebanese lira": ["Quart de livre libanaise", "ربع ليرة لبنانية"],
+  "Local Rashadi": ["Rachadi locale", "رشادية محلية"],
+  "Local": ["Local", "محلي"]
+});
