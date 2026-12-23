@@ -319,6 +319,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.139.0 | New start screens: language, sign in, create account, forgot password, unlock and app lock in navy with the big ring | Retake the sign-in screenshot if the store listing uses one |
 | 3.139.1 | Fix: no more pale strip under the iPhone clock at launch | No listing change |
 | 3.139.2 | Fix: iPhone clock strip is a solid color (new icons on the Home Screen); colored top always covers the balance | No listing change |
+| 3.139.3 | Balance and Investments side by side on Home; prices load on Home | Retake the Home screenshot if it shows investments |
 
 ## Save for the native app
 

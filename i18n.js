@@ -1,5 +1,7 @@
 window.WALLET_I18N = {
   words: {
+  "What you paid": ["Ce que vous avez payé", "ما دفعته"],
+  "Some at what you paid": ["Certains au prix payé", "بعضها بسعر الشراء"],
   "A new start screen": ["Un nouvel écran d'accueil", "شاشة بداية جديدة"],
   "Choosing your language, signing in and unlocking the app now have a new look with your ring.": ["Le choix de la langue, la connexion et le déverrouillage ont un nouveau look avec l'anneau.", "اختيار اللغة وتسجيل الدخول وفتح القفل لها شكل جديد مع الحلقة."],
   "10+ characters": ["10 caractères ou plus", "على الأقل 10 أحرف"],

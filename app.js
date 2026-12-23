@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.139.2";
+  const VERSION = "3.139.3";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -4093,6 +4093,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.139.3", items: [
+      ["", "Investments back on Home", "Home never called loadPrices, so with no saved prices the portfolio value was 0 and the small invested button was hidden. viewHome now loads prices when there are investments, and homeWorth shows Balance and Investments as two boxes on the blue top. Assets without a price count at what was paid. Tapping opens the accounts or the portfolio."]
+    ] },
     { v: "3.139.2", items: [
       ["", "Blur under the iPhone clock, real cause", "With apple-mobile-web-app-status-bar-style set to black-translucent, iOS 26 and later always blur the top of an installed app and no element can stop it. It is now default: the page starts below the clock and iPhone fills that strip with the color of the solid fixed or sticky element at the top (#edge or the header). iPhone may keep the old setting on icons added before this version, so removing and adding the icon again can be needed."],
       ["", "Colored top follows its content", "fitBand now also runs when the page content changes size (ResizeObserver), so the balance on Home no longer falls below the blue."]
@@ -6043,7 +6046,22 @@
     return h("div", { class: "nh-fc" }, svg, h("div", { class: "nh-days" }, x > 20 ? h("span", null, day(monthStart(thisMonth()))) : null, h("span", { class: "nh-today", style: { left: `${Math.max(7, Math.min(innerWidth < 360 ? 68 : 74, x)).toFixed(1)}%` } }, "Today"), h("span", { class: "nh-last" }, day(f.end))));
   }
 
-  function homeHero(m, safe, total, invested) {
+  function homeWorth(total, pf) {
+    const n = rows("accounts").filter(a => !a.archived).length;
+    const paid = holdings().reduce((t, x) => t + (holdMain(x) == null ? costMain(x) || 0 : 0), 0);
+    const pct = pf.cost ? pf.gain / pf.cost * 100 : null;
+    const sub = pf.missing ? (pf.missing === holdings().length ? "What you paid" : "Some at what you paid") : pct == null ? `${holdings().length} ${tr(holdings().length === 1 ? "asset" : "assets")}` : `${pct >= 0 ? "+" : "−"}${Math.abs(pct).toFixed(1)}% ${tr("all time")}`;
+    return h("div", { class: "nh-own" },
+      h("div", { class: "nh-box" },
+        h("button", { type: "button", on: { click: () => { store.set("homeOpen", "acc"); render(); const el = document.querySelector(".nh-more"); if (el) el.scrollIntoView({ behavior: RM.matches ? "auto" : "smooth", block: "center" }); } } },
+          h("span", null, "Balance"), h("b", { class: "num" }, money(total)), h("small", null, `${n} ${tr(n === 1 ? "account" : "accounts")}`)),
+        eyeButton()),
+      h("div", { class: "nh-box" },
+        h("button", { type: "button", on: { click: () => portfolioSheet() } },
+          h("span", null, "Investments"), h("b", { class: "num" }, money(pf.value + paid, { whole: true })), h("small", { class: "num" + (pf.missing || pct == null ? "" : pct >= 0 ? " up" : " down") }, sub))));
+  }
+
+  function homeHero(m, safe, total, pf) {
     const p = planFor(m), over = safe ? -safe.left : 0, { mood } = spendState(), f = forecastData();
     const W = v => money(v, { whole: true });
     const bad = !!safe && safe.left < 0.5, tone = bad ? "over" : mood === "fast" ? "fast" : "calm";
@@ -6056,7 +6074,7 @@
       h("p", { class: "nh-line" }, line),
       f && f.pts.length > 2 ? homeChart(f) : null,
       h("button", { type: "button", class: "nh-go", on: { click: !(p.base > 0) || !bad ? toPlan : () => overSheet(m) } }, !(p.base > 0) ? "Set up your monthly plan" : bad ? "See what pushed you over" : "See your plan"),
-      h("div", { class: "nh-bal" }, h("span", null, "Balance"), h("b", { class: "num" }, money(total)), invested > 0 ? h("button", { type: "button", class: "nh-inv num", on: { click: () => portfolioSheet() } }, `+ ${W(invested)} ${tr("invested")}`) : null, eyeButton()));
+      pf ? homeWorth(total, pf) : h("div", { class: "nh-bal" }, h("span", null, "Balance"), h("b", { class: "num" }, money(total)), eyeButton()));
   }
 
   function overSheet(m) {
@@ -6116,6 +6134,7 @@
     const trend = balanceTrend(total);
     const tDelta = total - trend.vals[0];
     const hasPf = holdings().length > 0;
+    if (hasPf) loadPrices(false);
     CARD.back = false; CARD.front = "bal";
     // One card for everything you own: money + investments, the split, and the money trend. Nothing stacked or flipped.
     const pf = hasPf ? pfStats() : null;
@@ -6339,7 +6358,7 @@
       out.classList.add("nh");
       const open = store.get("homeOpen", null);
       out.append(...[
-        homeHero(m, safe, total, pfVal), start, pay, mEnd, needsCat, news, recap,
+        homeHero(m, safe, total, pf), start, pay, mEnd, needsCat, news, recap,
         ...homeRows(m, safe, spentToday), homeMore(open),
         open === "acc" ? accCard : open === "fc" ? forecastCard() || h("section", { class: "card" }, h("p", { class: "empty" }, "Add a few more entries to see where your month is heading.")) : open === "goals" ? goalsCard(true) : null
       ].filter(Boolean));

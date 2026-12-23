@@ -4207,7 +4207,15 @@ body:has(.add-fan.open) .pk-plus { transform: rotate(45deg); }
 .nh-bal { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-height: 36px; color: rgb(255 255 255 / .9); font: 650 14.5px var(--ui); }
 .nh-bal b { color: #fff; font: 800 19px var(--nums); letter-spacing: -.02em; }
 .nh-bal .eye-in { margin-inline-start: auto; }
-.nh-inv { min-height: 30px; padding: 4px 10px; border: 0; border-radius: 99px; background: rgb(255 255 255 / .16); color: #fff; font: 700 12.5px var(--ui); cursor: pointer; }
+.nh-own { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 2px; }
+.nh-box { position: relative; flex: 1 1 128px; min-width: max-content; max-width: 100%; }
+.nh-box > button:first-child { display: grid; align-content: start; gap: 3px; width: 100%; height: 100%; min-height: 80px; padding: 12px 14px; border: 0; border-radius: 18px; background: rgb(255 255 255 / .14); color: #fff; font: 650 13px var(--ui); text-align: start; cursor: pointer; transition: transform .12s; }
+.nh-box > button:first-child:active { transform: scale(.98); }
+.nh-box b { color: #fff; font: 800 clamp(16px, 5vw, 20px) var(--nums); letter-spacing: -.02em; white-space: nowrap; }
+.nh-box small { width: 0; min-width: 100%; color: rgb(255 255 255 / .88); font: 700 12px var(--ui); }
+.nh-box small.up { color: #ffd166; }
+.nh-box small.down { color: #ffc2bd; }
+.nh-box .eye-in { position: absolute; top: 5px; right: 5px; width: 32px; height: 32px; min-width: 0; min-height: 0; }
 .nh-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 1px 13px; width: 100%; min-height: 74px; padding: 13px 16px; border: 0; border-radius: 22px; background: var(--card); box-shadow: 0 12px 30px rgb(20 42 99 / .1); color: var(--ink); text-align: start; cursor: pointer; transition: transform .12s; }
 .nh-row:active, .nh-tile:active { transform: scale(.98); }
 .nh-ic { grid-row: 1 / 3; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--c); color: #fff; }
