@@ -1,5 +1,7 @@
 window.WALLET_I18N = {
   words: {
+    "A new app icon": ["Une nouvelle icône", "أيقونة جديدة للتطبيق"],
+    "One ring in two parts, like your budget and what you split. On iPhone, remove the app from your Home Screen and add it again to see it.": ["Un anneau en deux parts, comme votre budget et ce que vous partagez. Sur iPhone, retirez l'app de l'écran d'accueil et ajoutez-la à nouveau pour la voir.", "حلقة من جزأين، مثل ميزانيتك وما تقسّمه. على الآيفون، أزل التطبيق من الشاشة الرئيسية وأضفه من جديد لتراها."],
     "To pay in the next 90 days": ["À payer dans les 90 prochains jours", "للدفع خلال 90 يوماً القادمة"],
     "Saved so far": ["Épargné jusqu'ici", "المدّخر حتى الآن"],
     "Every window redesigned": ["Toutes les fenêtres redessinées", "تصميم جديد لكل النوافذ"],

@@ -201,7 +201,7 @@ Not collected: location, contacts, health, messages, audio, files, web history, 
 
 1. Create a GitHub repository named exactly `georgioaboudiwan.github.io` (public). Add an empty file `.nojekyll` and a folder `.well-known`. Turn on GitHub Pages for it. This is where Android checks that the app and the website belong to you.
 2. Go to https://www.pwabuilder.com, enter `https://georgioaboudiwan.github.io/my-wallet/`, then **Package for stores → Android → Google Play**.
-3. Settings: Package ID `com.budgetsplit.app`, App name `BudgetSplit`, Launcher name `BudgetSplit`, Theme color `#0b3a2d`, Background `#edf2ee`, Signing key **Create new**. Fill in your name and country for the key.
+3. Settings: Package ID `com.budgetsplit.app`, App name `BudgetSplit`, Launcher name `BudgetSplit`, Theme color `#11182e`, Background `#11182e`, Signing key **Create new**. Fill in your name and country for the key.
 4. Download the zip. Keep `signing.keystore` and `signing-key-info.txt` safe and private (a password manager or a private drive). Losing them means you can't update the app.
 5. From the zip, copy `assetlinks.json` into the `.well-known` folder of the repository from step 1. Check it opens at https://georgioaboudiwan.github.io/.well-known/assetlinks.json
 6. In Play Console ($25 once), create the app, fill the forms above, and upload the `.aab` file to **Testing → Closed testing**. Add 12 testers (their Gmail addresses), and keep the test running for 14 days. Then apply for production.
@@ -315,6 +315,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.136.0 | Shared rebuilt as swipe cards, one per person and group, with Record payment and Lend more; simpler person, group and new group screens | Replace the Shared screenshot (5-split) and any screenshot with the pink top; no privacy change, no new data collected |
 | 3.137.0 | Every remaining window redesigned with a colored top and cleaner forms; Coming up counts each month | Replace any screenshot that shows an old window; no privacy change, no new data collected |
 | 3.137.1 | Fix: Balance after is readable again on the Add screen, and so are the transfer cards | No listing change |
+| 3.138.0 | New app icon: a white and gold ring on navy; feature graphic and all emails redone in the new look | Use the new store icons and feature graphic; theme and background color are now #11182e |
 
 ## Save for the native app
 

@@ -1,4 +1,4 @@
-const CACHE = "wallet-shell-v295";
+const CACHE = "wallet-shell-v296";
 const ASSETS = [
   "./",
   "./index.html",
@@ -9,8 +9,8 @@ const ASSETS = [
   "./config.js",
   "./vendor/supabase.js",
   "./manifest.webmanifest",
-  "./icons/icon-192-c.png",
-  "./icons/apple-touch-icon-c.png"
+  "./icons/icon-192-r.png",
+  "./icons/apple-touch-icon-r.png"
 ];
 
 self.addEventListener("install", event => {
@@ -77,8 +77,8 @@ self.addEventListener("push", event => {
   const open = ["add", "split", "home"].includes(data.open) ? data.open : "add";
   event.waitUntil(self.registration.showNotification(title, {
     body,
-    icon: "icons/icon-192-c.png",
-    badge: "icons/icon-192-c.png",
+    icon: "icons/icon-192-r.png",
+    badge: "icons/icon-192-r.png",
     tag: open === "add" ? "daily-reminder" : "bs-" + open + "-" + Date.now(),
     renotify: open === "add",
     data: { open }
