@@ -312,7 +312,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.133.0 | New Home that starts with how the month is going and how it will end; existing users choose New or Classic, new users start on New | Regenerate the Home screenshot with the new Home; consider "know how your month will end" in the description |
 | 3.134.0 | Plan is a tab with budgets, goals and bills; Insights sits next to it at the top | Refresh every screenshot that shows the bottom bar; regenerate Plan and Insights |
 | 3.135.0 | Months can start on payday: Home, Insights, Plan and budgets count from paycheck to paycheck | Listing updated in all three languages; no privacy change (the choice is stored in the encrypted settings) |
-| 3.136.0 | Shared rebuilt as swipe cards, one per person and group, with I got money and I gave money; simpler person, group and new group screens | Replace the Shared screenshot (5-split) and any screenshot with the pink top; no privacy change, no new data collected |
+| 3.136.0 | Shared rebuilt as swipe cards, one per person and group, with Record payment and Lend more; simpler person, group and new group screens | Replace the Shared screenshot (5-split) and any screenshot with the pink top; no privacy change, no new data collected |
 
 ## Save for the native app
 

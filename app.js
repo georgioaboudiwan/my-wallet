@@ -55,7 +55,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.136.0";
+  const VERSION = "3.136.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3982,7 +3982,7 @@
       ["main .bt-top", "Where it went", "Your spending by category, biggest first."]
     ],
     people: [
-      ["#sc-rail", "One card each", "Swipe to see everyone. I got money and I gave money are right on the card. Tap the card for all its entries."],
+      ["#sc-rail", "One card each", "Swipe to see everyone. Record a payment or lend more right on the card. Tap the card for all its entries."],
       [".sc-add", "Add a person or a group", "One person for a loan, or a group to split a trip, the house or a dinner."]
     ]
   };
@@ -4083,6 +4083,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.136.1", items: [
+      ["", "Clearer loan buttons", "moneyWords(net) picks the two actions on the person card and sheet: Record payment and Lend more when they owe you, Pay back and Borrow more when you owe them, Lend and Borrow when settled. The amount sheet title and save button use the same words."]
+    ] },
     { v: "3.136.0", items: [
       ["", "Shared as swipe cards", "viewPeople is a scroll-snap rail (#sc-rail) with a card per person and group, biggest balance first, and one All square card for settled people. S.shared holds the current card. moneySheet replaces Lend, Borrow and the two pay back buttons on the card: repayPlan matches the amount to the entry with the same open amount, or to the oldest open ones, and writes one loan entry with pays per match, the rest as a new loan. personSheet and groupSheet take a mode (share, edit, manage); the rest of the old sections moved to personMenu and groupMenu. newGroupSheet picks people and saves them as guests in the encrypted group meta. The galaxy (splitAura) and groupsCard were removed."],
       ["", "Selected tab is visible", "The bottom bar lens was white on white. It now uses the screen color (--h2) with a white icon and label, in light and dark."]
@@ -4628,7 +4631,7 @@
   ];
   const CHANGES = [
     { v: "3.136.0", items: [
-      ["people", "Shared, made simple", "Everyone now has a card: swipe between people and groups. Tap I got money or I gave money, and the app works out which loan it pays back. Sharing, WhatsApp and editing are under the three dots."]
+      ["people", "Shared, made simple", "Everyone now has a card: swipe between people and groups. Record a payment on the card, and the app works out which loan it pays back. Sharing, WhatsApp and editing are under the three dots."]
     ] },
     { v: "3.135.0", items: [
       ["cal", "Months that start on payday", "Count from paycheck to paycheck instead of from the 1st. Home, Insights, Plan and budgets all follow. Turn it on in Settings → Money → When your month starts."]
@@ -8975,7 +8978,7 @@
   function addSharedSheet() {
     const big = (ic, color, title, sub, fn) => h("button", { type: "button", class: "sc-pick", style: { "--c": color }, on: { click: nextSheet(fn) } }, h("i", null, icon(ic, "ico")), h("span", null, h("strong", null, title), h("small", null, sub)));
     openSheet("Who do you want to add?", h("div", { class: "form" },
-      big("user", "#6d52cc", "One person", "Money you gave or got", newPersonSheet),
+      big("user", "#6d52cc", "One person", "Track money you lend or borrow", newPersonSheet),
       big("people", "#a2446f", "A group", "Split a trip, the house or a dinner", newGroupSheet),
       h("button", { type: "button", class: "link-btn split-items", on: { click: nextSheet(itemSplitSheet) } }, icon("note", "ico sm"), "Split a receipt by item")));
   }
@@ -8995,9 +8998,10 @@
     list.sort((a, b) => b.size - a.size);
     return [...invites, ...list, ...(even.length ? [{ k: "even", name: tr("All square"), even }] : [])];
   }
+  const moneyWords = net => net > 0.004 ? { main: ["in", "Record payment"], other: ["out", "Lend more"] } : net < -0.004 ? { main: ["out", "Pay back"], other: ["in", "Borrow more"] } : { main: ["out", "Lend"], other: ["in", "Borrow"] };
   function personCard(it) {
     const p = it.p, n = netMine(p, it.v), color = pColor(p, rows("people").sort(bySort).indexOf(p)), text = fmt(Math.abs(it.v), p.currency), due = n > 0 ? dueInfo(p) : null;
-    const face = typeof p.photo === "string" || P_EMOJI.includes(p.emoji);
+    const words = moneyWords(n), face = typeof p.photo === "string" || P_EMOJI.includes(p.emoji);
     const readOnly = !!(linkOf(p) && (LINKED.get(p.id) || {}).viewOnly);
     const open = loanLedger(loanRows().filter(e => e.person_id === p.id)), count = [...open.values()].filter(x => !x.of && x.open > 0.004).length;
     return h("article", { class: "sc", id: "sc-" + it.k, "data-k": it.k, "aria-label": p.name, style: { "--c": color } },
@@ -9006,12 +9010,12 @@
       h("button", { type: "button", class: "sc-more", "aria-label": `${tr("More")}: ${p.name}`, on: { click: () => personMenu(p) } }, icon("more", "ico")),
       h("div", { class: "sc-in" },
         h("h2", { class: "sc-name" }, document.createTextNode(p.name)),
-        h("p", { class: "sc-say" }, n > 0 ? "owes you" : "you owe them"),
+        h("p", { class: "sc-say" }, n > 0 ? "owes you" : "You owe"),
         h("strong", { class: "sc-amt num" + amtSize(text) }, text),
-        h("p", { class: "sc-sub" + (due && due.late ? " late" : "") }, due ? due.text : `${count} ${tr(count === 1 ? "open entry" : "open entries")}`),
+        h("p", { class: "sc-sub" + (due && due.late ? " late" : "") }, due ? due.text : `${count} ${tr(count === 1 ? "open loan" : "open loans")}`),
         readOnly ? h("p", { class: "sc-sub" }, "View only") : h("div", { class: "sc-acts" },
-          h("button", { type: "button", class: "sc-btn main", on: { click: () => moneySheet(p, "in") } }, "I got money"),
-          h("button", { type: "button", class: "sc-btn", on: { click: () => moneySheet(p, "out") } }, "I gave money"))));
+          h("button", { type: "button", class: "sc-btn main", on: { click: () => moneySheet(p, words.main[0]) } }, words.main[1]),
+          h("button", { type: "button", class: "sc-btn", on: { click: () => moneySheet(p, words.other[0]) } }, words.other[1]))));
   }
   function groupCard(it) {
     const g = it.g, v = it.v, cur = g.meta.currency, parties = gParties(g), me = memberKey(S.uid), text = fmt(Math.abs(v), cur), flat = Math.abs(v) < 0.005;
@@ -9119,10 +9123,10 @@
     const net = netMine(p, balance), sign = (moneyOut ? 1 : -1) * (owesMe(p) ? 1 : -1);
     const back = moneyOut ? net < -0.004 : net > 0.004;
     amountSheet({
-      title: `${tr(moneyOut ? "Money to" : "Money from")} ${p.name}`,
+      title: `${tr(back ? (moneyOut ? "Pay back" : "Payment from") : moneyOut ? "Lend to" : "Borrow from")} ${p.name}`,
       cur, max: null, tint: pColor(p, rows("people").sort(bySort).indexOf(p)), note: back ? tr("Repayment") : "",
       quick: back ? [roundCur(Math.abs(net), cur)] : isBig(cur) ? [1e6, 5e6, 10e6] : [50, 100, 500, 1000],
-      verbFor: v => !v ? "Enter an amount" : `${tr("Save")} ${fmt(v, cur, { show: true })}`,
+      verbFor: v => !v ? "Enter an amount" : `${tr(back ? "Record payment" : moneyOut ? "Lend" : "Borrow")} · ${fmt(v, cur, { show: true })}`,
       accountPick: { label: moneyOut ? "Take the money from" : "Put the money into", initial: loanAccount(p) },
       previewFor: v => {
         const nb = net + (moneyOut ? v : -v), names = repayPlan(p, v, sign).filter(x => x.to).map(x => x.to.note || dayLabel(x.to.occurred_on));
@@ -9281,8 +9285,8 @@
         due ? h("span", { class: "hhero-pill" + (due.late ? " late" : "") }, due.text) : null,
         history.length ? h("p", { class: "person-last" }, `Last change ${dayLabel(history[0].occurred_on).toLowerCase()}`) : null,
         roOnly ? null : h("div", { class: "person-acts" },
-          h("button", { type: "button", class: "hq solid", on: { click: () => moneySheet(p, "in") } }, "I got money"),
-          h("button", { type: "button", class: "hq", on: { click: () => moneySheet(p, "out") } }, "I gave money"))));
+          h("button", { type: "button", class: "hq solid", on: { click: () => moneySheet(p, moneyWords(net).main[0]) } }, moneyWords(net).main[1]),
+          h("button", { type: "button", class: "hq", on: { click: () => moneySheet(p, moneyWords(net).other[0]) } }, moneyWords(net).other[1]))));
 
       if (notice) {
         kids.push(h("div", { class: "notice" }, h("p", null, icon("check", "ico sm"), notice.title),

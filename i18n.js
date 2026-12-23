@@ -2506,12 +2506,9 @@ window.WALLET_I18N.patterns.unshift(
   ["^Since (.+)$", "Depuis le $1", "منذ $1"]
 );
 Object.assign(window.WALLET_I18N.words, {
-  "I got money": ["J'ai reçu", "استلمت مالاً"],
-  "I gave money": ["J'ai donné", "أعطيت مالاً"],
-  "you owe them": ["vous lui devez", "أنت مدين له"],
   "you owe the group": ["vous devez au groupe", "أنت مدين للمجموعة"],
-  "open entry": ["écriture ouverte", "قيد مفتوح"],
-  "open entries": ["écritures ouvertes", "قيود مفتوحة"],
+  "open loan": ["prêt en cours", "قرض مفتوح"],
+  "open loans": ["prêts en cours", "قروض مفتوحة"],
   "See all entries": ["Voir toutes les écritures", "عرض كل القيود"],
   "Open the group": ["Ouvrir le groupe", "افتح المجموعة"],
   "Add an expense": ["Ajouter une dépense", "أضف مصروفاً"],
@@ -2519,7 +2516,7 @@ Object.assign(window.WALLET_I18N.words, {
   "Nobody here owes anything.": ["Personne ici ne doit rien.", "لا أحد هنا مدين بشيء."],
   "Who do you want to add?": ["Qui voulez-vous ajouter ?", "من تريد أن تضيف؟"],
   "One person": ["Une personne", "شخص واحد"],
-  "Money you gave or got": ["De l'argent donné ou reçu", "مال أعطيته أو استلمته"],
+  "Track money you lend or borrow": ["Suivre l'argent prêté ou emprunté", "تابع ما تقرضه أو تقترضه"],
   "A group": ["Un groupe", "مجموعة"],
   "Split a trip, the house or a dinner": ["Partager un voyage, la maison ou un dîner", "تقاسم رحلة أو البيت أو عشاء"],
   "A private link, or the same loan in both apps": ["Un lien privé, ou le même prêt dans les deux apps", "رابط خاص، أو نفس القرض في التطبيقين"],
@@ -2540,10 +2537,10 @@ Object.assign(window.WALLET_I18N.words, {
   "Add a person for a loan, or a group to split a trip, the house or a dinner.": ["Ajoutez une personne pour un prêt, ou un groupe pour partager un voyage, la maison ou un dîner.", "أضف شخصاً لقرض، أو مجموعة لتقاسم رحلة أو البيت أو عشاء."],
   "Add their WhatsApp number under Edit to send updates.": ["Ajoutez son numéro WhatsApp dans Modifier pour envoyer des nouvelles.", "أضف رقم واتساب ضمن التعديل لإرسال المستجدات."],
   "One card each": ["Une carte chacun", "بطاقة لكل واحد"],
-  "Swipe to see everyone. I got money and I gave money are right on the card. Tap the card for all its entries.": ["Glissez pour voir tout le monde. J'ai reçu et J'ai donné sont sur la carte. Touchez la carte pour toutes ses écritures.", "اسحب لترى الجميع. «استلمت مالاً» و«أعطيت مالاً» على البطاقة. اضغط على البطاقة لكل قيودها."],
+  "Swipe to see everyone. Record a payment or lend more right on the card. Tap the card for all its entries.": ["Glissez pour voir tout le monde. Enregistrez un paiement ou prêtez encore depuis la carte. Touchez la carte pour toutes ses écritures.", "اسحب لترى الجميع. سجّل دفعة أو أقرض المزيد من البطاقة. اضغط على البطاقة لكل قيودها."],
   "One person for a loan, or a group to split a trip, the house or a dinner.": ["Une personne pour un prêt, ou un groupe pour partager un voyage, la maison ou un dîner.", "شخص لقرض، أو مجموعة لتقاسم رحلة أو البيت أو عشاء."],
   "Shared, made simple": ["Partagé, en plus simple", "مشترك، بشكل أبسط"],
-  "Everyone now has a card: swipe between people and groups. Tap I got money or I gave money, and the app works out which loan it pays back. Sharing, WhatsApp and editing are under the three dots.": ["Chacun a maintenant sa carte : glissez entre personnes et groupes. Touchez J'ai reçu ou J'ai donné, et l'app trouve quel prêt est remboursé. Le partage, WhatsApp et les modifications sont sous les trois points.", "لكل شخص الآن بطاقة: اسحب بين الأشخاص والمجموعات. اضغط «استلمت مالاً» أو «أعطيت مالاً» ويحدد التطبيق أي قرض يُسدَّد. المشاركة وواتساب والتعديل تحت النقاط الثلاث."]
+  "Everyone now has a card: swipe between people and groups. Record a payment on the card, and the app works out which loan it pays back. Sharing, WhatsApp and editing are under the three dots.": ["Chacun a maintenant sa carte : glissez entre personnes et groupes. Enregistrez un paiement sur la carte, et l'app trouve quel prêt est remboursé. Le partage, WhatsApp et les modifications sont sous les trois points.", "لكل شخص الآن بطاقة: اسحب بين الأشخاص والمجموعات. سجّل دفعة على البطاقة ويحدد التطبيق أي قرض يُسدَّد. المشاركة وواتساب والتعديل تحت النقاط الثلاث."]
 });
 window.WALLET_I18N.patterns.unshift(
   ["^Group of (\\d+)$", "Groupe de $1", "مجموعة من $1"],
@@ -2551,3 +2548,12 @@ window.WALLET_I18N.patterns.unshift(
   ["^Share with (.+)$", "Partager avec $1", "شارك مع $1"],
   ["^(.+) is ready\\. Add the first expense\\.$", "$1 est prêt. Ajoutez la première dépense.", "$1 جاهزة. أضف أول مصروف."]
 );
+Object.assign(window.WALLET_I18N.words, {
+  "Record payment": ["Paiement reçu", "تسجيل دفعة"],
+  "Lend more": ["Prêter encore", "إقراض المزيد"],
+  "Pay back": ["Rembourser", "سداد"],
+  "Borrow more": ["Emprunter encore", "اقتراض المزيد"],
+  "Payment from": ["Paiement de", "دفعة من"],
+  "Lend to": ["Prêter à", "إقراض"],
+  "Borrow from": ["Emprunter à", "الاقتراض من"]
+});
