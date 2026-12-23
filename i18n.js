@@ -2674,3 +2674,8 @@ Object.assign(window.WALLET_I18N.words, {
   "Local Rashadi": ["Rachadi locale", "رشادية محلية"],
   "Local": ["Local", "محلي"]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "Tap a color to see what's inside.": ["Touchez une couleur pour voir le détail.", "اضغط على لون لترى ما بداخله."],
+  "A clearer Portfolio": ["Un portefeuille plus clair", "محفظة أوضح"],
+  "Each kind of investment has its own color, with what it's worth and what you gained. Tap one to see what's inside.": ["Chaque type d'investissement a sa couleur, avec sa valeur et votre gain. Touchez-en un pour voir le détail.", "لكل نوع استثمار لونه، مع قيمته وما ربحته. اضغط على واحد لترى ما بداخله."]
+});

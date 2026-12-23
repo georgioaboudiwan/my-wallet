@@ -322,6 +322,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.139.3 | Balance and Investments side by side on Home; prices load on Home | Retake the Home screenshot if it shows investments |
 | 3.140.0 | Investments in detail: gold by lira, ounce, bar or jewelry with brand and pieces; more fields for silver, crypto, stocks and the rest | Retake the investments screenshot if the listing uses one |
 | 3.140.1 | Lebanese gold liras (21K full, half, quarter, Rashadi) and a Local brand for bars | No listing change |
+| 3.141.0 | Portfolio redesigned with a colored tile per type | Retake the Portfolio screenshot if the listing uses one |
 
 ## Save for the native app
 

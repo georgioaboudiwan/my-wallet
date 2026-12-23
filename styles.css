@@ -4565,3 +4565,22 @@ body:has(.start) { background: #11182e; }
 .hold-form .hrow-karat .chip-btn { padding: 4px 6px; font-size: 12.5px; }
 .hold-form .hcard.np-more .hrow:nth-child(n) { border-top: 1px solid var(--line); }
 .hold-form .hcard.np-more summary + .hrow:nth-child(n) { border-top: 0; }
+.pf-sheet > .hhead { padding-top: 0; }
+.pf-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.pf-pills .hhero-pill { margin: 0; font-size: 14px; }
+.pf-pills .pf-gain { background: #fff; }
+.pf-gain.up { color: #0b6b45; }
+.pf-gain.down { color: #a3202f; }
+.pf-sum { display: grid; gap: 12px; padding: 16px; }
+.pf-sum-r { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; }
+.pf-sum-r > div { display: grid; gap: 2px; min-width: 0; }
+.pf-sum-r > div:last-child { text-align: right; }
+.pf-sum-r small { color: var(--muted); font-size: 13px; font-weight: 600; }
+.pf-sum-r b { overflow-wrap: anywhere; font: 800 19px/1.2 var(--nums); }
+.pf-sum-r .ico { color: var(--faint); }
+.pf-bar { display: flex; gap: 3px; height: 10px; overflow: hidden; border-radius: 99px; }
+.pf-bar i { flex: 0 1 0; min-width: 5px; border-radius: 3px; }
+.pf-sum .hint { margin: 0; font-size: 13px; }
+.pf-none { padding: 18px; color: var(--muted); text-align: center; }
+.pf-tiles.pf-one .pf-tile:not(.on) { filter: saturate(.55); }
+.pf-tile.on { outline: 2.5px solid color-mix(in srgb, var(--g) 70%, var(--ink)); outline-offset: 2px; }

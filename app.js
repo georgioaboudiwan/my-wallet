@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.140.1";
+  const VERSION = "3.141.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -3026,34 +3026,50 @@
         pfRing(st.by, total, 104, PLATE_COLOR)),
       h("div", { class: "pf-chips" }, HOLD_TYPES.filter(t => st.by[t]).map(t => h("span", { class: "pf-chip", style: { "--c": PLATE_COLOR[t] } }, h("i"), tr(HOLD_META[t][2]), h("b", { class: "num" }, `${Math.round(st.by[t] / total * 100)}%`)))));
   }
+  const PF_TILE = { gold: "#c08a12", silver: "#7788a0", crypto: "#e07a24", stock: "#3b74d0", other: "#7a5cd6" };
   function portfolioSheet() {
+    PF.open = null;
     const body = h("div", { class: "pf-sheet" });
     const draw = () => {
       const list = holdings();
       const st = pfStats();
       const total = st.value;
-      const ats = list.map(priceOf).filter(Boolean).map(p => p.at).sort();
-      const kids = [
-        h("div", { class: "pf-hero" }, h("span", { class: "pf-grid", "aria-hidden": "true" }), h("span", { class: "fx-glare", "aria-hidden": "true" }),
-          h("span", { class: "pf-kicker" }, h("i", { class: "pf-live" }), ats.length ? `${tr("Live")} · ${tr("updated")} ${ago(ats[0])}` : tr("Portfolio")),
-          h("div", { class: "pf-main col" },
-            h("div", { class: "pf-nums" },
-              h("strong", { class: "pf-total big num" }, money(total)),
-              st.cost > 0 ? h("div", { class: "pf-pv" }, h("div", null, h("small", null, "You paid"), h("b", { class: "num" }, money(st.cost))), h("i", null, "→"), h("div", null, h("small", null, "Worth now"), h("b", { class: "num" }, money(st.costed != null ? st.costed : total)))) : null,
-              st.cost > 0 && st.costed < total - 0.5 ? h("p", { class: "pf-pv-note" }, "Only investments where you entered what you paid.") : null,
-              st.gain != null ? h("span", { class: "pf-delta num " + (st.gain >= 0 ? "up" : "down") }, `${sgn(st.gain)}${money(Math.abs(st.gain))} · ${sgn(st.gain)}${Math.abs(st.gain / st.cost * 100).toFixed(1)}%`, h("small", null, tr("all time"))) : h("span", { class: "pf-hint" }, "Add what you paid to see your gain"),
-              st.fees > 0.004 && st.gain != null ? h("span", { class: "pf-delta small num " + (st.gain - st.fees >= 0 ? "up" : "down") }, `${sgn(st.gain - st.fees)}${money(Math.abs(st.gain - st.fees))}`, h("small", null, `${tr("after")} ${money(st.fees)} ${tr("fees")}`)) : null,
-              st.day != null ? h("span", { class: "pf-delta small num " + (st.day >= 0 ? "up" : "down") }, `${sgn(st.day)}${money(Math.abs(st.day))} · ${sgn(st.dayPct)}${Math.abs(st.dayPct).toFixed(2)}%`, h("small", null, tr("today"))) : null),
-            total > 0 ? h("div", { class: "pf-split" }, pfRing(st.by, total, 124, PLATE_COLOR),
-              h("div", { class: "pf-legend" }, HOLD_TYPES.filter(t => st.by[t]).map(t => h("div", { class: "pf-leg", style: { "--c": PLATE_COLOR[t] } }, h("i"), h("span", null, tr(HOLD_META[t][2])), h("small", { class: "num" }, `${Math.round(st.by[t] / total * 100)}%`), h("b", { class: "num" }, money(st.by[t], { whole: true })))))) : null))
-      ];
-      if (!list.length) kids.push(h("p", { class: "empty" }, "Track gold, silver, crypto and stocks. Their value updates with live prices."));
-      for (const t of HOLD_TYPES) {
+      const groups = HOLD_TYPES.map(t => {
         const items = list.filter(x => x.type === t).sort((p, q) => (holdMain(q) || 0) - (holdMain(p) || 0));
-        if (!items.length) continue;
-        kids.push(h("section", { class: "card flush pf-group" }, h("div", { class: "card-head" }, h("h2", null, HOLD_META[t][2]), h("span", { class: "card-sub num" }, money(st.by[t] || 0, { whole: true }))), t === "gold" || t === "silver" ? metalNote(items) : null, items.map(holdRow)));
-      }
-      if (list.length) kids.push(h("p", { class: "hint center" }, "Tap an investment to change or remove it. Prices refresh every 10 minutes."));
+        const known = items.filter(x => holdMain(x) != null && costMain(x));
+        const paid = known.reduce((n, x) => n + costMain(x), 0);
+        return { t, items, value: st.by[t] || 0, gain: paid ? known.reduce((n, x) => n + holdMain(x), 0) - paid : null, waiting: items.every(x => holdMain(x) == null) };
+      }).filter(g => g.items.length);
+      if (groups.length === 1) PF.open = groups[0].t;
+      const open = groups.find(g => g.t === PF.open) || null;
+      const pct = v => `${sgn(v)}${Math.abs(v / st.cost * 100).toFixed(1)}%`;
+      const kids = [h("div", { class: "hhead" }, h("div", { class: "hhero" },
+        h("span", { class: "hhero-sub" }, `${list.length} ${tr(list.length === 1 ? "asset" : "assets")}`),
+        h("strong", { class: "hhero-big num" }, money(total)),
+        h("div", { class: "pf-pills" },
+          st.gain != null ? h("span", { class: "hhero-pill num pf-gain " + (st.gain >= 0 ? "up" : "down") }, `${sgn(st.gain)}${money(Math.abs(st.gain))} · ${pct(st.gain)}`) : null,
+          st.day != null ? h("span", { class: "hhero-pill num" }, `${sgn(st.day)}${money(Math.abs(st.day))} ${tr("today")}`) : null)))];
+      if (list.length) kids.push(h("div", { class: "hcard pf-sum" },
+        st.cost > 0 ? h("div", { class: "pf-sum-r" }, h("div", null, h("small", null, "You paid"), h("b", { class: "num" }, money(st.cost))), icon("fwd", "ico sm"), h("div", null, h("small", null, "Worth now"), h("b", { class: "num" }, money(st.costed)))) : h("p", { class: "hint" }, "Add what you paid to see your gain"),
+        total > 0 ? h("div", { class: "pf-bar", "aria-hidden": "true" }, groups.filter(g => g.value > 0).map(g => h("i", { style: { flexGrow: String(g.value / total * 100), background: PF_TILE[g.t] } }))) : null,
+        st.cost > 0 && st.costed < total - 0.5 ? h("p", { class: "hint" }, "Only investments where you entered what you paid.") : null,
+        st.fees > 0.004 && st.gain != null ? h("p", { class: "hint num" }, `${tr("after").replace(/^./, c => c.toUpperCase())} ${money(st.fees)} ${tr("fees")}: ${sgn(st.gain - st.fees)}${money(Math.abs(st.gain - st.fees))}`) : null));
+      else kids.push(h("p", { class: "hcard pf-none" }, "Track gold, silver, crypto and stocks. Their value updates with live prices."));
+      if (groups.length) kids.push(h("div", { class: "pl-tiles pf-tiles" + (open ? " pf-one" : "") }, groups.map((g, i) => {
+        const on = open === g, metal = g.t === "gold" || g.t === "silver";
+        const grams = metal ? g.items.reduce((n, x) => n + holdGrams(x), 0) : 0;
+        return h("button", { type: "button", class: "pl-tile pf-tile" + (on ? " on" : "") + (groups.length % 2 && i === groups.length - 1 ? " wide" : ""), style: { "--g": PF_TILE[g.t] }, "aria-expanded": String(on), "aria-controls": "pf-items", on: { click: () => {
+          PF.open = on && groups.length > 1 ? null : g.t;
+          draw();
+          const at = body.querySelector("#pf-items");
+          if (at) at.scrollIntoView({ block: "nearest", behavior: RM.matches ? "auto" : "smooth" });
+        } } },
+          h("span", { class: "pl-tile-h" }, h("b", null, HOLD_META[g.t][2]), total > 0 && !g.waiting ? h("em", { class: "num" }, `${Math.round(g.value / total * 100)}%`) : null),
+          h("strong", { class: "num" }, g.waiting ? "…" : money(g.value, { whole: true })),
+          h("small", { class: "num" }, [g.gain != null ? `${sgn(g.gain)}${money(Math.abs(g.gain), { whole: true })}` : null, metal ? (grams >= 1000 ? `${+(grams / 1000).toFixed(3)} kg` : `${+grams.toFixed(2)} g`) : `${g.items.length} ${tr(g.items.length === 1 ? "asset" : "assets")}`].filter(Boolean).join(" · ")));
+      })));
+      if (open) kids.push(h("section", { class: "card flush pf-group", id: "pf-items" }, h("div", { class: "card-head" }, h("h2", null, HOLD_META[open.t][2]), h("span", { class: "card-sub num" }, money(open.value, { whole: true }))), open.t === "gold" || open.t === "silver" ? metalNote(open.items) : null, open.items.map(holdRow)));
+      if (list.length) kids.push(h("p", { class: "hint center" }, open ? "Tap an investment to change or remove it. Prices refresh every 10 minutes." : "Tap a color to see what's inside."));
       body.replaceChildren(...kids);
       queueFx();
     };
@@ -3062,7 +3078,7 @@
     toneSheet("#d39a1c", "Portfolio", body, h("button", { type: "button", class: "btn pf-btn", on: { click: () => holdingSheet(null, true) } }, icon("plus", "ico sm"), "Add an investment"), { fill: true, headBtn: h("button", { type: "button", class: "icon-btn", "aria-label": "Refresh prices", on: { click: async () => { await loadPrices(true); draw(); toast("Prices updated."); } } }, icon("sync")) });
     loadPrices(false).then(() => { if (body.isConnected) draw(); });
   }
-  const PF = { draw: null };
+  const PF = { draw: null, open: null };
   const investFrom = id => { const a = id ? acc(id) : null; return a && !a.archived ? a.id : null; };
   function paidFromField(f, redraw, feeNote) {
     const list = rows("accounts").filter(a => !a.archived).sort(bySort);
@@ -4253,6 +4269,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.141.0", items: [
+      ["", "Portfolio redesigned", "Same look as Plan: hhead with the total and two pills (gain in green or red on white, today's move), a card with paid, worth, the split bar and fees, then one pl-tile per type with its share, gain and weight or count. Tapping a tile shows its investments under the tiles (PF.open); with one type it is open from the start. The ring is now only on the Home card."]
+    ] },
     { v: "3.140.1", items: [
       ["", "Lebanese gold lira", "Locally made liras in the gold list: full 8 g, half 4 g and quarter 2 g at 21K, and the local Rashadi at 7.2 g 21K. Local is also a brand for bars and ounce bars."]
     ] },
@@ -4832,6 +4851,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.141.0", items: [
+      ["gem", "A clearer Portfolio", "Each kind of investment has its own color, with what it's worth and what you gained. Tap one to see what's inside."]
+    ] },
     { v: "3.140.0", items: [
       ["coin", "Your gold, piece by piece", "Choose a lira, an ounce, a bar or jewelry and the weight and karat fill in. Add the brand, how many you have, where you keep them and the receipt. Silver, crypto and stocks have more details too."]
     ] },
