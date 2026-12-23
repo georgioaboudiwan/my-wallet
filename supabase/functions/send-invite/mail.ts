@@ -18,8 +18,8 @@ export const small = (html: string) => `<p class="m-mut" style="margin:0;font-si
 export const heading = (t: string) => `<p class="m-mut" style="margin:0 0 12px;font-size:14px;font-weight:700;color:#5d6880;">${t}</p>`;
 export const card = (inner: string) => `<tr><td class="m-side" style="padding:14px 20px 0;">${table(`<tr><td class="m-in" style="padding:20px 22px;${FONT}">${inner}</td></tr>`, "background:#ffffff;border-radius:22px;", "m-card")}</td></tr>`;
 
-const lead = (inner: string, tone: string) => {
-  const fill = `background-color:${tone};background-image:linear-gradient(${tone},${tone});`;
+const lead = (inner: string, plain: string, tone: string) => {
+  const fill = `background-color:${plain};background-image:linear-gradient(${tone},${tone});`;
   const side = (c: string) => `<td class="m-gap" width="20" valign="top" style="width:20px;font-size:0;line-height:0;"><div style="height:30px;${fill}border-bottom-${c}-radius:20px;">&nbsp;</div></td>`;
   const none = `<td class="m-gap" width="20" style="width:20px;font-size:0;line-height:0;">&nbsp;</td>`;
   return `<tr><td>${table(`<tr>${side("left")}<td valign="top" style="font-size:0;line-height:0;${fill}"><div class="m-card" style="height:30px;background:#ffffff;border-radius:22px 22px 0 0;">&nbsp;</div></td>${side("right")}</tr><tr>${none}<td class="m-card m-lead" style="padding:0 22px 24px;background:#ffffff;border-radius:0 0 22px 22px;${FONT}">${inner}</td>${none}</tr>`)}</td></tr>`;
@@ -44,7 +44,7 @@ ${table(`<tr><td class="m-top" style="padding:28px 34px 28px;border-radius:30px 
 ${m.big ? `<p class="m-big" style="margin:0;font-size:48px;line-height:54px;font-weight:800;letter-spacing:-1.5px;color:#ffffff;">${m.big}</p>` : `<h1 class="m-h" style="margin:0;font-size:33px;line-height:38px;font-weight:800;letter-spacing:-.9px;color:#ffffff;">${m.title}</h1>`}
 ${m.sub ? `<p style="margin:8px 0 0;font-size:16px;line-height:23px;color:#ffffff;">${m.sub}</p>` : ""}${m.pill ? `<p style="margin:12px 0 0;"><span style="display:inline-block;padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.2);font-size:13px;font-weight:700;color:#ffffff;">${m.pill}</span></p>` : ""}
 </td></tr>
-${lead(m.card, b)}
+${lead(m.card, a, b)}
 ${m.more || ""}
 ${m.button ? `<tr><td class="m-side" style="padding:18px 20px 0;${FONT}"><a href="${m.url || APP_URL}" target="_blank" style="display:block;padding:18px 20px;border-radius:999px;background:${a};font-size:17px;font-weight:700;text-align:center;color:#ffffff;text-decoration:none;">${m.button}</a></td></tr>` : ""}
 <tr><td class="m-side" style="padding:22px 28px 30px;${FONT}">${m.note ? `<p class="m-mut" style="margin:0 0 14px;font-size:13.5px;line-height:21px;color:#5d6880;">${m.note}</p>` : ""}<p class="m-mut m-line" style="margin:0;padding-top:14px;border-top:1px solid #d9dfeb;font-size:12.5px;line-height:19px;color:#5d6880;">${m.reason}</p></td></tr>`, "max-width:560px;")}
