@@ -4645,3 +4645,4 @@ body:has(.start) { background: #11182e; }
 @media (min-height: 701px) and (max-height: 790px) { .txn[data-step="amt"]:has(.for-row):has(.tx-subs, .tx-sugs) .tx-pad .key { height: 38px; } .txn[data-step="amt"]:has(.for-row):has(.tx-subs) { gap: 7px; } }
 @media (max-height: 900px) { .sheet.fill .txn[data-step="amt"]:has(.for-row):has(.tx-subs, .tx-sugs) .tx-pad .keypad { min-height: 0; grid-template-rows: repeat(4, minmax(0, auto)); } }
 @media (max-height: 700px) { .sheet.fill .txn[data-step="amt"]:has(.for-row) .tx-pad .keypad { min-height: 0; grid-template-rows: repeat(4, minmax(0, auto)); } }
+.tone-sheet .chips .chip[aria-pressed="true"] .chip-cur { background: rgb(255 255 255 / .22); color: #fff; }

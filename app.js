@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.142.1";
+  const VERSION = "3.142.2";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -4269,6 +4269,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.142.2", items: [
+      ["", "Fix: null on the loan entry screen", "Editing a loan entry without a receipt showed the word null above the buttons. The currency mark on the selected account is readable."]
+    ] },
     { v: "3.142.1", items: [
       ["", "Fix: chosen person on Add", "The For chip with a person is white with colored text when its list is closed (it was red on red). The number pad keys are lower when the For me row and subcategories or note suggestions show, so 0 and delete stay on screen."]
     ] },
@@ -9440,7 +9443,7 @@
           accs.map(a => h("button", { type: "button", class: "chip", "aria-pressed": String(f.account === a.id), on: { click: () => { f.account = a.id; draw(); } } }, h("span", { class: "chip-cur" }, curTag(a.currency)), a.name)),
           h("button", { type: "button", class: "chip", "aria-pressed": String(!f.account), on: { click: () => { f.account = null; draw(); } } }, "Don't move money"))),
       h("p", { class: "hint" }, f.account ? `${tr("This money is counted in")} ${(acc(f.account) || {}).name} ${tr("and in this month's totals.")}` : tr("No account changes. Use this for an old debt from before.")),
-      linked && linked.receipt ? h("button", { type: "button", class: "row-btn", on: { click: () => receiptViewer(linked.receipt) } }, "View receipt") : null,
+      ...(linked && linked.receipt ? [h("button", { type: "button", class: "row-btn", on: { click: () => receiptViewer(linked.receipt) } }, "View receipt")] : []),
       err,
       holdify(h("button", { type: "button", class: "btn danger alt", on: { click: () => {
         removeRow("loan_entries", e);

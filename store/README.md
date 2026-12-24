@@ -325,6 +325,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.141.0 | Portfolio redesigned with a colored tile per type | Retake the Portfolio screenshot if the listing uses one |
 | 3.142.0 | Add an expense for someone: all, half or part of it goes to what they owe in Shared | Consider "paid for someone? it goes to their card" in the description; refresh the Add screenshot |
 | 3.142.1 | Fix: the chosen person is readable on the Add screen, and the number pad fits | No listing change |
+| 3.142.2 | Fix: no more "null" when editing a loan entry | No listing change |
 
 ## Save for the native app
 
