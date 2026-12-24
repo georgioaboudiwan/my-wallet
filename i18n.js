@@ -2679,3 +2679,17 @@ Object.assign(window.WALLET_I18N.words, {
   "A clearer Portfolio": ["Un portefeuille plus clair", "محفظة أوضح"],
   "Each kind of investment has its own color, with what it's worth and what you gained. Tap one to see what's inside.": ["Chaque type d'investissement a sa couleur, avec sa valeur et votre gain. Touchez-en un pour voir le détail.", "لكل نوع استثمار لونه، مع قيمته وما ربحته. اضغط على واحد لترى ما بداخله."]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "A part": ["Une partie", "جزء"],
+  "For me": ["Pour moi", "لي"],
+  "For": ["Pour", "لـ"],
+  "Who was it for?": ["C'était pour qui ?", "لمن كان؟"],
+  "Half": ["La moitié", "النصف"],
+  "Their part": ["Sa part", "حصته"],
+  "Goes to": ["Va à", "يُسجَّل على"],
+  "Type their part": ["Entrez sa part", "اكتب حصته"],
+  "Their part is more than the total": ["Sa part dépasse le total", "حصته أكبر من المجموع"],
+  "That amount is too small to record.": ["Ce montant est trop petit pour être enregistré.", "هذا المبلغ أصغر من أن يُسجَّل."],
+  "Paid for someone?": ["Payé pour quelqu'un ?", "دفعت عن شخص؟"],
+  "When you add an expense, tap For me and pick the person. All of it, half or any part goes to what they owe you in Shared.": ["En ajoutant une dépense, touchez Pour moi et choisissez la personne. La totalité, la moitié ou une partie s'ajoute à ce qu'elle vous doit dans Partagé.", "عند إضافة مصروف، اضغط «لي» واختر الشخص. يُضاف المبلغ كله أو نصفه أو جزء منه إلى ما يدين لك به."]
+});

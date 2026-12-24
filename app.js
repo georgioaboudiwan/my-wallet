@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.141.0";
+  const VERSION = "3.142.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -4269,6 +4269,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.142.0", items: [
+      ["", "Expense for someone", "Add, Spent: a For me chip on a second row with Repeat and Change back. It picks one person (or a new one) and All of it, Half or A part. Saves the own part as the expense and their part as a loan entry plus its ln- loan_out transaction, in one go, so the account moves by the full amount once. All of it needs no category and saves no expense. Without a note, the category name is used on the loan. New entries only; off for bills, repeats and balance changes. Undo removes every part, except for people linked in both apps, who get no Undo. Deleting a loan entry also removes its receipt and change back."]
+    ] },
     { v: "3.141.0", items: [
       ["", "Portfolio redesigned", "Same look as Plan: hhead with the total and two pills (gain in green or red on white, today's move), a card with paid, worth, the split bar and fees, then one pl-tile per type with its share, gain and weight or count. Tapping a tile shows its investments under the tiles (PF.open); with one type it is open from the start. The ring is now only on the Home card."]
     ] },
@@ -4851,6 +4854,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.142.0", items: [
+      ["people", "Paid for someone?", "When you add an expense, tap For me and pick the person. All of it, half or any part goes to what they owe you in Shared."]
+    ] },
     { v: "3.141.0", items: [
       ["gem", "A clearer Portfolio", "Each kind of investment has its own color, with what it's worth and what you gained. Tap one to see what's inside."]
     ] },
@@ -9431,9 +9437,16 @@
           accs.map(a => h("button", { type: "button", class: "chip", "aria-pressed": String(f.account === a.id), on: { click: () => { f.account = a.id; draw(); } } }, h("span", { class: "chip-cur" }, curTag(a.currency)), a.name)),
           h("button", { type: "button", class: "chip", "aria-pressed": String(!f.account), on: { click: () => { f.account = null; draw(); } } }, "Don't move money"))),
       h("p", { class: "hint" }, f.account ? `${tr("This money is counted in")} ${(acc(f.account) || {}).name} ${tr("and in this month's totals.")}` : tr("No account changes. Use this for an old debt from before.")),
+      linked && linked.receipt ? h("button", { type: "button", class: "row-btn", on: { click: () => receiptViewer(linked.receipt) } }, "View receipt") : null,
       err,
       holdify(h("button", { type: "button", class: "btn danger alt", on: { click: () => {
-        removeRow("loan_entries", e); if (linked) removeRow("transactions", linked);
+        removeRow("loan_entries", e);
+        if (linked) {
+          const chgT = S.data.transactions.get(`${linked.id}~chg`);
+          if (linked.receipt) dropReceipt(linked.receipt);
+          removeRow("transactions", linked);
+          if (chgT && !chgT.deleted_at) removeRow("transactions", chgT);
+        }
         closeSheet(); toast("Entry deleted."); personSheet(S.data.people.get(p.id) || p);
       } } }, "Hold to delete this entry"), undefined, "Hold the button to delete."));
     body.addEventListener("submit", ev => {
@@ -10656,9 +10669,9 @@
     kids.push(h("div", { class: "isl-top" },
       h("span", { class: "isl-ico" + (income ? " in" : ""), style: c && c.color ? { "--c": c.color } : null }, c ? catGlyph(c, "ico sm") : icon(income ? "up" : "down", "ico sm")),
       h("span", { class: "isl-main" },
-        h("span", { class: "isl-title" }, h("span", { class: "isl-name" }, c ? withSub(c.name, row) : income ? "Income" : "Expense"), " ", h("b", { class: "num " + (income ? "pos" : "neg") }, (income ? "+" : "−") + fmt(row.amount, row.currency, { show: true }))),
-        h("span", { class: "isl-sub" }, [a ? a.name : null, dayLabel(row.occurred_on)].filter(Boolean).join(" · "))),
-      undo));
+        h("span", { class: "isl-title" }, h("span", { class: "isl-name" }, d.forName ? document.createTextNode(`${tr("For")} ${d.forName}`) : c ? withSub(c.name, row) : income ? "Income" : "Expense"), " ", h("b", { class: "num " + (income ? "pos" : "neg") }, (income ? "+" : "−") + fmt(row.amount, row.currency, { show: true }))),
+        h("span", { class: "isl-sub" }, d.forText || [a ? a.name : null, dayLabel(row.occurred_on)].filter(Boolean).join(" · "))),
+      d.noUndo ? null : undo));
     const warn = d.crossed || d.overPlan;
     let bar = null;
     if (!income && d.after && d.after.c) bar = { from: d.before.ratio, to: d.after.ratio, label: `${d.after.c.name} budget ${Math.round(d.after.ratio * 100)}% used` };
@@ -10789,6 +10802,7 @@
     f.person = null;
     f.lmode = "out";
     f.chgSame = ""; f.chgOther = ""; f.chgTo = null; f.chgField = null;
+    f.forId = null; f.forMode = "all"; f.forAmt = ""; f.forNew = null;
     if (!x && preset) { const { who, ...rest } = preset; Object.assign(f, rest); }
     if (x && curDec(x.currency) === 0) f.amount = String(Math.round(Number(x.amount)));
     const usage = new Map();
@@ -10798,12 +10812,12 @@
     const err = h("p", { class: "form-err", role: "alert" });
     const saveBtn = h("button", { type: "submit", class: "btn", form: "txn-form" });
     let panel = "none";
-    let typeMenu = false, attn = false, catQ = "", stripX = 0, stripIds = null, subX = { id: null, x: 0 };
+    let typeMenu = false, attn = false, catQ = "", stripX = 0, stripIds = null, forX = 0, subX = { id: null, x: 0 };
     const needsNote = () => noteRule(f) && !x && f.kind !== "transfer";
     const isCross = () => { const fa = acc(f.account), ft = f.kind === "transfer" ? acc(f.to) : null; return !!(fa && ft && ft.currency !== fa.currency); };
     const canSave = () => {
       const noteOk = !(needsNote() && !f.note.trim());
-      if (f.kind === "expense" || f.kind === "income") return !!f.category && noteOk;
+      if (f.kind === "expense" || f.kind === "income") { const s = forSplit(acc(f.account)); return (!!f.category || forAll(acc(f.account))) && noteOk && !(s && s.bad); }
       if (f.kind === "transfer") return !!f.to;
       return !!loanPerson() && noteOk;
     };
@@ -10833,6 +10847,8 @@
         else if (!sal && f.repeatAuto) { f.repeat = false; f.repeatAuto = false; }
       }
       if (f.person && !S.data.people.get(f.person)) f.person = null;
+      if (f.forId && !forPerson()) f.forId = null;
+      if (f.forId) { f.repeat = false; f.repeatAuto = false; }
       if (chgOn()) {
         const ca = acc(f.account), ct = acc(f.chgTo);
         if (!ct || ct.archived || ct.currency === ca.currency) { const l = chgAccs(ca.currency); f.chgTo = (l.find(o => o.kind === "cash") || l[0] || {}).id || null; }
@@ -10853,6 +10869,19 @@
       return same || otherVal ? { same, other, oa: otherVal ? oa : null, otherVal } : null;
     };
 
+    const forOn = () => !x && !f.adjust && !f.bill && f.kind === "expense";
+    const forPeople = () => rows("people").filter(p => !(linkOf(p) && (LINKED.get(p.id) || {}).viewOnly));
+    const forPerson = () => forOn() && f.forId ? forPeople().find(p => p.id === f.forId) || null : null;
+    const forSplit = a => {
+      const p = forPerson(), v = parseAmt(f.amount) || 0;
+      if (!p) return null;
+      const chg = chgOf(a), cost = Math.max(0, roundCur(chg ? v - chg.same - chg.otherVal : v, a.currency));
+      const part = roundCur(parseAmt(f.forAmt) || 0, a.currency);
+      const theirs = f.forMode === "half" ? roundCur(cost / 2, a.currency) : f.forMode === "part" ? part : cost;
+      return { p, cost, theirs, mine: roundCur(cost - theirs, a.currency), bad: f.forMode === "part" && !(part > 0) ? "Type their part" : theirs > cost ? "Their part is more than the total" : null };
+    };
+    const forAll = a => { const s = forSplit(a); return !!s && !s.bad && s.mine < 0.005; };
+
     let heroEl = null;
     const ORB_KIND = { expense: "#ff8a73", income: "#34d399", transfer: "#f5c451", loan: "#7aa7ff" };
     const selOrb = () => {
@@ -10861,7 +10890,7 @@
       return ORB_KIND[f.kind] || ORB_KIND.expense;
     };
     let lastAmt = null;
-    const setKind = k => { f.kind = k; if (!x) f.account = null; f.toTouched = false; f.category = null; f.chgSame = ""; f.chgOther = ""; f.chgTo = null; f.chgField = null; typeMenu = false; panel = "none"; attn = false; catQ = ""; stripX = 0; stripIds = null; f.adding = false; draw(); };
+    const setKind = k => { f.kind = k; if (!x) f.account = null; f.toTouched = false; f.category = null; f.chgSame = ""; f.chgOther = ""; f.chgTo = null; f.chgField = null; f.forId = null; f.forMode = "all"; f.forAmt = ""; f.forNew = null; typeMenu = false; panel = "none"; attn = false; catQ = ""; stripX = 0; stripIds = null; f.adding = false; draw(); };
     const draw = () => {
       pick();
       body.dataset.kind = f.kind;
@@ -10879,6 +10908,9 @@
       if (panel !== "chg" || !chgOn()) f.chgField = null;
       if (f.chgField === "other" && !acc(f.chgTo)) f.chgField = null;
       const chgEls = {};
+      const forPart = panel === "for" && !!forPerson() && f.forMode === "part" && f.forNew == null;
+      let forEl = null;
+      const forSum = panel === "for" && forPerson() ? h("p", { class: "chg-sum num", role: "status", "aria-live": "polite" }) : null;
       const chgSum = panel === "chg" && chgOn() ? h("p", { class: "chg-sum num", role: "status", "aria-live": "polite" }) : null;
       const paintLook = () => {
         const r = !x && !f.adjust ? secondLook(f, a, parseAmt(f.amount)) : null;
@@ -10934,13 +10966,19 @@
         } else afterEl.hidden = true;
         const ch = chgOf(a), cost = ch && v ? roundCur(v - ch.same - ch.otherVal, cur) : null;
         for (const [k, el] of Object.entries(chgEls)) { const t = k === "same" ? f.chgSame : f.chgOther; el.textContent = t ? fmtTyped(t) : "0"; el.classList.toggle("empty", !t); }
-        display.classList.toggle("dim", !!f.chgField);
+        display.classList.toggle("dim", !!f.chgField || forPart);
+        const fs = forSplit(a);
+        if (forEl) { forEl.textContent = f.forAmt ? fmtTyped(f.forAmt) : "0"; forEl.classList.toggle("empty", !f.forAmt); }
+        if (forSum && fs) forSum.replaceChildren(...(!v ? [h("span", null, "Type what you paid on the pad first.")]
+          : fs.bad ? [h("b", { class: fs.theirs > fs.cost ? "neg" : "" }, fs.bad)]
+          : [h("span", null, "Goes to"), " ", h("b", null, document.createTextNode(fs.p.name)), " ", h("b", null, fmt(fs.theirs, cur, { show: true })), h("small", null, " · ", h("span", null, "Your part"), ` ${fmt(fs.mine, cur, { show: true })}`)]));
         if (chgSum) chgSum.replaceChildren(...(!ch ? [h("span", null, "Tap a box, then type on the pad.")]
           : !v ? [h("span", null, "Type what you paid on the pad first.")]
           : cost <= 0 ? [h("b", { class: "neg" }, "The change is more than what you paid.")]
           : [h("span", null, "You spent"), " ", h("b", null, fmt(cost, cur, { show: true })), ch.oa ? h("small", null, ` · ${fmt(ch.other, ch.oa.currency, { show: true })} ≈ ${fmt(ch.otherVal, cur, { show: true })}`) : null]));
         const verb = { expense: "Save", income: "Save", transfer: "Transfer", loan: "Save" }[f.kind];
-        const need = (f.kind === "expense" || f.kind === "income") && !f.category ? (f.kind === "expense" ? "Pick what it was for" : "Pick where it came from")
+        const need = (f.kind === "expense" || f.kind === "income") && !f.category && !forAll(a) ? (f.kind === "expense" ? "Pick what it was for" : "Pick where it came from")
+          : fs && fs.bad ? fs.bad
           : f.kind === "loan" && !loanPerson() ? "Pick who it's with"
           : f.kind === "transfer" && !f.to ? "Choose where it goes"
           : needsNote() && !f.note.trim() ? "Add a note to save" : null;
@@ -10950,8 +10988,8 @@
         saveBtn.__holdSync();
         paintLook();
       };
-      const padCur = f.chgField === "other" ? acc(f.chgTo).currency : cur;
-      const pad = amountPad(padCur, () => f.chgField === "same" ? f.chgSame : f.chgField === "other" ? f.chgOther : f.amount, v => { if (f.chgField === "same") f.chgSame = v; else if (f.chgField === "other") f.chgOther = v; else f.amount = v; }, refresh);
+      const padCur = forPart ? cur : f.chgField === "other" ? acc(f.chgTo).currency : cur;
+      const pad = amountPad(padCur, () => forPart ? f.forAmt : f.chgField === "same" ? f.chgSame : f.chgField === "other" ? f.chgOther : f.amount, v => { if (forPart) f.forAmt = v; else if (f.chgField === "same") f.chgSame = v; else if (f.chgField === "other") f.chgOther = v; else f.amount = v; }, refresh);
       const yest = ymd(new Date(Date.now() - 864e5));
       const dateText = f.date === today() ? "Today" : f.date === yest ? "Yesterday" : dayLabel(f.date);
       const lp = loanPerson();
@@ -10982,6 +11020,41 @@
           oa && others.length > 1 ? h("div", { class: "chg-to" }, h("small", null, `${tr("Goes into")}`), others.map(o => h("button", { type: "button", class: "tx-chip" + (o.id === f.chgTo ? " on" : ""), "aria-pressed": String(o.id === f.chgTo), on: { click: () => { f.chgTo = o.id; draw(); } } }, accDot(o), h("span", null, o.name))))
             : oa ? h("small", { class: "chg-into" }, h("span", null, "Goes into"), ` ${oa.name}`) : null,
           chgSum);
+      } else if (panel === "for" && forOn()) {
+        const fp = forPerson(), lbs = loanBalances();
+        const list = forPeople().sort((p, q) => Math.abs(toMain(lbs.get(q.id) || 0, q.currency)) - Math.abs(toMain(lbs.get(p.id) || 0, p.currency)) || bySort(p, q));
+        const all = rows("people").sort(bySort);
+        const setFor = id => { f.forId = id; f.forNew = null; if (!id) { f.forMode = "all"; f.forAmt = ""; panel = "none"; } err.textContent = ""; draw(); };
+        const who = (on, lead, name, fn, color) => h("button", { type: "button", class: "for-who" + (on ? " on" : ""), style: color ? { "--c": color } : null, "aria-pressed": String(on), on: { click: fn } }, lead, h("span", null, name));
+        const addPerson = () => {
+          const name = String(f.forNew || "").trim().replace(/\s+/g, " ").slice(0, 40);
+          if (!name) return fail(err, "Type the person's name first.", document.getElementById("f-forp"));
+          const same = list.find(p => p.name.toLowerCase() === name.toLowerCase());
+          const p = same || { id: newId(), name, direction: "owes_me", currency: cur, phone: null, share_token: null, sort: Math.max(-1, ...rows("people").map(o => o.sort || 0)) + 1 };
+          if (!same) put("people", p);
+          clearTimeout(body.__noteT); body.classList.remove("noting");
+          setFor(p.id);
+        };
+        const mode = (m, label) => h("button", { type: "button", class: "tx-tab" + (f.forMode === m ? " on" : ""), "aria-pressed": String(f.forMode === m), on: { click: () => { f.forMode = m; draw(); } } }, label);
+        panelEl = h("div", { class: "chg for-p" },
+          h("div", { class: "chg-head" }, h("strong", null, "Who was it for?"), h("button", { type: "button", class: "tx-all-x", "aria-label": "Close", on: { click: () => open("for") } }, icon("close", "ico sm"))),
+          f.forNew != null ? h("div", { class: "tx-subnew", style: { "--c": "#a2446f" } },
+            h("input", { id: "f-forp", class: "note-input", maxlength: "40", autocomplete: "off", enterkeyhint: "done", placeholder: "Their name", "aria-label": "Their name", value: f.forNew, on: {
+              input: e => { f.forNew = e.target.value; err.textContent = ""; },
+              keydown: e => { if (e.key === "Enter") { e.preventDefault(); addPerson(); } },
+              focus: () => { clearTimeout(body.__noteT); body.classList.add("noting"); },
+              blur: () => { clearTimeout(body.__noteT); body.__noteT = setTimeout(() => body.classList.remove("noting"), 120); } } }),
+            h("button", { type: "button", class: "tx-sub on", on: { mousedown: e => e.preventDefault(), click: addPerson } }, "Add"),
+            h("button", { type: "button", class: "tx-all-x", "aria-label": "Close", on: { mousedown: e => e.preventDefault(), click: () => { f.forNew = null; err.textContent = ""; body.classList.remove("noting"); draw(); } } }, icon("close", "ico sm")))
+            : h("div", { class: "for-list", role: "group", "aria-label": "Who was it for?", on: { scroll: e => { forX = e.currentTarget.scrollLeft; } } },
+              who(!fp, h("i", null, icon("user", "ico sm")), "Me", () => setFor(null)),
+              list.map(p => { const c = pColor(p, all.indexOf(p)); return who(!!fp && fp.id === p.id, withPhoto(h("i", null, pMark(p)), p), document.createTextNode(p.name), () => setFor(p.id), c); }),
+              who(false, h("i", null, icon("plus", "ico sm")), "New", () => { f.forNew = ""; draw(); const n = document.getElementById("f-forp"); if (n) n.focus(); })),
+          fp && f.forNew == null ? h("div", { class: "tx-type small" }, mode("all", "All of it"), mode("half", "Half"), mode("part", "A part")) : null,
+          forPart ? h("div", { class: "chg-row chg-f on" }, h("span", { class: "chg-k" }, "Their part"), h("span", { class: "chg-in" }, h("span", { class: "chg-cur" }, curSymbol(cur)), forEl = h("span", { class: "chg-v num" }))) : null,
+          f.forNew == null ? forSum : null);
+        const fl = panelEl.querySelector(".for-list");
+        if (fl) requestAnimationFrame(() => { fl.scrollLeft = forX; });
       } else if (panel !== "cats") panel = "none";
 
       const adj = !x && f.adjust ? acc(f.account) : null;
@@ -11014,14 +11087,19 @@
         h("button", { type: "button", class: "xf-swap", "aria-label": "Swap accounts", disabled: !to, on: { click: () => { if (!to) return; const t = f.account; f.account = f.to; f.to = t; f.toTouched = false; f.toAmount = ""; panel = "none"; draw(); } } }, icon("swap", "ico sm")),
         xfRow("to", to, "To", xf.to),
         cross ? h("label", { class: "xf-recv" }, h("span", { class: "xf-recv-t" }, h("span", null, "Receives"), h("small", { class: "num" }, `1 ${cur} = ${fmt(convert(1, cur, to.currency), to.currency, { show: true })}`)), h("span", { class: "xf-recv-in" }, h("span", { class: "xf-cur" }, curSymbol(to.currency)), toInput)) : null) : null;
-      const repeatChip = !x && !adj && (f.kind === "expense" || f.kind === "income")
+      const repeatChip = !x && !adj && !f.forId && (f.kind === "expense" || f.kind === "income")
         ? h("button", { type: "button", class: "tx-chip tx-rep" + (f.repeat ? " on" : ""), "aria-pressed": String(f.repeat), "aria-label": "Every month", title: "Every month", on: { click: () => { f.repeat = !f.repeat; f.repeatTouched = true; draw(); if (f.repeat) toast("Repeats every month on this day."); } } }, icon("repeat", "ico sm"), f.repeat ? h("span", null, "Monthly") : null)
         : null;
+      const chgChip = () => h("button", { type: "button", class: "tx-chip tx-rep tx-chg" + (panel === "chg" || chgOf(a) ? " on" : ""), "aria-expanded": String(panel === "chg"), "aria-label": "Change back", title: "Change back", on: { click: () => { f.chgField = panel !== "chg" && parseAmt(f.amount) ? "same" : null; open("chg"); } } }, icon("coin", "ico sm"));
+      const forP = forPerson();
+      const forRow = forOn() ? h("div", { class: "tx-metas for-row" },
+        h("button", { type: "button", class: "tx-chip for-chip" + (forP ? " has" : ""), "aria-expanded": String(panel === "for"), on: { click: () => { f.forNew = null; open("for"); } } }, icon("user", "ico sm"), h("span", null, forP ? document.createTextNode(`${tr("For")} ${forP.name}`) : "For me"), icon("down", "ico sm")),
+        repeatChip, chgOn() ? chgChip() : null) : null;
       const metas = xf ? h("div", { class: "tx-metas" }, chip("date", icon("cal", "ico sm"), dateText)) : h("div", { class: "tx-metas" },
         chip("acc", accDot(a), `${f.kind === "income" || (isLoan && !loanOut()) ? "Into" : "From"} ${a.name}`),
         chip("date", icon("cal", "ico sm"), dateText),
-        repeatChip,
-        chgOn() ? h("button", { type: "button", class: "tx-chip tx-rep tx-chg" + (panel === "chg" || chgOf(a) ? " on" : ""), "aria-expanded": String(panel === "chg"), "aria-label": "Change back", title: "Change back", on: { click: () => { f.chgField = panel !== "chg" && parseAmt(f.amount) ? "same" : null; open("chg"); } } }, icon("coin", "ico sm")) : null);
+        forOn() ? null : repeatChip,
+        forOn() || !chgOn() ? null : chgChip());
 
       // One screen: categories (or people) always visible right above the number pad, tap any to switch.
       const pulse = () => { saveBtn.classList.remove("ready"); void saveBtn.offsetWidth; saveBtn.classList.add("ready"); };
@@ -11138,7 +11216,7 @@
       })();
 
       const orbC = selOrb();
-      const hero = h("div", { class: "tx-hero" + (xf ? " xfer" : ""), style: { "--orb": orbC } }, h("span", { class: "tx-orb", "aria-hidden": "true" }), h("div", { class: "tx-amount", on: { click: () => { if (panel === "chg" && f.chgField) { f.chgField = null; draw(); } else if (panel !== "none" && panel !== "chg") { panel = "none"; draw(); } } } }, display, preview), xf ? null : afterEl, xfBox, metas);
+      const hero = h("div", { class: "tx-hero" + (xf ? " xfer" : ""), style: { "--orb": orbC } }, h("span", { class: "tx-orb", "aria-hidden": "true" }), h("div", { class: "tx-amount", on: { click: () => { if (panel === "chg" && f.chgField) { f.chgField = null; draw(); } else if (panel !== "none" && panel !== "chg") { panel = "none"; draw(); } } } }, display, preview), xf ? null : afterEl, xfBox, metas, forRow);
       heroEl = hero;
       const sh = body.closest(".sheet");
       if (sh) sh.dataset.tk = f.kind;
@@ -11146,11 +11224,11 @@
         h("div", { class: "hhead tx-head" }, top, menu, hero),
         look,
         panelEl ? h("div", { class: "panel list inline" }, panelEl) : null,
-        allPanel || panel === "chg" ? null : strip,
-        allPanel || panel === "chg" ? null : subRow,
+        allPanel || panel === "chg" || panel === "for" ? null : strip,
+        allPanel || panel === "chg" || panel === "for" ? null : subRow,
         loanMode,
-        allPanel || newPerson || panel === "chg" ? null : noteRow,
-        allPanel || newPerson || panel === "chg" ? null : sugs,
+        allPanel || newPerson || panel === "chg" || panel === "for" ? null : noteRow,
+        allPanel || newPerson || panel === "chg" || panel === "for" ? null : sugs,
         scanning ? h("small", { class: "hint" }, "Reading the receipt…") : null,
         err,
         allPanel || newPerson || h("div", { class: "panel tx-pad" }, pad)
@@ -11168,10 +11246,10 @@
       const a = acc(f.account);
       const amount = parseAmt(f.amount);
       if (!amount) { panel = "none"; f.adding = false; draw(); fail(null, "Type the amount on the number pad first.", body.querySelector(".amount-display")); return; }
-      if ((f.kind === "expense" || f.kind === "income") && !f.category) { attn = true; catQ = ""; panel = "cats"; draw(); return; }
+      if ((f.kind === "expense" || f.kind === "income") && !f.category && !forAll(a)) { attn = true; catQ = ""; panel = "cats"; draw(); return; }
       if (f.kind === "loan" && !loanPerson()) { attn = true; draw(); fail(err, "Pick who it's with.", body.querySelector(".tx-strip")); return; }
       if (!DATE_RE.test(f.date)) { fail(err, "Pick a date."); return; }
-      if (noteRule(f) && !x && f.kind !== "transfer" && !f.note.trim()) { fail(err, f.adjust ? (f.kind === "income" ? "Write where this money came from." : "Write what this money was used for.") : "Write a short note so you remember what it was."); const n = document.getElementById("f-note"); if (n) n.focus(); return; }
+      if (noteRule(f) && !x && f.kind !== "transfer" && !f.note.trim()) { if (!document.getElementById("f-note")) { panel = "none"; draw(); } fail(err, f.adjust ? (f.kind === "income" ? "Write where this money came from." : "Write what this money was used for.") : "Write a short note so you remember what it was."); const n = document.getElementById("f-note"); if (n) n.focus(); return; }
       if (f.adjust && !x && !f.category) { attn = true; draw(); fail(err, f.kind === "income" ? "Pick what kind of money this is." : "Pick what it was spent on."); return; }
       if (f.kind === "loan") {
         const p = loanPerson();
@@ -11196,10 +11274,12 @@
         if (!to || to.id === a.id) { fail(err, "Pick a different account to move money to."); return; }
         toAmount = to.currency === a.currency ? amount : parseAmt(f.toAmount);
         if (!toAmount) { fail(err, `Enter how much ${to.name} receives.`); return; }
-      } else if (!f.category) return;
+      } else if (!f.category && !forAll(a)) return;
       const chg = chgOf(a);
       const cost = chg ? roundCur(amount - chg.same - chg.otherVal, a.currency) : amount;
       if (!(cost > 0)) { panel = "chg"; draw(); fail(err, "The change is more than what you paid."); return; }
+      const fs = forSplit(a);
+      if (fs && fs.bad) { panel = "for"; draw(); fail(err, fs.bad); return; }
       let receiptNote = null;
       if (f.blob && f.kind !== "transfer") {
         if (!navigator.onLine) receiptNote = "Saved without the photo. Connect to the internet to attach it.";
@@ -11217,7 +11297,7 @@
       const sameRate = x && x.currency === a.currency && Number(x.rate) > 0;
       const salM = !x && !f.adjust && f.salRule ? salaryMatch(f, a, roundCur(amount, a.currency)) : null;
       const salR = salM && salM.id === f.salRule ? salM : null;
-      const row = {
+      let row = {
         id: x ? x.id : salR ? `${salR.id}@${salR.next_on}` : newId(),
         kind: f.kind, amount: roundCur(cost, a.currency), currency: a.currency,
         rate: sameRate ? Number(x.rate) : rateOf(a.currency),
@@ -11232,25 +11312,36 @@
         rule_id: x ? x.rule_id || null : salR ? salR.id : null,
         created_at: x ? x.created_at : new Date().toISOString()
       };
+      let loan = null, loanTx = null;
+      if (fs) {
+        const c = cat(f.category), lid = linkOf(fs.p) ? sharedId() : newId(), note = row.note || (c ? tr(c.name) : null);
+        loan = { id: lid, person_id: fs.p.id, amount: roundCur(convert(fs.theirs, a.currency, fs.p.currency), fs.p.currency) * (owesMe(fs.p) ? 1 : -1), note, occurred_on: row.occurred_on, created_at: row.created_at };
+        if (!loan.amount) return fail(err, "That amount is too small to record.");
+        loanTx = { ...row, id: `ln-${lid}`, kind: "loan_out", amount: fs.theirs, category_id: null, sub: null, note, receipt: fs.mine < 0.005 ? row.receipt : null, rule_id: null };
+        row = fs.mine < 0.005 ? loanTx : { ...row, amount: fs.mine };
+      }
       const items = [];
       if (salR) items.push({ t: "rules", r: { ...salR, next_on: nextMonthDay(salR.next_on, salR.day) } });
-      else if (f.repeat && !x && f.kind !== "transfer") {
+      else if (f.repeat && !x && !fs && f.kind !== "transfer") {
         const day = Math.min(28, Number(f.date.slice(8)) || 1);
         const ruleId = newId();
         row.rule_id = ruleId;
         items.push({ t: "rules", r: { id: ruleId, kind: f.kind, amount: row.amount, currency: row.currency, account_id: row.account_id, category_id: row.category_id, sub: row.sub, note: row.note, day, next_on: nextMonthDay(f.date, day), active: true } });
       }
       items.unshift({ t: "transactions", r: row });
+      if (loanTx && loanTx !== row) items.push({ t: "transactions", r: loanTx });
       const chgRow = chg && chg.oa ? { id: `${row.id}~chg`, kind: "transfer", amount: roundCur(chg.otherVal, a.currency), currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: chg.oa.id, to_amount: roundCur(chg.other, chg.oa.currency), category_id: null, note: (row.note ? `Change · ${row.note}` : "Change").slice(0, 200), occurred_on: row.occurred_on, rule_id: null, receipt: null, created_at: row.created_at } : null;
       if (chgRow) items.push({ t: "transactions", r: chgRow });
       const paidBill = !x && f.bill ? S.data.rules.get(f.bill) : null;
       if (paidBill && DATE_RE.test(paidBill.next_on)) items.push({ t: "rules", r: { ...paidBill, next_on: nextMonthDay(paidBill.next_on, paidBill.day) } });
       store.set("lastAcc:" + f.kind, a.id);
-      const before = f.kind === "expense" ? budgetState(row.category_id) : null;
+      const before = row.kind === "expense" ? budgetState(row.category_id) : null;
       const inMonth = monthOf(row.occurred_on) === thisMonth();
       const safeBefore = inMonth ? safeToSpend() : null;
       const planBefore = inMonth ? planFor(thisMonth()) : null;
-      putMany(items);
+      const forNet = fs ? netMine(fs.p, (loanBalances().get(fs.p.id) || 0) + loan.amount) : 0;
+      if (loan) { track("add", "expense_for"); saveLoan(fs.p, loan, items); }
+      else putMany(items);
       closeSheet();
       const after = before ? budgetState(row.category_id) : null;
       const crossed = after && after.c
@@ -11263,12 +11354,17 @@
         if (crossed || overPlan) return toast(crossed || overPlan, "error");
         return toast(x ? "Entry updated." : `${{ expense: "Expense", income: "Income", transfer: "Transfer" }[f.kind]} saved · ${fmt(row.amount, row.currency, { show: true })}`);
       }
+      const forText = !fs ? null : Math.abs(forNet) < 0.005 ? `You and ${fs.p.name} are settled.` : `${forNet > 0 ? `${fs.p.name} ${tr("owes you")}` : `${tr("You owe")} ${fs.p.name}`} ${fmt(Math.abs(forNet), fs.p.currency, { show: true })}`;
       const undoItems = [{ t: "transactions", r: row, del: true }];
+      if (loan) {
+        if (loanTx !== row) undoItems.push({ t: "transactions", r: loanTx, del: true });
+        undoItems.push({ t: "loan_entries", r: loan, del: true });
+      }
       if (chgRow) undoItems.push({ t: "transactions", r: chgRow, del: true });
       if (salR) { undoItems.push({ t: "rules", r: salR }); track("add", "salary_early_add"); }
       else for (const it of items) if (it.t === "rules" && it.r.id === row.rule_id) undoItems.push({ t: "rules", r: it.r, del: true });
       if (paidBill) undoItems.push({ t: "rules", r: paidBill });
-      saveIsland({ row, before, after, crossed, overPlan, safeBefore, safeAfter: inMonth ? safeToSpend() : null, planBefore, planAfter: inMonth ? planFor(thisMonth()) : null, undoItems });
+      saveIsland({ row, forText, forName: loanTx === row && fs ? fs.p.name : null, noUndo: !!(fs && linkOf(fs.p)), before, after, crossed, overPlan, safeBefore, safeAfter: inMonth ? safeToSpend() : null, planBefore, planAfter: inMonth ? planFor(thisMonth()) : null, undoItems });
     });
 
     draw();
