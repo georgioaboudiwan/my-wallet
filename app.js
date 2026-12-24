@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.142.0";
+  const VERSION = "3.142.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -4269,6 +4269,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.142.1", items: [
+      ["", "Fix: chosen person on Add", "The For chip with a person is white with colored text when its list is closed (it was red on red). The number pad keys are lower when the For me row and subcategories or note suggestions show, so 0 and delete stay on screen."]
+    ] },
     { v: "3.142.0", items: [
       ["", "Expense for someone", "Add, Spent: a For me chip on a second row with Repeat and Change back. It picks one person (or a new one) and All of it, Half or A part. Saves the own part as the expense and their part as a loan entry plus its ln- loan_out transaction, in one go, so the account moves by the full amount once. All of it needs no category and saves no expense. Without a note, the category name is used on the loan. New entries only; off for bills, repeats and balance changes. Undo removes every part, except for people linked in both apps, who get no Undo. Deleting a loan entry also removes its receipt and change back."]
     ] },
@@ -10951,6 +10954,7 @@
         if (v && cross && !f.toTouched) { const d = curDec(to.currency), n = convertFor(v, cur, to.currency); f.toAmount = d ? n.toFixed(d) : String(n); toInput.value = f.toAmount; }
         const conv = !v || cur === mainCur() ? "" : `≈ ${money(toMain(v, cur), { show: true })}`;
         preview.textContent = conv || "\u00a0";
+        preview.classList.toggle("none", !conv);
         if (xf) {
           const fb = baseBal(a.id);
           xf.from.replaceChildren(fmt(fb, cur, { show: true }), ...(v ? [h("i", null, " → "), h("b", { class: fb - v < 0 ? "neg" : "" }, fmt(fb - v, cur, { show: true }))] : []));
