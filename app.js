@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.142.2";
+  const VERSION = "3.142.3";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -2939,10 +2939,19 @@
     a.onfinish = () => sp.remove();
   }, { passive: true });
 
+  function showNote() {
+    const n = document.activeElement;
+    if (!n || n.id !== "f-note") return;
+    const row = n.closest(".tx-note"), box = n.closest(".sheet-body");
+    if (!row || !box) return;
+    const a = row.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (a.bottom > b.bottom - 8) box.scrollTop += a.bottom - b.bottom + 8;
+    else if (a.top < b.top + 8) box.scrollTop -= b.top + 8 - a.top;
+  }
   if (window.visualViewport) {
     const vv = window.visualViewport, de = document.documentElement;
     let vr = 0;
-    const upd = () => { vr = 0; const kb = innerHeight - vv.height > 120; de.style.setProperty("--vvh", vv.height + "px"); de.style.setProperty("--vvt", vv.offsetTop + "px"); const was = de.classList.contains("kb"); de.classList.toggle("kb", kb); if (was && !kb) setTimeout(settleView, 60); };
+    const upd = () => { vr = 0; const kb = innerHeight - vv.height > 120; de.style.setProperty("--vvh", vv.height + "px"); de.style.setProperty("--vvt", vv.offsetTop + "px"); const was = de.classList.contains("kb"); de.classList.toggle("kb", kb); de.classList.toggle("kb-low", kb && vv.height < 400); if (kb) showNote(); if (was && !kb) setTimeout(settleView, 60); };
     const q = () => { if (!vr) vr = requestAnimationFrame(upd); };
     vv.addEventListener("resize", q); vv.addEventListener("scroll", q); upd();
   }
@@ -4269,6 +4278,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.142.3", items: [
+      ["", "Fix: the note was hidden behind the keyboard on Add", "Since the For me row, the note box could sit below the visible part of the sheet while typing. With the keyboard open the type tabs, the For me row and subcategories step away, on small screens the categories too, the amount gets smaller, and the sheet always scrolls to the note."]
+    ] },
     { v: "3.142.2", items: [
       ["", "Fix: null on the loan entry screen", "Editing a loan entry without a receipt showed the word null above the buttons. The currency mark on the selected account is readable."]
     ] },
@@ -11200,7 +11212,7 @@
       const noteRow = h("label", { class: "tx-note" + (needNote && !f.note.trim() ? " need" : "") }, icon("note", "ico sm"),
         h("input", { id: "f-note", class: "note-input", maxlength: "200", autocomplete: "off", enterkeyhint: "done", placeholder: needNote ? tr(noteHint) : `${tr(noteHint)} ${tr("(optional)")}`, value: f.note, "aria-label": "Note",
           on: { input: e => { f.note = e.target.value; if (f.note.trim()) err.textContent = ""; e.target.parentNode.classList.toggle("need", needNote && !f.note.trim()); refresh(); }, keydown: e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } },
-            focus: () => { clearTimeout(body.__noteT); if (panel !== "none") { panel = "none"; draw(); } body.classList.add("noting"); },
+            focus: () => { clearTimeout(body.__noteT); if (panel !== "none") { panel = "none"; draw(); } body.classList.add("noting"); requestAnimationFrame(showNote); },
             blur: () => { clearTimeout(body.__noteT); body.__noteT = setTimeout(() => body.classList.remove("noting"), 120); } } }),
         camBtn, scanInput, receiptInput);
       const sugs = (() => {

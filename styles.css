@@ -4646,3 +4646,9 @@ body:has(.start) { background: #11182e; }
 @media (max-height: 900px) { .sheet.fill .txn[data-step="amt"]:has(.for-row):has(.tx-subs, .tx-sugs) .tx-pad .keypad { min-height: 0; grid-template-rows: repeat(4, minmax(0, auto)); } }
 @media (max-height: 700px) { .sheet.fill .txn[data-step="amt"]:has(.for-row) .tx-pad .keypad { min-height: 0; grid-template-rows: repeat(4, minmax(0, auto)); } }
 .tone-sheet .chips .chip[aria-pressed="true"] .chip-cur { background: rgb(255 255 255 / .22); color: #fff; }
+html.kb .txn.noting .tx-head > .tx-type, html.kb .txn.noting .tx-hero .tx-metas.for-row { display: none !important; }
+html.kb-low .txn.noting .tx-strip, html.kb .txn.noting .tx-subs:not(:has(input)) { display: none !important; }
+html.kb .txn[data-step="amt"].noting .tx-hero { padding-block: 0 4px !important; gap: 0 !important; }
+html.kb .txn[data-step="amt"].noting .tx-hero .amount-display { min-height: 44px !important; padding: 0 !important; }
+html.kb .txn[data-step="amt"].noting .tx-hero .amount-display .val { font-size: 34px !important; }
+html.kb .txn[data-step="amt"].noting { gap: 8px !important; }
