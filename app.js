@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.143.0";
+  const VERSION = "3.143.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -4381,6 +4381,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.143.1", items: [
+      ["", "Fix: Lebanese lira in French", "The gold lira words (3.140.1) added a second \"Lebanese lira\" key that renamed the currency to Livre or libanaise everywhere in French. Removed it; the currency and the gold coin are both Livre libanaise, like the other coins in the list."]
+    ] },
     { v: "3.143.0", items: [
       ["", "Currency lens", "lensed(el, n, cur) sets data-lens=\"n|CUR\". A capture click listener on document opens a fixed glass bubble (.cur-lens) under the amount with it in usedCurrencies() except its own (main first, max 5; USD/EUR/GBP when only one currency is used), and a foot with Today's rates, the ratesAt date, or Some rates are set by you. It stops the click so a parent button does not fire; not when amounts are hidden. Closes on any tap, scroll, resize, Escape or when its amount leaves the page. Marked: Home balance (both Home styles, Money box, Everything you own, Investments), person hero, and toneSheet heroes with hero.lens (delete entry, goal, bill, change balance, edit account, monthly entry)."],
       ["", "Price in hours", "Add, Spent: a white glass chip in the preview line with the amount in hours of work (min, h min, days of wk/5 hours, weeks, months). hourPay(): fixed income when the income mode is Every month, else the average logged income of the last 3 months, else this month's, divided by workWeek()*52/12. workWeek setting (Off, 20 to 60 h, default 40) in Settings, When you add an entry. Not for loans, transfers or balance changes."],
