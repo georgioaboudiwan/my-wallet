@@ -4670,3 +4670,15 @@ html.kb .txn[data-step="amt"].noting { gap: 8px !important; }
 /* Price in hours (3.143.0) */
 .work-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; background: rgb(255 255 255 / .16); border: 1px solid rgb(255 255 255 / .3); box-shadow: inset 0 1px 0 rgb(255 255 255 / .18); color: #fff; font: 600 12.5px var(--ui); white-space: nowrap; }
 .work-chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #f6d27a; box-shadow: 0 0 6px rgb(246 210 122 / .8); }
+
+/* Gio 3.144.0: rich answers, follow-ups, streaming */
+.ai-msg.rich { display: grid; gap: 7px; white-space: normal; }
+.ai-msg.rich p { margin: 0; }
+.ai-msg.rich b { font-weight: 750; }
+.ai-ul { display: grid; gap: 5px; margin: 0; padding: 0 0 0 4px; list-style: none; }
+.ai-ul li { position: relative; padding-left: 16px; }
+.ai-ul li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--h2, var(--accent)); }
+.ai-msg.live { animation: none; }
+.ai-done.off { color: var(--muted); }
+.gio-next { justify-self: start; max-width: 100%; animation: gioIn .3s var(--ease); }
+.gio-next .gio-chip { min-height: 40px; padding: 8px 14px; font-size: 14px; text-align: start; line-height: 1.3; }

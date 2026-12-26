@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.143.1";
+  const VERSION = "3.144.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -4381,6 +4381,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.144.0", items: [
+      ["", "Gio streams, acts and remembers", "Gio is called with fetch and stream: true; the assistant function forwards Groq's stream as SSE ({t} pieces, then {done, text, actions, follow, left}). gioVisible() hides ADD and NEXT lines while text arrives. Old app versions still get the JSON reply (first old-type action only). Actions: one ADD line each, up to 8, types expense, income, gave, got, transfer (Move it when same currency and under 1,000 USD, else Review and save), bill (opens the bill ready to pay) and goal (adds to saved with Undo; linked goals open a transfer). Each answer ends with NEXT: 2 or 3 follow-ups shown as chips. gioRich() renders - lists and **bold** as nodes. The chat is kept per user as gioChat for the day. Context adds safe to spend, spent today, the forecast, budget pace, repeating payments not set to repeat and all bills; the cap is 24,000 characters."]
+    ] },
     { v: "3.143.1", items: [
       ["", "Fix: Lebanese lira in French", "The gold lira words (3.140.1) added a second \"Lebanese lira\" key that renamed the currency to Livre or libanaise everywhere in French. Removed it; the currency and the gold coin are both Livre libanaise, like the other coins in the list."]
     ] },
@@ -4983,6 +4986,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.144.0", items: [
+      ["star", "A smarter Gio", "Answers appear as Gio writes them, with questions you can tap next. Say several things at once, like coffee 5 and taxi 10, or ask Gio to move money, pay a bill or add to a goal. The chat stays until the end of the day."]
+    ] },
     { v: "3.143.0", items: [
       ["globe", "Tap an amount, see it in other currencies", "Tap your balance on Home, or the big amount at the top of an account, a person, a bill or a goal. A bubble shows it in your other currencies at today's rate."],
       ["work", "What it costs in hours", "When you type an expense, a small chip shows how many hours of work it costs, from the income you log. Set your work week or turn it off in Settings, When you add an entry."],
@@ -5430,7 +5436,7 @@
     TOUR.timer = setTimeout(attempt, 900);
   }
 
-  const AI = { msgs: [], busy: false };
+  const AI = { msgs: [], busy: false, live: "" };
   function aiContext(q) {
     const m = thisMonth(), s = monthStats(m), ps = monthStats(shiftMonth(m, -1));
     const M = v => fmt(v, mainCur(), { show: true });
@@ -5440,6 +5446,19 @@
     L.push(`This month (${monthName(m)}): spent ${M(s.spent)}${s.loanOut ? ` (incl. ${M(s.loanOut)} given to people)` : ""}, came in ${M(s.income)}${s.loanIn ? ` (incl. ${M(s.loanIn)} from people)` : ""}, left over ${M(s.income - s.spent)}. Last month spent ${M(ps.spent)}, came in ${M(ps.income)}.`);
     const plan = planFor(m);
     if (plan.base > 0) L.push(`Month plan: ${M(plan.base)}, ${M(plan.base - s.spent)} left.`);
+    const safe = safeToSpend();
+    if (safe) L.push(safe.left >= 0 ? `Safe to spend: ${M(safe.perDay)} a day for the next ${safe.daysLeft} days (${M(safe.left)} left in the spending part of the plan).` : `Over the spending part of the plan by ${M(-safe.left)}, with ${safe.daysLeft} days to go.`);
+    const spentToday = rows("transactions").filter(x => x.kind === "expense" && x.occurred_on === today()).reduce((t, x) => t + txMain(x), 0);
+    L.push(`Spent today: ${M(spentToday)}.`);
+    const fc = forecastData();
+    if (fc && fc.last) L.push(`Month-end forecast (from usual daily spending of about ${M(fc.daily)}, bills, repeating entries, salary and loans with a due date): balance now ${M(fc.now)}, about ${M(fc.last.v)} on ${fc.end}; lowest ${M(fc.low.v)} on ${fc.low.d}${fc.firstNeg ? `; goes below zero on ${fc.firstNeg.d}` : "; never below zero"}.`);
+    const gone = Math.round(Math.min(1, dayNo() / daysInMonth(m)) * 100);
+    const paced = rows("categories").filter(c => Number(c.budget) > 0 && c.kind === "expense").map(c => { const v = s.byCat.get(c.id) || 0, pct = Math.round(v / Number(c.budget) * 100); return `${tr(c.name)} ${pct}% used${pct > gone + 10 ? " (ahead of pace)" : ""}`; });
+    if (paced.length) L.push(`Budget pace (${gone}% of the month gone): ${paced.join("; ")}.`);
+    const reps = findRepeating().slice(0, 8);
+    if (reps.length) L.push("Repeating payments found that are not set to repeat: " + reps.map(r => `${r.note} about ${M(r.monthly)} a month (${r.count} months)`).join("; ") + ".");
+    const handBills = rows("rules").filter(r => isBill(r) && acc(r.account_id) && DATE_RE.test(r.next_on)).sort((a, b) => a.next_on.localeCompare(b.next_on)).slice(0, 15);
+    if (handBills.length) L.push("Bills: " + handBills.map(r => `${r.note || "Bill"} ${fmt(Number(r.amount), r.currency, { show: true })} next on ${r.next_on}${r.active ? " (added automatically)" : " (paid by hand)"}`).join("; ") + ".");
     const cats = [...s.byCat].filter(e => e[1] > 0).sort((p, q) => q[1] - p[1]).slice(0, 15);
     if (cats.length) L.push("Spending by category this month: " + cats.map(([id, v]) => { const c = cat(id); const b = c && Number(c.budget) > 0 ? ` of budget ${M(Number(c.budget))}` : ""; return `${c ? tr(c.name) : "Uncategorized"} ${M(v)}${b}`; }).join("; ") + ".");
     const bal = balances();
@@ -5500,7 +5519,7 @@
     }
     if (accs.length) L.push("Account names: " + accs.map(a => a.name).join(", ") + ".");
     if (rows("people").length) L.push("People: " + rows("people").map(p => p.name).join(", ") + ".");
-    return L.join("\n").slice(0, 15800);
+    return L.join("\n").slice(0, 23800);
   }
   const byName = (list, name, label) => { const n = String(name || "").trim().toLowerCase(); if (!n) return null; return list.find(o => label(o).toLowerCase() === n) || list.find(o => label(o).toLowerCase().includes(n) || n.includes(label(o).toLowerCase())) || null; };
   function aiPreset(a) {
@@ -5550,10 +5569,148 @@
         h("span", { class: "dot", style: { background: c ? c.color : pr.kind === "loan" ? "#a82f60" : plus ? "#0e8257" : "#c23a3a" } }, c ? catGlyph(c, "ico sm") : icon(pr.kind === "loan" ? "people" : plus ? "up" : "down", "ico sm")),
         h("span", { class: "ai-act-main" }, h("strong", null, what), h("small", null, [pr.note, ac ? ac.name : null, pr.date === today() ? tr("Today") : dayLabel(pr.date)].filter(Boolean).join(" · "))),
         h("b", { class: "num" }, `${plus ? "+" : "−"}${fmt(Number(pr.amount), ac ? ac.currency : (a.currency || mainCur()), { show: true })}`)),
-      row ? h("div", { class: "ai-act-btns" }, h("span", { class: "ai-done" }, icon("check", "ico sm"), h("span", null, "Added")), h("button", { type: "button", class: "ai-b", on: { click: undo } }, "Undo"))
+      row && !S.data.transactions.has(row.id) ? h("div", { class: "ai-act-btns" }, h("span", { class: "ai-done off" }, h("span", null, "Removed")))
+        : row ? h("div", { class: "ai-act-btns" }, h("span", { class: "ai-done" }, icon("check", "ico sm"), h("span", null, "Added")), h("button", { type: "button", class: "ai-b", on: { click: undo } }, "Undo"))
         : gioReady(pr) ? h("div", { class: "ai-act-btns" }, h("button", { type: "button", class: "ai-b main", on: { click: () => { if (!mm.row) { gioAdd(mm, pr); redraw(); } } } }, "Add it"), h("button", { type: "button", class: "ai-b", on: { click: edit } }, "Edit"))
         : h("div", { class: "ai-act-btns" }, h("button", { type: "button", class: "ai-b main", on: { click: edit } }, "Review and save")));
   }
+  const actCard = (dotColor, ic, title, sub, amount, btns) => h("div", { class: "ai-msg assistant ai-act" },
+    h("div", { class: "ai-act-top" }, h("span", { class: "dot", style: { background: dotColor } }, icon(ic, "ico sm")),
+      h("span", { class: "ai-act-main" }, h("strong", null, title), sub ? h("small", null, sub) : null),
+      amount ? h("b", { class: "num" }, document.createTextNode(amount)) : null),
+    h("div", { class: "ai-act-btns" }, btns));
+  const actDone = (label, undo) => [h("span", { class: "ai-done" }, icon("check", "ico sm"), h("span", null, label)), undo ? h("button", { type: "button", class: "ai-b", on: { click: undo } }, "Undo") : null];
+  const gioLater = fn => { closeSheet(); setTimeout(fn, 320); };
+  function aiTransferCard(sub, redraw) {
+    const a = sub.action, accounts = rows("accounts").filter(o => !o.archived).sort(bySort), cur = a.currency || mainCur();
+    let from = byName(accounts, a.account, o => o.name), to = byName(accounts, a.to, o => o.name);
+    if (!from) from = accounts.find(o => o.currency === cur && o.id !== (to && to.id) && o.kind !== "savings") || accounts.find(o => o.id !== (to && to.id));
+    if (to && from && to.id === from.id) to = null;
+    const amt = from ? roundCur(from.currency !== cur ? convert(a.amount, cur, from.currency) : a.amount, from.currency) : a.amount;
+    const date = DATE_RE.test(a.date || "") && a.date <= today() ? a.date : today();
+    const title = `${from ? from.name : tr("Pick an account")} → ${to ? to.name : tr("Pick an account")}`;
+    const subLine = [a.note, date === today() ? tr("Today") : tr(dayLabel(date))].filter(Boolean).join(" · ");
+    const shown = fmt(amt, from ? from.currency : cur, { show: true });
+    const review = () => { track("add", "gio_review"); gioLater(() => txnSheet(null, { kind: "transfer", amount: String(amt), account: from ? from.id : null, to: to ? to.id : null, note: a.note || "", date })); };
+    const row = sub.row;
+    if (row && !S.data.transactions.has(row.id)) return actCard("#3b74d0", "swap", title, subLine, shown, h("span", { class: "ai-done off" }, h("span", null, "Removed")));
+    if (row) return actCard("#3b74d0", "swap", title, subLine, shown, actDone("Moved", () => { putMany([{ t: "transactions", r: { ...(S.data.transactions.get(row.id) || row), deleted_at: new Date().toISOString() } }]); sub.row = null; toast("Entry removed."); redraw(); }));
+    const direct = from && to && to.currency === from.currency && amt > 0 && convert(amt, from.currency, "USD") < 1000;
+    const move = () => {
+      if (sub.row) return;
+      const r = { id: newId(), kind: "transfer", amount: amt, currency: from.currency, rate: rateOf(from.currency), account_id: from.id, to_account_id: to.id, to_amount: amt, category_id: null, sub: null, note: String(a.note || "").trim().slice(0, 200) || null, occurred_on: date, receipt: null, rule_id: null, created_at: new Date().toISOString() };
+      putMany([{ t: "transactions", r }]);
+      sub.row = r; track("add", "gio_transfer"); redraw();
+    };
+    return actCard("#3b74d0", "swap", title, subLine, shown, direct
+      ? [h("button", { type: "button", class: "ai-b main", on: { click: move } }, "Move it"), h("button", { type: "button", class: "ai-b", on: { click: review } }, "Edit")]
+      : h("button", { type: "button", class: "ai-b main", on: { click: review } }, "Review and save"));
+  }
+  function aiBillCard(sub) {
+    const a = sub.action, r = byName(rows("rules").filter(isBill), a.bill, o => o.note || "");
+    if (!r) return actCard("#5a3fb8", "cal", tr("I couldn't find that bill"), a.bill || null, null, h("button", { type: "button", class: "ai-b", on: { click: () => gioLater(openBills) } }, "See your bills"));
+    const amount = a.amount > 0 ? roundCur(convert(a.amount, a.currency || r.currency, r.currency), r.currency) : Number(r.amount);
+    const subLine = [`${tr("Due")} ${tr(dayLabel(r.next_on))}`, (acc(r.account_id) || {}).name].filter(Boolean).join(" · ");
+    return actCard("#5a3fb8", "cal", r.note || tr("Bill"), subLine, fmt(amount, r.currency, { show: true }),
+      h("button", { type: "button", class: "ai-b main", on: { click: () => { track("add", "gio_bill"); gioLater(() => txnSheet(null, { kind: "expense", amount: String(amount), account: r.account_id, category: r.category_id, sub: r.sub || null, note: r.note || "", bill: r.id })); } } }, "Pay"));
+  }
+  function aiGoalCard(sub, redraw) {
+    const a = sub.action, goals = settings().goals || [], g = byName(goals, a.goal, o => o.name);
+    if (!g) return actCard("#17936a", "star", tr("I couldn't find that goal"), a.goal || null, null, h("button", { type: "button", class: "ai-b", on: { click: () => gioLater(() => goalSheet(null)) } }, "New goal"));
+    const v = roundCur(convert(a.amount, a.currency || mainCur(), mainCur()), mainCur());
+    const linked = goalAcc(g);
+    const subLine = `${tr("Saved so far")} ${money(goalSaved(g), { whole: true, show: true })} / ${money(g.target, { whole: true, show: true })}`;
+    const shown = `+${money(v, { show: true })}`;
+    if (sub.done) return actCard(g.color || "#17936a", "star", g.name, subLine, shown, actDone("Added", () => {
+      const cur = (settings().goals || []).find(x => x.id === g.id);
+      if (cur) saveGoals(settings().goals.map(x => x.id === g.id ? { ...x, saved: Math.max(0, x.saved - sub.done) } : x));
+      sub.done = 0; toast("Undone."); redraw();
+    }));
+    if (linked) {
+      const others = rows("accounts").filter(o => !o.archived && o.id !== linked.id), from = others.find(o => o.currency === linked.currency && o.kind !== "savings") || others[0];
+      return actCard(g.color || "#17936a", "star", g.name, subLine, shown, h("button", { type: "button", class: "ai-b main", on: { click: () => gioLater(() => txnSheet(null, { kind: "transfer", amount: String(roundCur(convert(v, mainCur(), from ? from.currency : linked.currency), from ? from.currency : linked.currency)), account: from ? from.id : null, to: linked.id, note: g.name })) } }, "Review and save"));
+    }
+    return actCard(g.color || "#17936a", "star", g.name, subLine, shown, h("button", { type: "button", class: "ai-b main", on: { click: () => {
+      if (sub.done || !(v > 0)) return;
+      saveGoals((settings().goals || []).map(x => x.id === g.id ? { ...x, saved: x.saved + v } : x));
+      sub.done = v; track("add", "gio_goal"); redraw();
+    } } }, "Add it"));
+  }
+  function aiCard(sub, redraw) {
+    const t = sub.action && sub.action.type;
+    return t === "transfer" ? aiTransferCard(sub, redraw) : t === "bill" ? aiBillCard(sub) : t === "goal" ? aiGoalCard(sub, redraw) : aiActionCard(sub, redraw);
+  }
+  // Gio's words: short paragraphs, "- " lists and **bold**, built as nodes (no HTML from the model).
+  function gioRich(text) {
+    const inline = t => t.split(/\*\*(.+?)\*\*/g).map((part, i) => i % 2 ? h("b", null, document.createTextNode(part)) : document.createTextNode(part));
+    const out = [];
+    let list = null;
+    for (const raw of String(text).replace(/^#+\s*/gm, "").split("\n")) {
+      const line = raw.trim();
+      const li = line.match(/^(?:[-•*]|\d+[.)])\s+(.+)$/);
+      if (li) { if (!list) { list = h("ul", { class: "ai-ul" }); out.push(list); } list.append(h("li", { dir: "auto" }, inline(li[1]))); continue; }
+      list = null;
+      if (line) out.push(h("p", { dir: "auto" }, inline(line)));
+    }
+    return out;
+  }
+  // While streaming, hide action lines, the NEXT line and a half-typed start of either.
+  const gioVisible = text => {
+    const lines = String(text).split("\n").filter(l => !/^\s*(ADD\s*\{|NEXT\s*:)/i.test(l));
+    const last = (lines[lines.length - 1] || "").trim().toUpperCase();
+    if (last && ("ADD".startsWith(last) || "NEXT:".startsWith(last) || /^ADD\b/.test(last))) lines.pop();
+    return lines.join("\n").replace(/ADD\s*\{[^}]*$/s, "").trim();
+  };
+  async function gioStream(body, onText) {
+    let tok = null;
+    try { const { data } = await sb.auth.getSession(); tok = data && data.session && data.session.access_token; } catch { }
+    if (!tok) return { err: "auth" };
+    let res;
+    try {
+      res = await fetch(`${CFG.supabaseUrl}/functions/v1/assistant`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}`, apikey: CFG.supabaseAnonKey }, body: JSON.stringify({ ...body, stream: true }) });
+    } catch { return { err: "busy" }; }
+    if (!res.ok || !/event-stream/.test(res.headers.get("content-type") || "")) {
+      let b = null;
+      try { b = await res.json(); } catch { }
+      if (res.ok && b && (b.reply || b.action)) return { reply: b.reply || "", actions: b.action ? [b.action] : [], follow: [] };
+      return { err: b && b.error ? b.error : "busy" };
+    }
+    let text = "", end = null, buf = "";
+    const handle = line => {
+      if (!line.startsWith("data:")) return;
+      let o; try { o = JSON.parse(line.slice(5)); } catch { return; }
+      if (typeof o.t === "string") { text += o.t; onText(text); }
+      if (o.done || o.error) end = o;
+    };
+    try {
+      if (res.body && res.body.getReader) {
+        const rd = res.body.getReader(), dec = new TextDecoder();
+        for (;;) {
+          const { value, done } = await rd.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let i;
+          while ((i = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (line) handle(line); }
+        }
+        if (buf.trim()) handle(buf.trim());
+      } else (await res.text()).split("\n").forEach(l => { if (l.trim()) handle(l.trim()); });
+    } catch { if (!end && !text) return { err: "busy" }; }
+    if (end && end.error) return { err: end.error };
+    if (!end) return gioVisible(text) ? { reply: gioVisible(text), actions: [], follow: [] } : { err: "busy" };
+    return { reply: String(end.text || ""), actions: Array.isArray(end.actions) ? end.actions : [], follow: Array.isArray(end.follow) ? end.follow.filter(q => typeof q === "string").slice(0, 3) : [] };
+  }
+  // The chat is kept on this phone for the day, so closing Gio or the app doesn't lose it.
+  const saveChat = () => store.set("gioChat", { day: today(), msgs: AI.msgs.filter(m => !m.err).slice(-40).map(({ role, content, acts, follow }) => ({ role, content, acts, follow })) });
+  const loadChat = () => {
+    if (AI.msgs.length || AI.busy) return;
+    const c = store.get("gioChat", null);
+    if (!c || c.day !== today() || !Array.isArray(c.msgs)) return;
+    AI.msgs = c.msgs.filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string").map(m => ({
+      role: m.role, content: m.content.slice(0, 4000),
+      acts: Array.isArray(m.acts) ? m.acts.filter(x => x && x.action && typeof x.action === "object").slice(0, 8) : undefined,
+      follow: Array.isArray(m.follow) ? m.follow.filter(q => typeof q === "string").slice(0, 3) : undefined
+    }));
+  };
   function gioBrief() {
     const m = thisMonth(), s = monthStats(m), out = [];
     const safe = safeToSpend();
@@ -5577,11 +5734,13 @@
     track("assistant");
     const list = h("div", { class: "ai-list", "aria-live": "polite" });
     const state = h("small", { class: "gio-state" });
-    const fresh = h("button", { type: "button", class: "gio-new", hidden: true, on: { click: () => { AI.msgs = []; paint(); } } }, "New chat");
+    const fresh = h("button", { type: "button", class: "gio-new", hidden: true, on: { click: () => { if (AI.busy) return; AI.msgs = []; saveChat(); paint(); } } }, "New chat");
     const input = h("textarea", { id: "ai-q", class: "ai-input", rows: "1", maxlength: "500", placeholder: "Ask, or say “coffee 5 dollars”…", autocomplete: "off", "aria-label": "Your question" });
     const send = h("button", { type: "submit", class: "ai-send", "aria-label": "Send" }, icon("up", "ico sm"));
     const form = h("form", { class: "ai-form", novalidate: true }, input, send);
-    const bubble = (role, text, cls = "") => h("div", { class: `ai-msg ${role} ${cls}` }, document.createTextNode(String(text).replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#+\s*/gm, "")));
+    const bubble = (role, text, cls = "") => role === "assistant" && !cls ? h("div", { class: "ai-msg assistant rich" }, gioRich(text)) : h("div", { class: `ai-msg ${role} ${cls}`, dir: "auto" }, document.createTextNode(String(text)));
+    const redraw = () => { saveChat(); paint(); };
+    let live = null;
     const chip = (label, fn) => h("button", { type: "button", class: "gio-chip", on: { click: fn } }, label);
     const guide = () => { closeSheet(); setTimeout(helpSheet, 300); };
     const paint = () => {
@@ -5600,8 +5759,21 @@
           h("div", { class: "gio-chips" }, chip("Where can I save money?", () => ask(tr("Where can I save money?"))), chip("Add 5 dollars for coffee", () => ask(tr("Add 5 dollars for coffee"))), chip("How the app works", guide)),
           h("p", { class: "gio-free" }, "Free · 30 questions a day"));
       }
-      for (const mm of AI.msgs) kids.push(mm.action ? aiActionCard(mm, paint) : bubble(mm.role, mm.content, mm.err ? "err" : ""));
-      if (AI.busy) kids.push(h("div", { class: "ai-msg assistant typing" }, h("i"), h("i"), h("i")));
+      AI.msgs.forEach((mm, i) => {
+        if (mm.acts && mm.acts.length) {
+          const words = gioVisible(mm.content);
+          if (words) kids.push(bubble("assistant", words));
+          mm.acts.forEach(sub => kids.push(aiCard(sub, redraw)));
+        } else kids.push(bubble(mm.role, mm.content, mm.err ? "err" : ""));
+        if (i === AI.msgs.length - 1 && !AI.busy && mm.role === "assistant" && !mm.err && mm.follow && mm.follow.length)
+          kids.push(h("div", { class: "gio-chips gio-next" }, mm.follow.map(q => h("button", { type: "button", class: "gio-chip", dir: "auto", on: { click: () => ask(q) } }, document.createTextNode(q)))));
+      });
+      live = null;
+      if (AI.busy) {
+        const shown = gioVisible(AI.live || "");
+        live = shown ? h("div", { class: "ai-msg assistant rich live" }, gioRich(shown)) : h("div", { class: "ai-msg assistant typing" }, h("i"), h("i"), h("i"));
+        kids.push(live);
+      }
       list.replaceChildren(...kids);
       list.classList.toggle("chat", !!chat);
       fresh.hidden = !AI.msgs.length;
@@ -5616,31 +5788,41 @@
       q = String(q || "").trim().slice(0, 500);
       if (!q || AI.busy) return;
       AI.msgs.push({ role: "user", content: q });
-      AI.busy = true; input.value = ""; paint();
-      let reply = null, err = null, action = null;
-      if (!navigator.onLine || !sb) err = "offline";
+      AI.busy = true; AI.live = ""; input.value = ""; input.style.height = ""; paint();
+      let out = null;
+      if (!navigator.onLine || !sb) out = { err: "offline" };
       else {
-        try {
-          const { data, error } = await sb.functions.invoke("assistant", { body: { lang: LANG, context: aiContext([...AI.msgs].reverse().find(x => x.role === "user")?.content), messages: AI.msgs.filter(x => !x.err).slice(-8).map(x => ({ role: x.role, content: x.content })) } });
-          if (error) {
-            let code = "busy";
-            try { const b = await error.context.json(); if (b && b.error) code = b.error; } catch { }
-            err = code;
-          } else if (data && data.action) action = data.action;
-          else reply = data && data.reply;
-        } catch { err = "busy"; }
+        let raf = 0;
+        const body = { lang: LANG, context: aiContext(q), messages: AI.msgs.filter(x => !x.err).slice(-8).map(x => ({ role: x.role, content: x.content })) };
+        out = await gioStream(body, text => {
+          AI.live = text;
+          if (raf) return;
+          raf = requestAnimationFrame(() => {
+            raf = 0;
+            if (!live || !live.isConnected) return;
+            const shown = gioVisible(AI.live);
+            if (!shown) return;
+            if (live.classList.contains("typing")) { const el = h("div", { class: "ai-msg assistant rich live" }); live.replaceWith(el); live = el; }
+            live.replaceChildren(...gioRich(shown));
+            const sb2 = list.closest(".sheet-body");
+            if (sb2 && sb2.scrollHeight - sb2.scrollTop - sb2.clientHeight < 160) sb2.scrollTop = sb2.scrollHeight;
+          });
+        });
       }
-      if (err && err !== "limit" && navigator.onLine) reportError("gio", `assistant ${err}`);
-      AI.busy = false;
-      if (action) AI.msgs.push({ role: "assistant", content: `ADD ${JSON.stringify(action)}`, action });
-      else if (reply) AI.msgs.push({ role: "assistant", content: reply });
-      else AI.msgs.push({ role: "assistant", content: tr(ERR[err] || ERR.busy), err: true });
+      if (out.err && out.err !== "limit" && out.err !== "offline" && navigator.onLine) reportError("gio", `assistant ${out.err}`);
+      AI.busy = false; AI.live = "";
+      const acts = (out.actions || []).filter(x => x && typeof x === "object" && x.type).slice(0, 8);
+      if (acts.length) AI.msgs.push({ role: "assistant", content: [out.reply || "", ...acts.map(x => `ADD ${JSON.stringify(x)}`)].filter(Boolean).join("\n"), acts: acts.map(action => ({ action })) });
+      else if (out.reply) AI.msgs.push({ role: "assistant", content: out.reply, follow: out.follow || [] });
+      else AI.msgs.push({ role: "assistant", content: tr(ERR[out.err] || ERR.busy), err: true });
       if (AI.msgs.length > 40) AI.msgs.splice(0, AI.msgs.length - 40);
+      saveChat();
       paint();
     };
     form.addEventListener("submit", e => { e.preventDefault(); ask(input.value); });
     input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(input.value); } });
     input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = Math.min(120, input.scrollHeight) + "px"; });
+    loadChat();
     const view = document.body.dataset.view || "home";
     openSheet("Gio", h("div", { class: "form hold-form ai-sheet" }, list), form, { fill: true, cls: "hold-sheet gio-sheet", headBtn: fresh });
     const sheet = list.closest(".sheet");
@@ -12381,6 +12563,7 @@
 
   async function signOut() {
     S.armed = null;
+    AI.msgs = [];
     closeLens();
     if ("clearAppBadge" in navigator) { BADGE.n = 0; navigator.clearAppBadge().catch(() => { }); }
     stopLive();

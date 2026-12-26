@@ -2712,3 +2712,16 @@ Object.assign(window.WALLET_I18N.words, {
   "Bills on your app icon": ["Les factures sur l'icône", "الفواتير على أيقونة التطبيق"],
   "When the app is on your Home Screen, its icon shows how many bills are due in the next 3 days. It clears when you pay them. On iPhone it needs notifications on.": ["Quand l'app est sur votre écran d'accueil, son icône montre combien de factures sont dues dans les 3 prochains jours. Le chiffre disparaît quand vous les payez. Sur iPhone, les notifications doivent être activées.", "عندما يكون التطبيق على شاشتك الرئيسية، تُظهر أيقونته عدد الفواتير المستحقة خلال 3 أيام. يختفي الرقم عندما تدفعها. على الآيفون يجب تفعيل الإشعارات."]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "Due": ["Échéance", "الاستحقاق"],
+  "Undone.": ["Annulé.", "تم التراجع."],
+  "Removed": ["Supprimé", "تمت الإزالة"],
+  "Moved": ["Transféré", "تم التحويل"],
+  "Move it": ["Transférer", "حوّلها"],
+  "Pick an account": ["Choisissez un compte", "اختر حساباً"],
+  "See your bills": ["Voir vos factures", "عرض فواتيرك"],
+  "I couldn't find that bill": ["Je n'ai pas trouvé cette facture", "لم أجد هذه الفاتورة"],
+  "I couldn't find that goal": ["Je n'ai pas trouvé cet objectif", "لم أجد هذا الهدف"],
+  "A smarter Gio": ["Un Gio plus malin", "جيو أذكى"],
+  "Answers appear as Gio writes them, with questions you can tap next. Say several things at once, like coffee 5 and taxi 10, or ask Gio to move money, pay a bill or add to a goal. The chat stays until the end of the day.": ["Les réponses s'affichent pendant que Gio écrit, avec des questions à toucher ensuite. Dites plusieurs choses d'un coup, comme café 5 et taxi 10, ou demandez à Gio de transférer de l'argent, payer une facture ou alimenter un objectif. La conversation reste jusqu'à la fin de la journée.", "تظهر الإجابات بينما يكتبها جيو، مع أسئلة يمكنك الضغط عليها بعدها. قل عدة أشياء مرة واحدة، مثل قهوة 5 وتاكسي 10، أو اطلب من جيو تحويل مال أو دفع فاتورة أو الإضافة إلى هدف. تبقى المحادثة حتى نهاية اليوم."]
+});
