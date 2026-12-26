@@ -2693,3 +2693,23 @@ Object.assign(window.WALLET_I18N.words, {
   "Paid for someone?": ["Payé pour quelqu'un ?", "دفعت عن شخص؟"],
   "When you add an expense, tap For me and pick the person. All of it, half or any part goes to what they owe you in Shared.": ["En ajoutant une dépense, touchez Pour moi et choisissez la personne. La totalité, la moitié ou une partie s'ajoute à ce qu'elle vous doit dans Partagé.", "عند إضافة مصروف، اضغط «لي» واختر الشخص. يُضاف المبلغ كله أو نصفه أو جزء منه إلى ما يدين لك به."]
 });
+Object.assign(window.WALLET_I18N.words, {
+  "In other currencies": ["Dans d'autres devises", "بعملات أخرى"],
+  "Some rates are set by you": ["Certains taux sont fixés par vous", "بعض الأسعار حدّدتها أنت"],
+  "Rates from": ["Taux du", "أسعار يوم"],
+  "Today's rates": ["Taux du jour", "أسعار اليوم"],
+  "Approximate rates": ["Taux approximatifs", "أسعار تقريبية"],
+  "Price in hours of work": ["Prix en heures de travail", "السعر بساعات العمل"],
+  "Shows what an expense costs in hours, from the income you log": ["Montre ce qu'une dépense coûte en heures, d'après les revenus saisis", "يعرض كم ساعة عمل يكلّفك المصروف، حسب الدخل الذي تسجّله"],
+  "Log your income to see it": ["Saisissez vos revenus pour le voir", "سجّل دخلك لتراه"],
+  "h a week": ["h par semaine", "ساعة في الأسبوع"],
+  "Bills on the app icon": ["Factures sur l'icône de l'app", "الفواتير على أيقونة التطبيق"],
+  "A number on the app icon for bills due in the next 3 days": ["Un chiffre sur l'icône pour les factures des 3 prochains jours", "رقم على أيقونة التطبيق للفواتير المستحقة خلال 3 أيام"],
+  "Turn on notifications to see it on iPhone": ["Activez les notifications pour le voir sur iPhone", "فعّل الإشعارات لتراه على الآيفون"],
+  "Tap an amount, see it in other currencies": ["Touchez un montant, voyez-le dans d'autres devises", "اضغط على مبلغ لتراه بعملات أخرى"],
+  "Tap your balance on Home, or the big amount at the top of an account, a person, a bill or a goal. A bubble shows it in your other currencies at today's rate.": ["Touchez votre solde sur l'Accueil, ou le grand montant en haut d'un compte, d'une personne, d'une facture ou d'un objectif. Une bulle l'affiche dans vos autres devises au taux du jour.", "اضغط على رصيدك في الرئيسية، أو على المبلغ الكبير أعلى حساب أو شخص أو فاتورة أو هدف. تظهر فقاعة بالمبلغ بعملاتك الأخرى حسب سعر اليوم."],
+  "What it costs in hours": ["Ce que ça coûte en heures", "كم يكلّف بالساعات"],
+  "When you type an expense, a small chip shows how many hours of work it costs, from the income you log. Set your work week or turn it off in Settings, When you add an entry.": ["Quand vous tapez une dépense, une petite pastille montre combien d'heures de travail elle coûte, d'après vos revenus. Réglez votre semaine de travail ou désactivez-la dans Réglages, Quand vous ajoutez.", "عند كتابة مصروف، تُظهر علامة صغيرة كم ساعة عمل يكلّف، حسب الدخل الذي تسجّله. حدّد ساعات عملك في الأسبوع أو أوقفها من الإعدادات، عند إضافة عملية."],
+  "Bills on your app icon": ["Les factures sur l'icône", "الفواتير على أيقونة التطبيق"],
+  "When the app is on your Home Screen, its icon shows how many bills are due in the next 3 days. It clears when you pay them. On iPhone it needs notifications on.": ["Quand l'app est sur votre écran d'accueil, son icône montre combien de factures sont dues dans les 3 prochains jours. Le chiffre disparaît quand vous les payez. Sur iPhone, les notifications doivent être activées.", "عندما يكون التطبيق على شاشتك الرئيسية، تُظهر أيقونته عدد الفواتير المستحقة خلال 3 أيام. يختفي الرقم عندما تدفعها. على الآيفون يجب تفعيل الإشعارات."]
+});

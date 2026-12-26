@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.142.3";
+  const VERSION = "3.143.0";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -635,6 +635,107 @@
     return Number(x.amount) / perUsd * rateOf(m);
   };
   const usedCurrencies = () => [...new Set([mainCur(), ...rows("accounts").map(a => a.currency), ...rows("people").map(p => p.currency)].filter(c => CUR_RE.test(c)))];
+
+  // Currency lens: tap an amount marked with data-lens="amount|CUR" to see it in your other currencies.
+  const lensed = (el, n, cur) => { if (el && Number.isFinite(Number(n)) && CUR_RE.test(cur || "")) { el.setAttribute("data-lens", `${Number(n)}|${cur}`); el.classList.add("lensed"); } return el; };
+  const LENS = { el: null, src: null };
+  function closeLens() {
+    const el = LENS.el;
+    if (!el) return;
+    if (LENS.src) LENS.src.classList.remove("lens-on");
+    LENS.el = null; LENS.src = null;
+    if (RM.matches) el.remove(); else { el.classList.remove("in"); setTimeout(() => el.remove(), 180); }
+  }
+  function lensCurs(cur) {
+    const used = usedCurrencies().filter(c => c !== cur);
+    const list = used.length ? used : ["USD", "EUR", "GBP"].filter(c => c !== cur).slice(0, 2);
+    return list.sort((a, b) => (b === mainCur()) - (a === mainCur())).slice(0, 5);
+  }
+  function openLens(src) {
+    const [raw, cur] = String(src.getAttribute("data-lens") || "").split("|");
+    const n = Number(raw);
+    if (!Number.isFinite(n) || !CUR_RE.test(cur || "")) return;
+    if (LENS.src === src) return closeLens();
+    closeLens();
+    const st = settings(), list = lensCurs(cur);
+    const manual = !st.autoRates || [cur, ...list].some(c => st.manualRates.includes(c));
+    const foot = manual ? tr("Some rates are set by you") : st.ratesAt === today() ? tr("Today's rates") : st.ratesAt ? `${tr("Rates from")} ${dfmt({ day: "numeric", month: "short" }).format(new Date(st.ratesAt + "T12:00:00"))}` : tr("Approximate rates");
+    const box = h("div", { class: "cur-lens", role: "dialog", "aria-label": "In other currencies" },
+      h("i", { class: "cur-lens-tip", "aria-hidden": "true" }),
+      list.map(c => h("div", { class: "cur-lens-row" }, h("span", null, curInfo(c).name), h("b", { class: "num", dir: "ltr" }, document.createTextNode(fmt(convert(n, cur, c), c, { show: true }))))),
+      h("small", { class: "cur-lens-foot" }, document.createTextNode(foot)));
+    document.body.append(box);
+    const r = src.getBoundingClientRect(), bw = box.offsetWidth, bh = box.offsetHeight, mid = r.left + r.width / 2;
+    const left = Math.round(Math.min(Math.max(12, mid - bw / 2), innerWidth - bw - 12));
+    let top = r.bottom + 12, up = false;
+    if (top + bh > innerHeight - 96 && r.top - bh - 12 > 48) { top = r.top - bh - 12; up = true; }
+    box.style.left = left + "px";
+    box.style.top = Math.round(top) + "px";
+    box.style.setProperty("--tip", Math.round(Math.min(bw - 24, Math.max(24, mid - left))) + "px");
+    box.classList.toggle("up", up);
+    src.classList.add("lens-on");
+    LENS.el = box; LENS.src = src;
+    requestAnimationFrame(() => box.classList.add("in"));
+    if (navigator.vibrate) navigator.vibrate(5);
+  }
+  document.addEventListener("click", e => {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest(".cur-lens")) return;
+    const src = t.closest("[data-lens]");
+    if (src && !S.hidden) { e.preventDefault(); e.stopPropagation(); openLens(src); return; }
+    if (LENS.el) closeLens();
+  }, true);
+  addEventListener("scroll", () => { if (LENS.el) closeLens(); }, { passive: true, capture: true });
+  addEventListener("resize", () => { if (LENS.el) closeLens(); });
+  addEventListener("keydown", e => { if (e.key === "Escape" && LENS.el) closeLens(); });
+
+  // Price in hours: what an expense costs in hours of work, from the income you log.
+  const WORK_WEEKS = [20, 25, 30, 35, 40, 45, 48, 50, 55, 60];
+  const workWeek = () => { const v = storedSettings().workWeek; return v === 0 ? 0 : WORK_WEEKS.includes(Number(v)) ? Number(v) : 40; };
+  function hourPay() {
+    const wk = workWeek();
+    if (!wk) return 0;
+    const m = thisMonth(), st = settings();
+    let monthly = st.incomeMode === "fixed" && fixedIncome(m) > 0 ? fixedIncome(m) : 0;
+    if (!monthly) {
+      const prev = [1, 2, 3].map(k => monthStats(shiftMonth(m, -k)).income).filter(v => v > 0);
+      monthly = prev.length ? prev.reduce((a, b) => a + b, 0) / prev.length : monthStats(m).income;
+    }
+    return monthly > 0 ? monthly / (wk * 52 / 12) : 0;
+  }
+  const WORK_WORDS = {
+    en: { min: n => `${n} min`, hm: (a, b) => b ? `${a} h ${b} min` : `${a} h`, d: (n, s) => `${s} ${n === 1 ? "day" : "days"}`, w: (n, s) => `${s} ${n === 1 ? "week" : "weeks"}`, mo: (n, s) => `${s} ${n === 1 ? "month" : "months"}`, of: t => `≈ ${t} of your work` },
+    fr: { min: n => `${n} min`, hm: (a, b) => b ? `${a} h ${String(b).padStart(2, "0")}` : `${a} h`, d: (n, s) => `${s} ${n >= 2 ? "jours" : "jour"}`, w: (n, s) => `${s} ${n >= 2 ? "semaines" : "semaine"}`, mo: (n, s) => `${s} mois`, of: t => `≈ ${t} de travail` },
+    ar: { min: n => `${n} ${n >= 3 && n <= 10 ? "دقائق" : "دقيقة"}`, hm: (a, b) => `${a} ${a >= 3 && a <= 10 ? "ساعات" : "ساعة"}${b ? ` و${b} ${b >= 3 && b <= 10 ? "دقائق" : "دقيقة"}` : ""}`, d: (n, s) => `${s} ${n >= 3 && n <= 10 ? "أيام" : "يوم"}`, w: (n, s) => `${s} ${n >= 3 && n <= 10 ? "أسابيع" : "أسبوع"}`, mo: (n, s) => `${s} ${n >= 3 && n <= 10 ? "أشهر" : "شهر"}`, of: t => `≈ ${t} من عملك` }
+  };
+  function workText(hrs, wk) {
+    const L = WORK_WORDS[LANG] || WORK_WORDS.en, day = wk / 5;
+    const unit = (fn, v) => { const r = Math.round(v * 10) / 10, s = String(r % 1 ? r : Math.round(r)); return fn(r, LANG === "fr" ? s.replace(".", ",") : s); };
+    let t;
+    if (hrs < 1) t = L.min(Math.max(1, Math.round(hrs * 60)));
+    else if (hrs < day * 2) { let a = Math.floor(hrs), b = Math.round((hrs - a) * 12) * 5; if (b === 60) { a++; b = 0; } t = L.hm(a, b); }
+    else if (hrs / day < 10) t = unit(L.d, hrs / day);
+    else if (hrs / wk < 8) t = unit(L.w, hrs / wk);
+    else t = unit(L.mo, hrs / (wk * 52 / 12));
+    return L.of(t);
+  }
+  const workFor = mainAmt => { const p = hourPay(); return p > 0 && mainAmt > 0 ? workText(mainAmt / p, workWeek()) : ""; };
+
+  // Bills on the app icon: a badge with the bills to pay in the next 3 days (or late).
+  const BADGE = { n: -1 };
+  const badgeOn = () => storedSettings().iconBadge !== false;
+  function billsDueCount() {
+    const end = ymd(new Date(Date.now() + 3 * 864e5));
+    return rows("rules").filter(r => isBill(r) && !r.active && acc(r.account_id) && DATE_RE.test(r.next_on) && r.next_on <= end).length;
+  }
+  function paintAppBadge() {
+    if (!("setAppBadge" in navigator)) return;
+    const n = S.uid && badgeOn() ? billsDueCount() : 0;
+    if (n === BADGE.n) return;
+    BADGE.n = n;
+    try { (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => { BADGE.n = -1; }); } catch { BADGE.n = -1; }
+  }
 
   const putMany = items => {
     for (const { t, r } of items) {
@@ -1788,6 +1889,8 @@
     shell.lens.style.opacity = tabIndex < 0 ? "0" : "1";
     if (tabIndex >= 0) placeLens();
     paintSplitBadge();
+    paintAppBadge();
+    if (LENS.el && (!LENS.src || !LENS.src.isConnected)) closeLens();
     paintAdd();
     renderStatus();
     paintBell();
@@ -2156,7 +2259,7 @@
     const body = h("div", { class: "form" },
       h("p", { class: "hint" }, "Your account balance goes back to what it was before this entry. This can't be undone."),
       h("button", { type: "button", class: "btn alt", on: { click: closeSheet } }, "Keep it"));
-    toneSheet(["#c94a48", { sub: what, big: fmt(Number(x.amount), x.currency, { show: true }), pill: [rowDate(x.occurred_on), x.note].filter(Boolean).join(" · ") }], "Delete entry?", body, btn);
+    toneSheet(["#c94a48", { sub: what, big: fmt(Number(x.amount), x.currency, { show: true }), lens: [Number(x.amount), x.currency], pill: [rowDate(x.occurred_on), x.note].filter(Boolean).join(" · ") }], "Delete entry?", body, btn);
   }
 
   const SW = { el: null, open: null, x0: 0, y0: 0, dx: 0, on: false, eat: 0, t0: 0, w: 92 };
@@ -2417,7 +2520,7 @@
       closeSheet();
       toast(g ? "Goal saved." : "Goal added.");
     });
-    toneSheet([g ? g.color : "#17936a", g ? { sub: "Saved so far", big: money(goalSaved(g), { whole: true }), pill: `of ${money(g.target, { whole: true, show: true })}${goalNeed(g).left ? ` · ${money(goalNeed(g).left, { whole: true, show: true })} to go` : " · reached"}` } : null], g ? g.name : "New goal", body, h("button", { type: "submit", class: "btn", form: "goal-form" }, g ? "Save changes" : "Add goal"));
+    toneSheet([g ? g.color : "#17936a", g ? { sub: "Saved so far", big: money(goalSaved(g), { whole: true }), lens: [goalSaved(g), mainCur()], pill: `of ${money(g.target, { whole: true, show: true })}${goalNeed(g).left ? ` · ${money(goalNeed(g).left, { whole: true, show: true })} to go` : " · reached"}` } : null], g ? g.name : "New goal", body, h("button", { type: "submit", class: "btn", form: "goal-form" }, g ? "Save changes" : "Add goal"));
   }
 
   const isBill = r => r.remind != null && r.kind === "expense";
@@ -2480,7 +2583,7 @@
       toast(r ? "Bill saved." : `${name} added. We'll remind you ${f.remind === 0 ? "on the day" : f.remind === 1 ? "the day before" : `${f.remind} days before`}.`);
     });
     draw();
-    toneSheet(["#7a5cd2", r ? { sub: `${tr("Next on")} ${dayLabel(r.next_on)}`, big: fmt(Number(r.amount), r.currency, { whole: true }) } : null], r ? f.name || "Bill" : "Add a bill", body, h("button", { type: "submit", class: "btn", form: "bill-form" }, r ? "Save" : "Add bill"));
+    toneSheet(["#7a5cd2", r ? { sub: `${tr("Next on")} ${dayLabel(r.next_on)}`, big: fmt(Number(r.amount), r.currency, { whole: true }), lens: [Number(r.amount), r.currency] } : null], r ? f.name || "Bill" : "Add a bill", body, h("button", { type: "submit", class: "btn", form: "bill-form" }, r ? "Save" : "Add bill"));
   }
 
   function upcomingRow(r, later) {
@@ -4278,6 +4381,11 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.143.0", items: [
+      ["", "Currency lens", "lensed(el, n, cur) sets data-lens=\"n|CUR\". A capture click listener on document opens a fixed glass bubble (.cur-lens) under the amount with it in usedCurrencies() except its own (main first, max 5; USD/EUR/GBP when only one currency is used), and a foot with Today's rates, the ratesAt date, or Some rates are set by you. It stops the click so a parent button does not fire; not when amounts are hidden. Closes on any tap, scroll, resize, Escape or when its amount leaves the page. Marked: Home balance (both Home styles, Money box, Everything you own, Investments), person hero, and toneSheet heroes with hero.lens (delete entry, goal, bill, change balance, edit account, monthly entry)."],
+      ["", "Price in hours", "Add, Spent: a white glass chip in the preview line with the amount in hours of work (min, h min, days of wk/5 hours, weeks, months). hourPay(): fixed income when the income mode is Every month, else the average logged income of the last 3 months, else this month's, divided by workWeek()*52/12. workWeek setting (Off, 20 to 60 h, default 40) in Settings, When you add an entry. Not for loans, transfers or balance changes."],
+      ["", "Bills on the app icon", "paintAppBadge() after every render and on resume: navigator.setAppBadge(count of bills with Pay, not auto-added, due within 3 days or late), clearAppBadge at 0 and on sign out. iconBadge setting (default on) as a switch in the Daily reminder group. iPhone needs notification permission; otherwise the call fails quietly."]
+    ] },
     { v: "3.142.3", items: [
       ["", "Fix: the note was hidden behind the keyboard on Add", "Since the For me row, the note box could sit below the visible part of the sheet while typing. With the keyboard open the type tabs, the For me row and subcategories step away, on small screens the categories too, the amount gets smaller, and the sheet always scrolls to the note."]
     ] },
@@ -4872,6 +4980,11 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.143.0", items: [
+      ["globe", "Tap an amount, see it in other currencies", "Tap your balance on Home, or the big amount at the top of an account, a person, a bill or a goal. A bubble shows it in your other currencies at today's rate."],
+      ["work", "What it costs in hours", "When you type an expense, a small chip shows how many hours of work it costs, from the income you log. Set your work week or turn it off in Settings, When you add an entry."],
+      ["cal", "Bills on your app icon", "When the app is on your Home Screen, its icon shows how many bills are due in the next 3 days. It clears when you pay them. On iPhone it needs notifications on."]
+    ] },
     { v: "3.142.0", items: [
       ["people", "Paid for someone?", "When you add an expense, tap For me and pick the person. All of it, half or any part goes to what they owe you in Shared."]
     ] },
@@ -6269,11 +6382,11 @@
     return h("div", { class: "nh-own" },
       h("div", { class: "nh-box" },
         h("button", { type: "button", on: { click: () => { store.set("homeOpen", "acc"); render(); const el = document.querySelector(".nh-more"); if (el) el.scrollIntoView({ behavior: RM.matches ? "auto" : "smooth", block: "center" }); } } },
-          h("span", null, "Balance"), h("b", { class: "num" }, money(total)), h("small", null, `${n} ${tr(n === 1 ? "account" : "accounts")}`)),
+          h("span", null, "Balance"), lensed(h("b", { class: "num" }, money(total)), total, mainCur()), h("small", null, `${n} ${tr(n === 1 ? "account" : "accounts")}`)),
         eyeButton()),
       h("div", { class: "nh-box" },
         h("button", { type: "button", on: { click: () => portfolioSheet() } },
-          h("span", null, "Investments"), h("b", { class: "num" }, money(pf.value + paid, { whole: true })), h("small", { class: "num" + (pf.missing || pct == null ? "" : pct >= 0 ? " up" : " down") }, sub))));
+          h("span", null, "Investments"), lensed(h("b", { class: "num" }, money(pf.value + paid, { whole: true })), pf.value + paid, mainCur()), h("small", { class: "num" + (pf.missing || pct == null ? "" : pct >= 0 ? " up" : " down") }, sub))));
   }
 
   function homeHero(m, safe, total, pf) {
@@ -6289,7 +6402,7 @@
       h("p", { class: "nh-line" }, line),
       f && f.pts.length > 2 ? homeChart(f) : null,
       h("button", { type: "button", class: "nh-go", on: { click: !(p.base > 0) || !bad ? toPlan : () => overSheet(m) } }, !(p.base > 0) ? "Set up your monthly plan" : bad ? "See what pushed you over" : "See your plan"),
-      pf ? homeWorth(total, pf) : h("div", { class: "nh-bal" }, h("span", null, "Balance"), h("b", { class: "num" }, money(total)), eyeButton()));
+      pf ? homeWorth(total, pf) : h("div", { class: "nh-bal" }, h("span", null, "Balance"), lensed(h("b", { class: "num" }, money(total)), total, mainCur()), eyeButton()));
   }
 
   function overSheet(m) {
@@ -6366,7 +6479,7 @@
         h("span", { class: "fx-glare", "aria-hidden": "true" }),
         h("span", { class: "hero-orb", "aria-hidden": "true" }),
         h("div", { class: "eye-line" }, h("p", { class: "hero-label" }, "Total balance"), eyeButton()),
-        h("p", { class: "hero-total num" }, money(total)),
+        lensed(h("p", { class: "hero-total num" }, money(total)), total, mainCur()),
         deltaEl,
         h("div", { class: "hero-hold" }, holdChips.map(([c, v]) => h("span", { class: "num", title: curInfo(c).name }, fmt(v, c, { compact: true }))), owedPills),
         orbitView(trend));
@@ -6378,13 +6491,13 @@
         h("span", { class: "fx-glare", "aria-hidden": "true" }),
         h("span", { class: "hero-orb", "aria-hidden": "true" }),
         h("div", { class: "eye-line" }, h("p", { class: "nw-label" }, "Everything you own"), eyeButton()),
-        h("p", { class: "nw-total num" }, money(worth, { whole: true })),
+        lensed(h("p", { class: "nw-total num" }, money(worth, { whole: true })), worth, mainCur()),
         deltaEl,
         total > 0 || pfVal > 0 ? h("div", { class: "nw-split", "aria-hidden": "true" }, h("span", { class: "nw-m", style: { flex: String(share) } }), h("span", { class: "nw-p", style: { flex: String(1 - share) } })) : null,
         h("div", { class: "nw-legend" },
           h("button", { type: "button", class: "nw-box m", on: { click: toAccounts } },
             h("small", null, h("i", { class: "nw-dot m" }), h("span", { class: "hero-label" }, "Money")),
-            h("b", { class: "hero-total num" }, money(total)),
+            lensed(h("b", { class: "hero-total num" }, money(total)), total, mainCur()),
             h("small", { class: "nw-sub num" }, holdChips.length > 1 ? holdChips.map(([c, v]) => fmt(v, c, { compact: true })).join(" · ") : `${rows("accounts").filter(a => !a.archived).length} ${tr("accounts")}`)),
           h("button", { type: "button", class: "nw-box p", on: { click: () => portfolioSheet() } },
             h("small", null, h("i", { class: "nw-dot p" }), h("span", { class: "nw-l" }, "Investments")),
@@ -7485,6 +7598,10 @@
               h("option", { value: "", selected: !ss.defAcc }, tr("Last used")),
               ...live.map(o => accOpt(o, ss.defAcc === o.id, false)))),
           setSwitch("note", "#5b7083", "Ask for a note", st.noteRequired ? "On. Choose which categories ask for a note in Categories" : "Off. Notes are always optional", st.noteRequired, () => saveSettings({ noteRequired: !settings().noteRequired })),
+          h("label", { class: "row" }, setIco("work", "#b07d12"), setText("Price in hours of work", !workWeek() ? "Off" : hourPay() > 0 ? "Shows what an expense costs in hours, from the income you log" : "Log your income to see it"),
+            h("select", { id: "s-workweek", class: "input mini-select", "aria-label": "Price in hours of work", on: { change: e => saveSettings({ workWeek: Number(e.target.value) || 0 }) } },
+              h("option", { value: "0", selected: !workWeek() }, tr("Off")),
+              ...WORK_WEEKS.map(n => h("option", { value: String(n), selected: workWeek() === n }, document.createTextNode(`${n} ${tr("h a week")}`))))),
           setNav("phone", "#3b74d0", "Add without opening the app", quickOn ? "On. Tap to see the setup or turn it off" : "Tap the back of your iPhone or say “Hey Siri, Add expense”", () => quickSheet()))
       ];
     },
@@ -9574,7 +9691,7 @@
       kids.push(h("div", { class: "hhead person-head" },
         withPhoto(h("span", { class: "sp-ava person-ava" + (P_EMOJI.includes(p.emoji) ? " emo" : ""), "aria-hidden": "true" }, pMark(p)), p),
         h("p", { class: "hhero-sub" }, settled ? "All settled" : net > 0 ? `${p.name} owes you` : `You owe ${p.name}`),
-        h("p", { class: "hhero-big num" }, fmt(Math.abs(balance), cur, { show: true })),
+        lensed(h("p", { class: "hhero-big num" }, fmt(Math.abs(balance), cur, { show: true })), Math.abs(balance), cur),
         due ? h("span", { class: "hhero-pill" + (due.late ? " late" : "") }, due.text) : null,
         history.length ? h("p", { class: "person-last" }, `Last change ${dayLabel(history[0].occurred_on).toLowerCase()}`) : null,
         roOnly ? null : h("div", { class: "person-acts" },
@@ -10514,7 +10631,7 @@
     const sheet = [...document.querySelectorAll(".overlay .sheet")].pop();
     sheet.style.setProperty("--g", color);
     const box = sheet.querySelector(".sheet-body");
-    if (hero) box.prepend(h("div", { class: "hhead" }, h("div", { class: "hhero" }, h("span", { class: "hhero-sub" }, hero.sub), h("strong", { class: "hhero-big num" }, hero.big), hero.pill ? h("span", { class: "hhero-pill num" }, hero.pill) : null)));
+    if (hero) box.prepend(h("div", { class: "hhead" }, h("div", { class: "hhero" }, h("span", { class: "hhero-sub" }, hero.sub), lensed(h("strong", { class: "hhero-big num" }, hero.big), ...(hero.lens || [])), hero.pill ? h("span", { class: "hhero-pill num" }, hero.pill) : null)));
     paintFields(box);
     new MutationObserver(() => paintFields(box)).observe(box, { childList: true, subtree: true });
   }
@@ -10968,8 +11085,10 @@
         const v = parseAmt(f.amount);
         if (v && cross && !f.toTouched) { const d = curDec(to.currency), n = convertFor(v, cur, to.currency); f.toAmount = d ? n.toFixed(d) : String(n); toInput.value = f.toAmount; }
         const conv = !v || cur === mainCur() ? "" : `≈ ${money(toMain(v, cur), { show: true })}`;
-        preview.textContent = conv || "\u00a0";
-        preview.classList.toggle("none", !conv);
+        const work = v && f.kind === "expense" && !f.adjust ? workFor(toMain(v, cur)) : "";
+        if (conv || work) preview.replaceChildren(...[conv ? h("span", null, document.createTextNode(conv)) : null, work ? h("span", { class: "work-chip", dir: LANG === "ar" ? "rtl" : "ltr" }, document.createTextNode(work)) : null].filter(Boolean));
+        else preview.textContent = "\u00a0";
+        preview.classList.toggle("none", !conv && !work);
         if (xf) {
           const fb = baseBal(a.id);
           xf.from.replaceChildren(fmt(fb, cur, { show: true }), ...(v ? [h("i", null, " → "), h("b", { class: fb - v < 0 ? "neg" : "" }, fmt(fb - v, cur, { show: true }))] : []));
@@ -11423,7 +11542,7 @@
       if (!d) { closeSheet(); return toast("No change. The balance is the same."); }
       txnSheet(null, { kind: d > 0 ? "income" : "expense", amount: String(Math.abs(d)), account: a.id, adjust: { from: current, to: roundCur(v, a.currency) } });
     });
-    toneSheet([accTone(a), { sub: a.name, big: fmt(current, a.currency, { show: true }) }], "Change balance", body, btn);
+    toneSheet([accTone(a), { sub: a.name, big: fmt(current, a.currency, { show: true }), lens: [current, a.currency] }], "Change balance", body, btn);
   }
 
   function openingSheet(a) {
@@ -11488,7 +11607,7 @@
       toast(a ? "Account saved." : "Account added.");
     });
     draw();
-    toneSheet([a ? accTone(a) : "#3b74d0", a ? { sub: a.name, big: fmt(current, a.currency, { show: true }) } : null], a ? "Edit account" : "New account", body);
+    toneSheet([a ? accTone(a) : "#3b74d0", a ? { sub: a.name, big: fmt(current, a.currency, { show: true }), lens: [current, a.currency] } : null], a ? "Edit account" : "New account", body);
   }
 
   function categorySheet(c, kind) {
@@ -11581,7 +11700,7 @@
       toast("Changes saved.");
     });
     draw();
-    toneSheet([r.kind === "income" ? "#17936a" : "#7a5cd2", { sub: r.note || (c ? c.name : "Repeating entry"), big: fmt(Number(r.amount), r.currency, { whole: true }) }], "Monthly entry", body);
+    toneSheet([r.kind === "income" ? "#17936a" : "#7a5cd2", { sub: r.note || (c ? c.name : "Repeating entry"), big: fmt(Number(r.amount), r.currency, { whole: true }), lens: [Number(r.amount), r.currency] }], "Monthly entry", body);
   }
 
   async function shareFile(name, text, type) {
@@ -11810,7 +11929,13 @@
         h("input", { class: "input time-input", type: "time", value: t, "aria-label": `${tr("Reminder")} ${i + 2}`, on: { change: e => { const l = [...PUSH.extra]; l[i] = e.target.value; setPushExtra(l); } } }),
         h("button", { type: "button", class: "icon-btn", "aria-label": "Remove this reminder", on: { click: () => setPushExtra(PUSH.extra.filter((_, k) => k !== i)) } }, icon("close", "ico sm")))),
       (PUSH.extra || []).length < 3 && st !== "install" && st !== "unsupported" ? h("button", { type: "button", class: "row-btn", disabled: PUSH.busy, on: { click: () => { const used = new Set([time, ...(PUSH.extra || [])]); const pick = ["09:00", "13:00", "18:00", "22:00", "07:30"].find(t => !used.has(t)) || "12:00"; setPushExtra([...(PUSH.extra || []), pick]); } } }, icon("plus", "ico sm"), "Add another reminder") : null,
-      on ? h("button", { type: "button", class: "row-btn", disabled: PUSH.busy, on: { click: testPush } }, PUSH.busy ? "Sending…" : "Send a test notification") : null);
+      on ? h("button", { type: "button", class: "row-btn", disabled: PUSH.busy, on: { click: testPush } }, PUSH.busy ? "Sending…" : "Send a test notification") : null,
+      badgeRow());
+  }
+  function badgeRow() {
+    const can = "setAppBadge" in navigator, on = badgeOn();
+    const sub = !can ? "Not available in this browser" : !on ? "Off" : "Notification" in window && Notification.permission !== "granted" ? "Turn on notifications to see it on iPhone" : "A number on the app icon for bills due in the next 3 days";
+    return setSwitch("cal", "#c94a48", "Bills on the app icon", sub, can && on, () => { saveSettings({ iconBadge: !badgeOn() }); BADGE.n = -1; setTimeout(paintAppBadge, 50); }, !can);
   }
 
   function exportCsv() {
@@ -12253,6 +12378,8 @@
 
   async function signOut() {
     S.armed = null;
+    closeLens();
+    if ("clearAppBadge" in navigator) { BADGE.n = 0; navigator.clearAppBadge().catch(() => { }); }
     stopLive();
     try { await sb.auth.signOut({ scope: "local" }); } catch { }
     const gone = S.uid;
@@ -12379,6 +12506,8 @@
     if (S.uid && lockCfg() && LOCK.hiddenAt && Date.now() - LOCK.hiddenAt > 60000) showLock();
     if (S.offline) recover(); else sync();
     loadInbox(true);
+    BADGE.n = -1;
+    paintAppBadge();
   });
   setInterval(() => { if (document.visibilityState === "visible" && S.session) sync(); }, 120000);
   if ("serviceWorker" in navigator && location.protocol === "https:") {

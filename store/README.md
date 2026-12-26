@@ -327,6 +327,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.142.1 | Fix: the chosen person is readable on the Add screen, and the number pad fits | No listing change |
 | 3.142.2 | Fix: no more "null" when editing a loan entry | No listing change |
 | 3.142.3 | Fix: the note stays visible above the keyboard on the Add screen | No listing change |
+| 3.143.0 | Tap an amount to see it in other currencies; price of an expense in hours of work on Add; bills due in 3 days as a badge on the app icon | Consider "see any amount in your other currencies" in the description; refresh the Add screenshot |
 
 ## Save for the native app
 
