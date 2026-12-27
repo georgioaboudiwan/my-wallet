@@ -1,5 +1,7 @@
 window.WALLET_I18N = {
   words: {
+  "Location is on for": ["Le lieu est activé pour", "الموقع مفعّل لفئة"],
+  "Location is off for": ["Le lieu est désactivé pour", "الموقع متوقف لفئة"],
   "Your places, on a map": ["Vos lieux, sur une carte", "أماكنك على الخريطة"],
   "See how often you go to each place, what you usually spend there and the total, as a list or on a map. Open Plan → Insights → Your places. It fills up as you use the pin.": ["Voyez combien de fois vous allez à chaque endroit, ce que vous y dépensez d'habitude et le total, en liste ou sur une carte. Ouvrez Plan → Analyses → Vos lieux. Tout se remplit quand vous utilisez le repère.", "اعرف كم مرة تذهب إلى كل مكان، وكم تصرف فيه عادةً، والمجموع، كقائمة أو على الخريطة. افتح الخطة ← التحليلات ← أماكنك. تمتلئ كلما استخدمت العلامة."],
   "List": ["Liste", "قائمة"],

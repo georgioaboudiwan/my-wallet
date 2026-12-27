@@ -4722,3 +4722,8 @@ html.kb .txn[data-step="amt"].noting { gap: 8px !important; }
 .map-ask { display: grid; justify-items: center; gap: 12px; padding: 24px 18px; text-align: center; }
 .map-ask strong { font: 750 18px var(--ui); }
 .map-ask .btn { width: 100%; }
+.note-pill.loc-pill { width: 38px; height: 38px; padding: 0; justify-content: center; margin-inline-end: -2px; }
+.cat-line:has(.loc-pill) > .row { padding-inline-end: 0; }
+.note-pill.loc-pill .ico.sm { width: 17px; height: 17px; }
+.note-pill.loc-pill:last-child { margin-inline-end: 14px; }
+@media (max-width: 360px) { .cat-line .note-pill:not(.loc-pill) span { display: none; } .cat-line .note-pill:not(.loc-pill) { width: 40px; height: 40px; padding: 0; justify-content: center; } }

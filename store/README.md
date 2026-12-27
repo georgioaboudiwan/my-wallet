@@ -334,6 +334,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.144.1 | Fix: the guided tour could leave a dark shade over part of the screen with no tip | No listing change |
 | 3.145.0 | Save location on chosen categories: a pin on the Add screen, place names, encrypted | Data safety: Location → Precise location collected, optional, App functionality; privacy policy updated. Apple: add Precise Location to App Privacy and a when-in-use location message. Android package: turn on location delegation in PWABuilder. Refresh the Add screenshot |
 | 3.146.0 | Your places in Insights: visits, usual amount and total per named place, as a list or on a map | Consider "see your spending on a map" in the description and a map screenshot; privacy policy updated (OpenStreetMap receives the internet address and the area viewed, after the user agrees). If the app grows or becomes paid, move to a map provider with a contract |
+| 3.146.1 | Location can be turned on with one tap on each row in Categories | No listing change |
 
 ## Save for the native app
 

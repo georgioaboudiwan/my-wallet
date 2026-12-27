@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.146.0";
+  const VERSION = "3.146.1";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -563,6 +563,13 @@
   };
   const locCats = () => { const v = storedSettings().locCats; return new Set(Array.isArray(v) ? v : []); };
   const locOn = catId => !!catId && locCats().has(catId);
+  const setLocCat = (catId, on) => {
+    const set = locCats();
+    if (set.has(catId) === on) return;
+    if (on) set.add(catId); else set.delete(catId);
+    saveSettings({ locCats: [...set] });
+    track("feature", on ? "location_on" : "location_off");
+  };
   const metersApart = (a, b) => {
     const k = Math.PI / 180, dy = (b.lat - a.lat) * k, dx = (b.lng - a.lng) * k;
     const q = Math.sin(dy / 2) ** 2 + Math.cos(a.lat * k) * Math.cos(b.lat * k) * Math.sin(dx / 2) ** 2;
@@ -4434,6 +4441,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.146.1", items: [
+      ["", "One tap for location in Categories", "Each spending category row has a pin switch next to Note, saved right away through setLocCat(). If the phone blocks location, it turns itself off and says why. The Save location switch in Edit category stays."]
+    ] },
     { v: "3.146.0", items: [
       ["", "Your places and map", "Insights shows a Your places tile once an expense has a place. It opens every named place with visits (different days), the usual amount (median per visit) and the total, all time or this month. A place opens its entries, and can be renamed (same name merges) or removed from its expenses. Worked out on the phone from the encrypted entries; only expenses count, not loans. Map: Leaflet 1.9.4 from vendor/map, loaded only when opened, with OpenStreetMap tiles darkened in CSS. It asks once before the first tile request (settings.mapOk), and tiles are sent the site origin as referrer, as their policy needs. Spots join entries of the same name within 300 m, unnamed ones within 80 m."]
     ] },
@@ -8072,9 +8082,18 @@
         return h("button", { type: "button", class: "note-pill" + (asks ? " on" : ""), role: "switch", "aria-checked": String(asks), "aria-label": `${tr("Ask for a note")}: ${tr(c.name)}`, on: { click: () => { const set = noteSkipSet(); if (asks) set.add(c.id); else set.delete(c.id); saveSettings({ noteSkip: [...set] }); } } },
           icon(asks ? "check" : "note", "ico sm"), h("span", null, "Note"));
       };
+      const locPill = c => {
+        if (c.kind !== "expense") return null;
+        const on = locOn(c.id);
+        return h("button", { type: "button", class: "note-pill loc-pill" + (on ? " on" : ""), role: "switch", "aria-checked": String(on), "aria-label": `${tr("Save location")}: ${tr(c.name)}`, on: { click: () => {
+          setLocCat(c.id, !on);
+          toast(on ? `${tr("Location is off for")} ${tr(c.name)}.` : `${tr("Location is on for")} ${tr(c.name)}.`);
+          if (!on) getHere().catch(e => { if (!e || e.code !== 1) return; setLocCat(c.id, false); toast(locError(e), "error"); });
+        } } }, icon("pin", "ico sm"));
+      };
       const catRows = kind => rows("categories").filter(c => c.kind === kind).sort(bySort).map(c => h("div", { class: "cat-line" }, h("button", { type: "button", class: "row", on: { click: () => categorySheet(c) } },
         h("span", { class: "dot", style: { background: c.color } }, catGlyph(c, "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, c.name), h("span", { class: "row-sub" }, kind === "expense" ? [groupInfo(groupOf(c)).name, Number(c.budget) ? `${money(Number(c.budget), { whole: true })} a month` : null, subCount(c), locOn(c.id) ? "Location" : null].filter(Boolean).join(" · ") : ["Income", subCount(c)].filter(Boolean).join(" · ")))), notePill(c)));
+        h("span", { class: "row-main" }, h("span", { class: "row-title" }, c.name), h("span", { class: "row-sub" }, kind === "expense" ? [groupInfo(groupOf(c)).name, Number(c.budget) ? `${money(Number(c.budget), { whole: true })} a month` : null, subCount(c)].filter(Boolean).join(" · ") : ["Income", subCount(c)].filter(Boolean).join(" · ")))), locPill(c), notePill(c)));
       const catSugs = kind => { const list = missingDefaultCats(kind); return list.length ? h("div", { class: "cat-sugs" }, h("span", { class: "cat-sugs-h" }, "Ready-made categories you can add"), h("div", { class: "chips wrap" }, list.map(d => h("button", { type: "button", class: "chip cat-sug", style: { "--c": d.color }, on: { click: () => { addDefaultCat(d); toast(`${tr(d.name)} ${tr("added to your categories.")}`); } } }, icon("plus", "ico sm"), h("span", null, d.name))))) : null; };
       return [
         setGroup("Spending categories", ...catRows("expense"), catSugs("expense"), h("button", { type: "button", class: "row-btn", on: { click: () => categorySheet(null, "expense") } }, "Add category")),
@@ -12114,13 +12133,7 @@
       const subs = cleanSubs(f.subs);
       const maxSort = Math.max(-1, ...rows("categories").map(r => r.sort || 0));
       put("categories", c ? { ...c, name, bucket: f.kind === "expense" ? f.bucket : null, color: f.color, budget, subs } : { id: catId, name, kind: f.kind, subs, bucket: f.kind === "expense" ? f.bucket : null, color: f.color, budget, sort: maxSort + 1 });
-      const wantLoc = f.kind === "expense" && f.loc;
-      if (wantLoc !== locOn(catId)) {
-        const set = locCats();
-        if (wantLoc) set.add(catId); else set.delete(catId);
-        saveSettings({ locCats: [...set] });
-        track("feature", wantLoc ? "location_on" : "location_off");
-      }
+      setLocCat(catId, f.kind === "expense" && f.loc);
       closeSheet();
       toast(c ? "Category saved." : "Category added.");
     });
