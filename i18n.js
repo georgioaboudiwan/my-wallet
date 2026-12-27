@@ -1,5 +1,15 @@
 window.WALLET_I18N = {
   words: {
+  "From someone": ["De quelqu'un", "من شخص"],
+  "Who gave it to you?": ["Qui vous l'a donné ?", "من أعطاك إياه؟"],
+  "No one": ["Personne", "لا أحد"],
+  "Any": ["Au choix", "أي منها"],
+  "Oldest first": ["Le plus ancien d'abord", "الأقدم أولاً"],
+  "will still owe you": ["vous devra encore", "سيبقى مديناً لك بـ"],
+  "You'll owe": ["Vous devrez à", "ستكون مديناً لـ"],
+  "No open loans with them. This counts as money you borrowed.": ["Aucun prêt en cours avec cette personne. Ce sera compté comme un emprunt.", "لا قروض مفتوحة مع هذا الشخص. سيُحسب كمال استلفته."],
+  "Someone paid you back?": ["Quelqu'un vous a remboursé ?", "هل سدّد لك أحد؟"],
+  "On Received, tap From someone, pick the person and what they are paying back. It settles on their card in Shared and isn't counted as income.": ["Dans Reçu, touchez De quelqu'un, puis choisissez la personne et ce qu'elle rembourse. C'est réglé sur sa carte dans Partagé et ce n'est pas compté comme un revenu.", "في المستلَم، اضغط على من شخص، ثم اختر الشخص وما يسدّده. تتم التسوية على بطاقته في المشترك ولا يُحسب كدخل."],
   "Gio understands you better": ["Gio vous comprend mieux", "جيو يفهمك أكثر"],
   "Ask the way you talk, in English, French, Arabic or Arabizi. Gio answers with the number first, asks fewer questions back and replies in the letters you use.": ["Demandez comme vous parlez, en anglais, français, arabe ou arabizi. Gio donne d'abord le chiffre, pose moins de questions et répond avec les mêmes lettres que vous.", "اسأل كما تتكلم، بالإنجليزية أو الفرنسية أو العربية أو العربيزي. يعطيك جيو الرقم أولاً، ويسأل أقل، ويردّ بالأحرف التي تستخدمها."],
   "Location is on for": ["Le lieu est activé pour", "الموقع مفعّل لفئة"],

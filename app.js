@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.147.0";
+  const VERSION = "3.148.0";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -4441,6 +4441,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.148.0", items: [
+      ["", "Received from a person", "On Received, From someone picks a person and, if wanted, the open loan it pays back. Saved like Record payment: a loan entry with pays per loan plus an ln- loan_in entry in the chosen account, on the chosen date, so it is not counted as income. repayPlan() takes the picked loan first, then the oldest. No category or note needed."]
+    ] },
     { v: "3.147.0", items: [
       ["", "Gio understands better", "New instructions (prompt.ts): answer the likely meaning first, no question back, loans only when a person or a loan word is there, Arabizi spellings with examples and replies in the same letters. More thinking (reasoning_effort medium, was low). The summary now starts with the total money, which was missing, and gioAsksTotal() flags that question in English, French, Arabic and Arabizi. NEXT is cut wherever the model puts it. If a model is at its limit, the next one answers (gpt-oss-120b, qwen3.8-27b, gpt-oss-20b; the retired llama is gone), and a summary that is too long is retried shorter. The fixed part of the prompt comes first so Groq can cache it."]
     ] },
@@ -5061,6 +5064,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.148.0", items: [
+      ["people", "Someone paid you back?", "On Received, tap From someone, pick the person and what they are paying back. It settles on their card in Shared and isn't counted as income."]
+    ] },
     { v: "3.147.0", items: [
       ["star", "Gio understands you better", "Ask the way you talk, in English, French, Arabic or Arabizi. Gio answers with the number first, asks fewer questions back and replies in the letters you use."]
     ] },
@@ -9933,12 +9939,12 @@
     return out;
   }
 
-  function repayPlan(p, v, sign) {
+  function repayPlan(p, v, sign, firstId) {
     const open = [...loanLedger(loanRows().filter(e => e.person_id === p.id)).values()].filter(x => !x.of && x.sign === -sign && x.open > 0.004).sort((a, b) => a.e.occurred_on.localeCompare(b.e.occurred_on) || String(a.e.created_at || "").localeCompare(String(b.e.created_at || "")));
-    const same = open.find(x => Math.abs(x.open - v) < 0.005);
+    const first = firstId && open.find(x => x.e.id === firstId), same = !first && open.find(x => Math.abs(x.open - v) < 0.005);
     const parts = [];
     let left = v;
-    for (const x of same ? [same] : open) {
+    for (const x of first ? [first, ...open.filter(o => o !== first)] : same ? [same] : open) {
       if (left < 0.005) break;
       const amt = roundCur(Math.min(left, x.open), p.currency);
       parts.push({ to: x.e, amt });
@@ -11378,7 +11384,7 @@
     const saveBtn = h("button", { type: "submit", class: "btn", form: "txn-form" });
     let panel = "none";
     let typeMenu = false, attn = false, catQ = "", stripX = 0, stripIds = null, forX = 0, subX = { id: null, x: 0 };
-    const needsNote = () => noteRule(f) && !x && f.kind !== "transfer";
+    const needsNote = () => !fromPerson() && noteRule(f) && !x && f.kind !== "transfer";
     const isCross = () => { const fa = acc(f.account), ft = f.kind === "transfer" ? acc(f.to) : null; return !!(fa && ft && ft.currency !== fa.currency); };
     const canSave = () => {
       const noteOk = !(needsNote() && !f.note.trim());
@@ -11413,6 +11419,9 @@
       }
       if (f.person && !S.data.people.get(f.person)) f.person = null;
       if (f.forId && !forPerson()) f.forId = null;
+      if (f.fromId && !fromPerson()) f.fromId = null;
+      if (!f.fromId) f.fromLoan = null;
+      else { f.category = null; f.repeat = false; f.repeatAuto = false; f.salRule = null; f.blob = null; }
       if (f.forId) { f.repeat = false; f.repeatAuto = false; }
       if (chgOn()) {
         const ca = acc(f.account), ct = acc(f.chgTo);
@@ -11437,6 +11446,10 @@
     const forOn = () => !x && !f.adjust && !f.bill && f.kind === "expense";
     const forPeople = () => rows("people").filter(p => !(linkOf(p) && (LINKED.get(p.id) || {}).viewOnly));
     const forPerson = () => forOn() && f.forId ? forPeople().find(p => p.id === f.forId) || null : null;
+    const fromOn = () => !x && !f.adjust && !f.bill && f.kind === "income" && forPeople().length > 0;
+    const fromPerson = () => fromOn() && f.fromId ? forPeople().find(p => p.id === f.fromId) || null : null;
+    const fromSign = p => owesMe(p) ? -1 : 1;
+    const fromLoans = p => [...loanLedger(loanRows().filter(e => e.person_id === p.id)).values()].filter(o => !o.of && o.sign === -fromSign(p) && o.open > 0.004).sort((m, n) => byRecent(m.e, n.e));
     const forSplit = a => {
       const p = forPerson(), v = parseAmt(f.amount) || 0;
       if (!p) return null;
@@ -11478,8 +11491,8 @@
       if (f.kind === "loan" && loanPerson()) { const p = loanPerson(), i = rows("people").indexOf(p); return pColor(p, Math.max(0, i)); }
       return ORB_KIND[f.kind] || ORB_KIND.expense;
     };
-    let lastAmt = null;
-    const setKind = k => { f.kind = k; if (!x) f.account = null; f.toTouched = false; f.category = null; f.chgSame = ""; f.chgOther = ""; f.chgTo = null; f.chgField = null; f.forId = null; f.forMode = "all"; f.forAmt = ""; f.forNew = null; typeMenu = false; panel = "none"; attn = false; catQ = ""; stripX = 0; stripIds = null; f.adding = false; draw(); };
+    let lastAmt = null, fromX = 0;
+    const setKind = k => { f.kind = k; if (!x) f.account = null; f.toTouched = false; f.category = null; f.chgSame = ""; f.chgOther = ""; f.chgTo = null; f.chgField = null; f.forId = null; f.forMode = "all"; f.forAmt = ""; f.forNew = null; f.fromId = null; f.fromLoan = null; f.fromAuto = null; typeMenu = false; panel = "none"; attn = false; catQ = ""; stripX = 0; stripIds = null; f.adding = false; draw(); };
     const draw = () => {
       pick();
       syncLoc();
@@ -11501,9 +11514,10 @@
       const forPart = panel === "for" && !!forPerson() && f.forMode === "part" && f.forNew == null;
       let forEl = null;
       const forSum = panel === "for" && forPerson() ? h("p", { class: "chg-sum num", role: "status", "aria-live": "polite" }) : null;
+      const fromSum = fromPerson() ? h("p", { class: "chg-sum num from-sum", role: "status", "aria-live": "polite" }) : null;
       const chgSum = panel === "chg" && chgOn() ? h("p", { class: "chg-sum num", role: "status", "aria-live": "polite" }) : null;
       const paintLook = () => {
-        const r = !x && !f.adjust ? secondLook(f, a, parseAmt(f.amount)) : null;
+        const r = !x && !f.adjust && !fromPerson() ? secondLook(f, a, parseAmt(f.amount)) : null;
         const key = r ? r.k + ":" + (r.t ? r.t.id : r.key) : "";
         if (look.dataset.key === key) return;
         look.dataset.key = key;
@@ -11565,12 +11579,18 @@
         if (forSum && fs) forSum.replaceChildren(...(!v ? [h("span", null, "Type what you paid on the pad first.")]
           : fs.bad ? [h("b", { class: fs.theirs > fs.cost ? "neg" : "" }, fs.bad)]
           : [h("span", null, "Goes to"), " ", h("b", null, document.createTextNode(fs.p.name)), " ", h("b", null, fmt(fs.theirs, cur, { show: true })), h("small", null, " · ", h("span", null, "Your part"), ` ${fmt(fs.mine, cur, { show: true })}`)]));
+        if (fromSum) {
+          const p = fromPerson(), got = v ? roundCur(convert(v, cur, p.currency), p.currency) : 0, left = loanNet(p) - got;
+          const names = got ? repayPlan(p, got, fromSign(p), f.fromLoan).filter(o => o.to).map(o => o.to.note || dayLabel(o.to.occurred_on)) : [];
+          fromSum.replaceChildren(...(names.length ? [h("span", null, "Pays back"), " ", h("b", null, document.createTextNode(names.slice(0, 2).join(", ") + (names.length > 2 ? ` +${names.length - 2}` : ""))), " · "] : []),
+            ...(Math.abs(left) < 0.005 ? [h("b", null, "All settled")] : [h("span", null, document.createTextNode(left > 0 ? `${p.name} ${tr(got ? "will still owe you" : "owes you")}` : `${tr("You'll owe")} ${p.name}`)), " ", h("b", null, fmt(Math.abs(left), p.currency, { show: true }))]));
+        }
         if (chgSum) chgSum.replaceChildren(...(!ch ? [h("span", null, "Tap a box, then type on the pad.")]
           : !v ? [h("span", null, "Type what you paid on the pad first.")]
           : cost <= 0 ? [h("b", { class: "neg" }, "The change is more than what you paid.")]
           : [h("span", null, "You spent"), " ", h("b", null, fmt(cost, cur, { show: true })), ch.oa ? h("small", null, ` · ${fmt(ch.other, ch.oa.currency, { show: true })} ≈ ${fmt(ch.otherVal, cur, { show: true })}`) : null]));
         const verb = { expense: "Save", income: "Save", transfer: "Transfer", loan: "Save" }[f.kind];
-        const need = (f.kind === "expense" || f.kind === "income") && !f.category && !forAll(a) ? (f.kind === "expense" ? "Pick what it was for" : "Pick where it came from")
+        const need = (f.kind === "expense" || f.kind === "income") && !f.category && !forAll(a) && !fromPerson() ? (f.kind === "expense" ? "Pick what it was for" : "Pick where it came from")
           : fs && fs.bad ? fs.bad
           : f.kind === "loan" && !loanPerson() ? "Pick who it's with"
           : f.kind === "transfer" && !f.to ? "Choose where it goes"
@@ -11586,7 +11606,7 @@
       const yest = ymd(new Date(Date.now() - 864e5));
       const dateText = f.date === today() ? "Today" : f.date === yest ? "Yesterday" : dayLabel(f.date);
       const lp = loanPerson();
-      const needNote = noteRule(f) && !x && f.kind !== "transfer";
+      const needNote = needsNote();
       const noteHint = f.kind === "expense" ? "Add a note, like what you bought" : f.kind === "income" ? "Add a note, like who sent it" : f.kind === "loan" ? "What is it for?" : "Add a note";
       const open = k => { err.textContent = ""; const ae = document.activeElement; if (ae && ae.id === "f-note") { ae.blur(); body.classList.remove("noting"); } panel = panel === k ? "none" : k; draw(); };
       const accDot = o => h("span", { class: "tx-dot k-" + (KIND_ICON[o.kind] ? o.kind : "cash") }, icon(KIND_ICON[o.kind] || "cash", "ico sm"));
@@ -11648,6 +11668,20 @@
           f.forNew == null ? forSum : null);
         const fl = panelEl.querySelector(".for-list");
         if (fl) requestAnimationFrame(() => { fl.scrollLeft = forX; });
+      } else if (panel === "from" && fromOn()) {
+        const fp = fromPerson(), all = rows("people").sort(bySort);
+        const list = forPeople().sort((p, q) => toMain(loanNet(q), q.currency) - toMain(loanNet(p), p.currency) || bySort(p, q));
+        const setFrom = p => {
+          if (f.fromAuto && f.amount === f.fromAuto) f.amount = "";
+          f.fromId = p ? p.id : null; f.fromLoan = null; f.fromAuto = null; f.category = null; f.sub = null;
+          panel = "none"; attn = false; err.textContent = ""; draw();
+        };
+        const who = (on, lead, name, fn, color) => h("button", { type: "button", class: "for-who" + (on ? " on" : ""), style: color ? { "--c": color } : null, "aria-pressed": String(on), on: { click: fn } }, lead, h("span", null, name));
+        panelEl = h("div", { class: "chg for-p" },
+          h("div", { class: "chg-head" }, h("strong", null, "Who gave it to you?"), h("button", { type: "button", class: "tx-all-x", "aria-label": "Close", on: { click: () => open("from") } }, icon("close", "ico sm"))),
+          h("div", { class: "for-list", role: "group", "aria-label": "Who gave it to you?" },
+            who(!fp, h("i", null, icon("user", "ico sm")), "No one", () => setFrom(null)),
+            list.map(p => { const n = loanNet(p), b = who(!!fp && fp.id === p.id, withPhoto(h("i", null, pMark(p)), p), document.createTextNode(p.name), () => setFrom(p), pColor(p, all.indexOf(p))); if (n > 0.004) b.append(h("small", { class: "num" }, fmt(n, p.currency, { whole: true }))); return b; })));
       } else if (panel === "loc" && locShow()) {
         const places = (f.loc ? nearestPlaces(f.loc).map(k => k.o) : knownPlaces()).filter(o => !f.loc || !f.loc.name || o.name.toLowerCase() !== f.loc.name.toLowerCase()).slice(0, 12);
         const setLoc = l => { locJob = null; locFail = null; locAuto = false; f.loc = l; f.locOff = !l; draw(); };
@@ -11708,10 +11742,14 @@
       const forRow = forOn() ? h("div", { class: "tx-metas for-row" },
         h("button", { type: "button", class: "tx-chip for-chip" + (forP ? " has" : ""), "aria-expanded": String(panel === "for"), on: { click: () => { f.forNew = null; open("for"); } } }, icon("user", "ico sm"), h("span", null, forP ? document.createTextNode(`${tr("For")} ${forP.name}`) : "For me"), icon("down", "ico sm")),
         repeatChip, chgOn() ? chgChip() : null, locChip()) : null;
+      const fromP = fromPerson();
+      const fromRow = fromOn() ? h("div", { class: "tx-metas for-row" },
+        h("button", { type: "button", class: "tx-chip for-chip" + (fromP ? " has" : ""), "aria-expanded": String(panel === "from"), on: { click: () => open("from") } }, icon("user", "ico sm"), h("span", null, fromP ? document.createTextNode(`${tr("From")} ${fromP.name}`) : "From someone"), icon("down", "ico sm")),
+        fromP ? null : repeatChip) : null;
       const metas = xf ? h("div", { class: "tx-metas" }, chip("date", icon("cal", "ico sm"), dateText)) : h("div", { class: "tx-metas" },
         chip("acc", accDot(a), `${f.kind === "income" || (isLoan && !loanOut()) ? "Into" : "From"} ${a.name}`),
         chip("date", icon("cal", "ico sm"), dateText),
-        forOn() ? null : repeatChip,
+        forOn() || fromOn() ? null : repeatChip,
         forOn() || !chgOn() ? null : chgChip(),
         forOn() ? null : locChip());
 
@@ -11797,7 +11835,26 @@
           } } }, label)))) : null;
       }
 
-      const camBtn = f.kind !== "transfer" && !isLoan
+      if (fromP) {
+        const loans = fromLoans(fromP), one = f.fromLoan;
+        const pickLoan = o => {
+          const same = !o || f.fromLoan === o.e.id;
+          f.fromLoan = same ? null : o.e.id;
+          if (!same && (!parseAmt(f.amount) || f.amount === f.fromAuto)) f.amount = f.fromAuto = String(roundCur(convert(o.open, fromP.currency, cur), cur));
+          err.textContent = ""; draw(); if (parseAmt(f.amount)) pulse();
+        };
+        strip = null;
+        subRow = h("div", { class: "from-box", style: { "--c": pColor(fromP, rows("people").sort(bySort).indexOf(fromP)) } },
+          loans.length ? h("strong", null, "What is it for?") : h("p", { class: "chg-sum" }, "No open loans with them. This counts as money you borrowed."),
+          loans.length ? h("div", { class: "from-list", role: "group", "aria-label": "What is it for?", on: { scroll: e => { fromX = e.currentTarget.scrollLeft; } } },
+            loans.length > 1 ? h("button", { type: "button", class: "from-loan" + (!one ? " on" : ""), "aria-pressed": String(!one), on: { click: () => pickLoan(null) } }, h("span", null, "Any"), h("small", null, "Oldest first")) : null,
+            loans.slice(0, 30).map(o => { const on = one === o.e.id || (loans.length === 1 && !one); return h("button", { type: "button", class: "from-loan" + (on ? " on" : ""), "aria-pressed": String(on), on: { click: () => pickLoan(o) } }, h("span", null, document.createTextNode(o.e.note || tr("Loan"))), h("small", { class: "num" }, `${fmt(o.open, fromP.currency, { show: true })} · ${tr(dayLabel(o.e.occurred_on))}`)); })) : null,
+          fromSum);
+        const fl = subRow.querySelector(".from-list");
+        if (fl) requestAnimationFrame(() => { fl.scrollLeft = fromX; });
+      }
+
+      const camBtn = f.kind !== "transfer" && !isLoan && !fromP
         ? h("button", { type: "button", class: "tx-cam" + (f.blob || f.receipt ? " on" : ""), "aria-label": f.blob || f.receipt ? "Receipt attached" : "Scan or attach a receipt", disabled: scanning, on: { click: () => {
           if (f.blob) { f.blob = null; return draw(); }
           if (f.receipt) return receiptViewer(f.receipt, () => { f.receipt = null; draw(); });
@@ -11811,7 +11868,7 @@
             blur: () => { clearTimeout(body.__noteT); body.__noteT = setTimeout(() => body.classList.remove("noting"), 120); } } }),
         camBtn, scanInput, receiptInput);
       const sugs = (() => {
-        if (f.kind === "transfer") return null;
+        if (f.kind === "transfer" || fromP) return null;
         const cnt = new Map();
         for (const t of rows("transactions")) {
           if (!t.note || t.occurred_on < cutoff) continue;
@@ -11830,11 +11887,11 @@
       })();
 
       const orbC = selOrb();
-      const hero = h("div", { class: "tx-hero" + (xf ? " xfer" : ""), style: { "--orb": orbC } }, h("span", { class: "tx-orb", "aria-hidden": "true" }), h("div", { class: "tx-amount", on: { click: () => { if (panel === "chg" && f.chgField) { f.chgField = null; draw(); } else if (panel !== "none" && panel !== "chg") { panel = "none"; draw(); } } } }, display, preview), xf ? null : afterEl, xfBox, metas, forRow);
+      const hero = h("div", { class: "tx-hero" + (xf ? " xfer" : ""), style: { "--orb": orbC } }, h("span", { class: "tx-orb", "aria-hidden": "true" }), h("div", { class: "tx-amount", on: { click: () => { if (panel === "chg" && f.chgField) { f.chgField = null; draw(); } else if (panel !== "none" && panel !== "chg") { panel = "none"; draw(); } } } }, display, preview), xf ? null : afterEl, xfBox, metas, forRow || fromRow);
       heroEl = hero;
       const sh = body.closest(".sheet");
       if (sh) sh.dataset.tk = f.kind;
-      const aside = panel === "chg" || panel === "for" || panel === "loc";
+      const aside = panel === "chg" || panel === "for" || panel === "loc" || panel === "from";
       const kids = [
         h("div", { class: "hhead tx-head" }, top, menu, hero),
         look,
@@ -11861,11 +11918,31 @@
       const a = acc(f.account);
       const amount = parseAmt(f.amount);
       if (!amount) { panel = "none"; f.adding = false; draw(); fail(null, "Type the amount on the number pad first.", body.querySelector(".amount-display")); return; }
-      if ((f.kind === "expense" || f.kind === "income") && !f.category && !forAll(a)) { attn = true; catQ = ""; panel = "cats"; draw(); return; }
+      if ((f.kind === "expense" || f.kind === "income") && !f.category && !forAll(a) && !fromPerson()) { attn = true; catQ = ""; panel = "cats"; draw(); return; }
       if (f.kind === "loan" && !loanPerson()) { attn = true; draw(); fail(err, "Pick who it's with.", body.querySelector(".tx-strip")); return; }
       if (!DATE_RE.test(f.date)) { fail(err, "Pick a date."); return; }
-      if (noteRule(f) && !x && f.kind !== "transfer" && !f.note.trim()) { if (!document.getElementById("f-note")) { panel = "none"; draw(); } fail(err, f.adjust ? (f.kind === "income" ? "Write where this money came from." : "Write what this money was used for.") : "Write a short note so you remember what it was."); const n = document.getElementById("f-note"); if (n) n.focus(); return; }
+      if (needsNote() && !f.note.trim()) { if (!document.getElementById("f-note")) { panel = "none"; draw(); } fail(err, f.adjust ? (f.kind === "income" ? "Write where this money came from." : "Write what this money was used for.") : "Write a short note so you remember what it was."); const n = document.getElementById("f-note"); if (n) n.focus(); return; }
       if (f.adjust && !x && !f.category) { attn = true; draw(); fail(err, f.kind === "income" ? "Pick what kind of money this is." : "Pick what it was spent on."); return; }
+      const payer = fromPerson();
+      if (payer) {
+        const p = payer, sign = fromSign(p), total = roundCur(convert(amount, a.currency, p.currency), p.currency);
+        if (!total) return fail(err, "That amount is too small to record.");
+        const parts = repayPlan(p, total, sign, f.fromLoan), typed = f.note.trim().slice(0, 200), stamp = Date.now();
+        let rest = roundCur(amount, a.currency);
+        const next = (loanBalances().get(p.id) || 0) + total * sign, nn = netMine(p, next);
+        parts.forEach((part, i) => {
+          const id = linkOf(p) ? sharedId() : newId(), at = new Date(stamp + i).toISOString();
+          const note = typed || (part.to ? `${tr("Repayment")}${part.to.note ? `: ${part.to.note}` : ""}`.slice(0, 200) : null);
+          const moved = i === parts.length - 1 ? rest : Math.min(rest, roundCur(convert(part.amt, p.currency, a.currency), a.currency));
+          rest = roundCur(rest - moved, a.currency);
+          saveLoan(p, { id, person_id: p.id, amount: part.amt * sign, note, ...(part.to ? { pays: part.to.id } : {}), occurred_on: f.date, created_at: at },
+            moved > 0 ? [{ t: "transactions", r: { id: `ln-${id}`, kind: "loan_in", amount: moved, currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: null, to_amount: null, category_id: null, note, occurred_on: f.date, rule_id: null, receipt: null, created_at: at } }] : []);
+        });
+        store.set("loanAcc:" + p.id, a.id);
+        closeSheet();
+        toast(Math.abs(nn) < 0.005 ? `Saved. You and ${p.name} are settled.` : `Saved. ${nn > 0 ? `${p.name} owes you` : `You owe ${p.name}`} ${fmt(Math.abs(nn), p.currency, { show: true })}.`);
+        return;
+      }
       if (f.kind === "loan") {
         const p = loanPerson();
         if (!p) return;

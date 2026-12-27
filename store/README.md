@@ -336,6 +336,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.146.0 | Your places in Insights: visits, usual amount and total per named place, as a list or on a map | Consider "see your spending on a map" in the description and a map screenshot; privacy policy updated (OpenStreetMap receives the internet address and the area viewed, after the user agrees). If the app grows or becomes paid, move to a map provider with a contract |
 | 3.146.1 | Location can be turned on with one tap on each row in Categories | No listing change |
 | 3.147.0 | Gio understands everyday wording and Arabizi better, answers with the number first | No listing change; no new data sent (the total balance was already in the account list) |
+| 3.148.0 | On Received, pick the person who paid you back and the loan it settles | No listing change; no new data collected |
 
 ## Save for the native app
 
