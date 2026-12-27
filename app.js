@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.145.0";
+  const VERSION = "3.146.0";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -4434,6 +4434,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.146.0", items: [
+      ["", "Your places and map", "Insights shows a Your places tile once an expense has a place. It opens every named place with visits (different days), the usual amount (median per visit) and the total, all time or this month. A place opens its entries, and can be renamed (same name merges) or removed from its expenses. Worked out on the phone from the encrypted entries; only expenses count, not loans. Map: Leaflet 1.9.4 from vendor/map, loaded only when opened, with OpenStreetMap tiles darkened in CSS. It asks once before the first tile request (settings.mapOk), and tiles are sent the site origin as referrer, as their policy needs. Spots join entries of the same name within 300 m, unnamed ones within 80 m."]
+    ] },
     { v: "3.145.0", items: [
       ["", "Location on chosen categories", "Edit category has a Save location switch (settings.locCats, spending only, off by default). On Add, a pin chip reads the position once when the category is picked and the date is today; a panel names, changes or removes the place. Stored as loc { lat, lng, name } inside the encrypted enc field, so there is no new column. A saved place within 80 to 150 m fills in its name. If the position arrives after saving, it is added to that entry. Place names show in Activity and its search, and are in backups. Not sent to Gio, not in Claude's copy, no map or address service yet."]
     ] },
@@ -5045,6 +5048,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.146.0", items: [
+      ["pin", "Your places, on a map", "See how often you go to each place, what you usually spend there and the total, as a list or on a map. Open Plan → Insights → Your places. It fills up as you use the pin."]
+    ] },
     { v: "3.145.0", items: [
       ["pin", "Remember where you spent", "Turn on Save location for the categories you choose, in Settings → Money → Categories. A pin on the Add screen shows the place, and you can name it or remove it. Places are encrypted."]
     ] },
@@ -7401,6 +7407,142 @@
       h("p", { class: "hint mf-tip" }, "Tap a stream to see what's in it."));
   }
 
+  const PLACE_TONE = "#1f7a8c";
+  const placeKey = x => { const l = cleanLoc(x.loc); return l && l.name ? l.name.toLowerCase() : null; };
+  function placeStats(month) {
+    const map = new Map();
+    for (const x of rows("transactions").sort(byRecent)) {
+      const key = x.kind === "expense" ? placeKey(x) : null;
+      if (!key || (month && monthOf(x.occurred_on) !== month)) continue;
+      const p = map.get(key) || { key, name: cleanLoc(x.loc).name, list: [], days: new Map(), cats: new Map(), total: 0, last: x.occurred_on };
+      const v = txMain(x);
+      p.list.push(x);
+      p.total += v;
+      p.days.set(x.occurred_on, (p.days.get(x.occurred_on) || 0) + v);
+      p.cats.set(x.category_id, (p.cats.get(x.category_id) || 0) + 1);
+      map.set(key, p);
+    }
+    return [...map.values()].map(p => {
+      const sums = [...p.days.values()].sort((a, b) => a - b), mid = Math.floor(sums.length / 2);
+      const top = [...p.cats].sort((a, b) => b[1] - a[1])[0];
+      return { ...p, visits: sums.length, usual: sums.length % 2 ? sums[mid] : (sums[mid - 1] + sums[mid]) / 2, cat: cat(top[0]) || null };
+    }).sort((a, b) => b.total - a.total);
+  }
+  const visitText = n => `${n} ${tr(n === 1 ? "visit" : "visits")}`;
+  const placeColor = p => p.cat ? p.cat.color : PLACE_TONE;
+  const unnamedPlaces = () => rows("transactions").filter(x => x.kind === "expense" && x.loc && !placeKey(x)).sort(byRecent);
+  function placeSpots(month) {
+    const spots = [];
+    for (const x of rows("transactions").sort(byRecent)) {
+      const l = x.kind === "expense" ? cleanLoc(x.loc) : null;
+      if (!l || (month && monthOf(x.occurred_on) !== month)) continue;
+      const key = placeKey(x);
+      let p = spots.find(o => o.key === key && metersApart(o, l) < (key ? 300 : 80));
+      if (!p) spots.push(p = { key, name: l.name, lat: l.lat, lng: l.lng, total: 0, days: new Set(), first: x, cat: cat(x.category_id) || null });
+      p.total += txMain(x);
+      p.days.add(x.occurred_on);
+    }
+    return spots.sort((a, b) => b.total - a.total);
+  }
+  const MAP = { lib: null, cur: null };
+  const loadMap = () => MAP.lib || (MAP.lib = new Promise((resolve, reject) => {
+    const css = h("link", { rel: "stylesheet", href: "vendor/map/leaflet.css" }), el = document.createElement("script");
+    css.onload = () => document.head.append(el);
+    el.src = "vendor/map/leaflet.js";
+    el.onload = () => window.L ? resolve(window.L) : reject(new Error("map"));
+    css.onerror = el.onerror = () => { css.remove(); el.remove(); reject(new Error("map")); };
+    document.head.append(css);
+  }).catch(e => { MAP.lib = null; throw e; }));
+  function placeMap(spots, onPick) {
+    const say = h("p", { class: "map-say", role: "status" }, "Loading the map…");
+    const box = h("div", { class: "place-map" }, say);
+    for (const ev of ["touchstart", "touchmove"]) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+    loadMap().then(L => {
+      if (!box.isConnected) return;
+      if (MAP.cur) { try { MAP.cur.remove(); } catch { } }
+      const map = MAP.cur = L.map(box, { zoomControl: false, attributionControl: false, minZoom: 2, maxZoom: 18, worldCopyJump: true, zoomAnimation: !RM.matches, fadeAnimation: !RM.matches });
+      L.control.attribution({ prefix: false }).addTo(map);
+      const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, referrerPolicy: "origin", attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>' }).addTo(map);
+      tiles.on("tileload", () => { say.hidden = true; });
+      tiles.on("tileerror", () => { if (!navigator.onLine) { say.hidden = false; say.textContent = tr("Connect to the internet to see the map."); } });
+      const max = spots[0].total || 1;
+      spots.forEach((p, i) => {
+        const size = Math.round(34 + 24 * Math.sqrt(Math.max(0, p.total) / max));
+        const dot = h("span", { class: "spot", style: { "--c": p.cat ? p.cat.color : PLACE_TONE } }, p.cat ? catGlyph(p.cat, "ico sm") : icon("pin", "ico sm"), p.name ? h("b", null, document.createTextNode(p.name)) : null);
+        const mark = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: "spot-wrap", html: dot, iconSize: [size, size] }), title: p.name || tr("Without a name"), zIndexOffset: i * 10 }).addTo(map);
+        const choose = () => { box.querySelectorAll(".spot.on").forEach(o => o.classList.remove("on")); dot.classList.add("on"); onPick(p); };
+        mark.on("click", choose);
+        mark.on("keypress", e => { if (e.originalEvent.key === "Enter" || e.originalEvent.key === " ") choose(); });
+      });
+      map.fitBounds(L.latLngBounds(spots.map(p => [p.lat, p.lng])), { padding: [48, 56], maxZoom: 15, animate: false });
+      setTimeout(() => { if (box.isConnected) map.invalidateSize(); }, 450);
+    }).catch(() => { say.hidden = false; say.textContent = tr("The map couldn't load. Check your connection and try again."); });
+    return box;
+  }
+  function placesMapView(span) {
+    if (storedSettings().mapOk !== true) return [h("section", { class: "card map-ask" }, h("span", { class: "place-ico", style: { "--c": PLACE_TONE } }, icon("globe", "ico sm")),
+      h("strong", null, "See your places on a real map"),
+      h("p", { class: "hint" }, "The map pictures come from OpenStreetMap. It can see your internet address and the area you look at, but never your amounts or the names of your places."),
+      h("button", { type: "button", class: "btn", on: { click: () => { saveSettings({ mapOk: true }); placesSheet(span, "map"); } } }, "Show the map"))];
+    const spots = placeSpots(span === "month" ? thisMonth() : null);
+    if (!spots.length) return [h("p", { class: "empty" }, "No places this month.")];
+    const pick = h("div", { class: "map-pick", "aria-live": "polite" }, h("p", { class: "hint center" }, "Tap a spot to see what you spent there."));
+    return [placeMap(spots, p => pick.replaceChildren(h("button", { type: "button", class: "place-card", style: { "--c": p.cat ? p.cat.color : PLACE_TONE }, on: { click: () => p.key ? placeSheet(p.key, span, "map") : txnSheet(p.first) } },
+      h("span", { class: "place-ico" }, p.cat ? catGlyph(p.cat, "ico sm") : icon("pin", "ico sm")),
+      h("span", { class: "place-main" }, h("strong", null, p.name ? document.createTextNode(p.name) : "Without a name"), h("small", { class: "num" }, visitText(p.days.size))),
+      h("b", { class: "num" }, money(p.total, { whole: true }))))), pick];
+  }
+  function placesTile() {
+    const list = placeStats(), blank = unnamedPlaces().length;
+    if (!list.length && !blank) return null;
+    const top = list.slice(0, 3), max = top.length ? top[0].total || 1 : 1;
+    return h("button", { type: "button", class: "bt wide bt-top", on: { click: () => placesSheet() } },
+      h("span", { class: "bt-head" }, h("small", null, "Your places"), h("em", null, "All time"), icon("fwd", "ico sm")),
+      top.length ? top.map(p => h("span", { class: "bt-cat" }, h("span", { class: "bt-cat-name" }, document.createTextNode(p.name)), h("b", { class: "num" }, money(p.total, { whole: true })),
+        h("span", { class: "bt-cat-bar" }, h("i", { style: { width: (p.total / max * 100) + "%", background: placeColor(p) } })))) : h("span", null, "Name your places to see what you spend at each one."));
+  }
+  function placesSheet(span = "all", view = "list") {
+    const list = placeStats(span === "month" ? thisMonth() : null), blank = span === "all" ? unnamedPlaces() : [];
+    const total = list.reduce((t, p) => t + p.total, 0), visits = list.reduce((t, p) => t + p.visits, 0), max = list.length ? list[0].total || 1 : 1;
+    const body = h("div", { class: "form places" },
+      seg([["list", "List"], ["map", "Map"]], view, k => placesSheet(span, k), "View"),
+      h("div", { class: "place-span", role: "group", "aria-label": "Period" }, [["all", "All time"], ["month", "This month"]].map(([k, label]) => h("button", { type: "button", class: "chip", "aria-pressed": String(k === span), on: { click: () => placesSheet(k, view) } }, label))),
+      view === "map" ? placesMapView(span) : list.length ? h("div", { class: "place-list" }, list.map(p => h("button", { type: "button", class: "place-card", style: { "--c": placeColor(p) }, on: { click: () => placeSheet(p.key, span) } },
+        h("span", { class: "place-ico" }, p.cat ? catGlyph(p.cat, "ico sm") : icon("pin", "ico sm")),
+        h("span", { class: "place-main" }, h("strong", null, document.createTextNode(p.name)), h("small", { class: "num" }, `${visitText(p.visits)}${p.visits > 1 ? ` · ${tr("usually")} ${money(p.usual, { whole: true })}` : ""}`)),
+        h("b", { class: "num" }, money(p.total, { whole: true })),
+        h("span", { class: "place-bar", "aria-hidden": "true" }, h("i", { style: { width: (p.total / max * 100) + "%" } })))))
+        : h("p", { class: "empty" }, span === "month" ? "No named places this month." : "Name your places to see what you spend at each one."),
+      view !== "map" && blank.length ? h("section", { class: "card flush" }, h("div", { class: "card-head" }, h("h2", null, "Without a name"), h("span", { class: "hint" }, "Tap one, then the pin")), blank.slice(0, 20).map(txnRow)) : null);
+    toneSheet([PLACE_TONE, { sub: "Spent at your places", big: money(total, { whole: true }), lens: [total, mainCur()], pill: `${list.length} ${tr(list.length === 1 ? "place" : "places")} · ${visitText(visits)}` }], "Your places", body, null, { fill: true });
+  }
+  function placeSheet(key, span, view) {
+    const p = placeStats(span === "month" ? thisMonth() : null).find(o => o.key === key);
+    if (!p) return placesSheet(span, view);
+    const same = () => rows("transactions").filter(x => placeKey(x) === key);
+    const relabel = fn => { TRACK.mute = true; try { putMany(same().map(x => ({ t: "transactions", r: { ...x, loc: fn(cleanLoc(x.loc)) } }))); } finally { TRACK.mute = false; } };
+    const err = h("p", { class: "form-err", role: "alert" });
+    const input = h("input", { id: "f-place", class: "input", maxlength: String(LOC_NAME), autocomplete: "off", enterkeyhint: "done", value: p.name });
+    const edit = h("form", { class: "form place-edit", novalidate: true },
+      h("label", { class: "field" }, h("span", null, "Place name"), input), err,
+      h("button", { type: "submit", class: "btn alt" }, "Save name"),
+      holdify(h("button", { type: "button", class: "btn danger", on: { click: () => { relabel(() => null); placesSheet(span, view); toast("Place removed. Its expenses stay."); } } }, "Hold to remove this place"), undefined, "Hold the button to remove."));
+    edit.addEventListener("submit", ev => {
+      ev.preventDefault();
+      const name = input.value.trim().replace(/\s+/g, " ").slice(0, LOC_NAME);
+      if (!name) return fail(err, "Give the place a name.", input);
+      if (name !== p.name) relabel(l => ({ ...l, name }));
+      placeSheet(name.toLowerCase(), span, view);
+      toast("Place saved.");
+    });
+    const fact = (label, value, sub) => h("div", { class: "fact" }, h("small", null, label), h("strong", { class: "num" }, value), sub ? h("span", null, sub) : null);
+    toneSheet([placeColor(p), { sub: document.createTextNode(p.name), big: money(p.total, { whole: true }), lens: [p.total, mainCur()], pill: `${visitText(p.visits)} · ${tr(span === "month" ? "This month" : "All time")}` }], "Place", h("div", { class: "form places" },
+      h("section", { class: "card" }, h("div", { class: "facts" }, fact("Usually", money(p.usual, { whole: true }), "a visit"), fact("Last visit", dayLabel(p.last)))),
+      h("button", { type: "button", class: "link-btn mk-back", on: { click: () => placesSheet(span, view) } }, icon("back", "ico sm"), "All places"),
+      h("section", { class: "card flush" }, h("div", { class: "card-head" }, h("h2", null, "Entries")), p.list.map(txnRow)),
+      edit), null, { fill: true });
+  }
+
   function viewInsights() {
     const m = S.month || thisMonth();
     const s = monthStats(m);
@@ -7499,6 +7641,8 @@
     if (!rc) out.append(h("section", { class: "card" }, h("p", { class: "empty" }, `No spending in ${monthName(m)}.`)));
 
     const more = h("div", { class: "bento" });
+    const places = placesTile();
+    if (places) more.append(places);
     if (s.count) more.append(bt("t-sky", `${monthName(m)} summary`, null, tr("Your month in one look"), () => recapSheet(m), h("span", { class: "bt-ico" }, icon("plan", "ico sm"))));
     more.append(bt("t-gold" + (s.count ? "" : " wide"), "Year in review", null, tr("Your year as one receipt"), () => yearSheet(Number(today().slice(0, 4)) - (today().slice(5, 7) === "01" ? 1 : 0)), h("span", { class: "bt-ico" }, icon("star", "ico sm"))));
     out.append(more);
