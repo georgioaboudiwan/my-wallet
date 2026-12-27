@@ -1,5 +1,7 @@
 window.WALLET_I18N = {
   words: {
+  "Gio understands you better": ["Gio vous comprend mieux", "جيو يفهمك أكثر"],
+  "Ask the way you talk, in English, French, Arabic or Arabizi. Gio answers with the number first, asks fewer questions back and replies in the letters you use.": ["Demandez comme vous parlez, en anglais, français, arabe ou arabizi. Gio donne d'abord le chiffre, pose moins de questions et répond avec les mêmes lettres que vous.", "اسأل كما تتكلم، بالإنجليزية أو الفرنسية أو العربية أو العربيزي. يعطيك جيو الرقم أولاً، ويسأل أقل، ويردّ بالأحرف التي تستخدمها."],
   "Location is on for": ["Le lieu est activé pour", "الموقع مفعّل لفئة"],
   "Location is off for": ["Le lieu est désactivé pour", "الموقع متوقف لفئة"],
   "Your places, on a map": ["Vos lieux, sur une carte", "أماكنك على الخريطة"],

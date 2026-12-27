@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.146.1";
+  const VERSION = "3.147.0";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -4441,6 +4441,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.147.0", items: [
+      ["", "Gio understands better", "New instructions (prompt.ts): answer the likely meaning first, no question back, loans only when a person or a loan word is there, Arabizi spellings with examples and replies in the same letters. More thinking (reasoning_effort medium, was low). The summary now starts with the total money, which was missing, and gioAsksTotal() flags that question in English, French, Arabic and Arabizi. NEXT is cut wherever the model puts it. If a model is at its limit, the next one answers (gpt-oss-120b, qwen3.8-27b, gpt-oss-20b; the retired llama is gone), and a summary that is too long is retried shorter. The fixed part of the prompt comes first so Groq can cache it."]
+    ] },
     { v: "3.146.1", items: [
       ["", "One tap for location in Categories", "Each spending category row has a pin switch next to Note, saved right away through setLocCat(). If the phone blocks location, it turns itself off and says why. The Save location switch in Edit category stays."]
     ] },
@@ -5058,6 +5061,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.147.0", items: [
+      ["star", "Gio understands you better", "Ask the way you talk, in English, French, Arabic or Arabizi. Gio answers with the number first, asks fewer questions back and replies in the letters you use."]
+    ] },
     { v: "3.146.0", items: [
       ["pin", "Your places, on a map", "See how often you go to each place, what you usually spend there and the total, as a list or on a map. Open Plan → Insights → Your places. It fills up as you use the pin."]
     ] },
@@ -5515,11 +5521,21 @@
   }
 
   const AI = { msgs: [], busy: false, live: "" };
+  const gioAsksTotal = q => {
+    const t = String(q || "").toLowerCase().replace(/[\u2019']/g, "").replace(/\s+/g, " ").trim();
+    if (rows("people").some(p => t.includes(p.name.toLowerCase()))) return false;
+    const howMuch = /(?:^| )(?:2a?dd?eh?|add?eh?|kam|chou|shu|shou)(?= |\?|$)/, withMe = /(?:^| )(?:ma3(?:e|eh|i|ye|aye)|3end?(?:e|eh|i|ye)|3andi)(?= |\?|$)/;
+    return (howMuch.test(t) && withMe.test(t)) || /how much (?:money )?(?:do i|i) (?:have|got)|(?:whats|what is|show) my (?:total )?balance|combien (?:dargent )?(?:jai|ai-je|il me reste)|(?:كم|قديش|أديش|اديش) (?:معي|عندي|لدي)|(?:رصيدي|مصرياتي)/.test(t);
+  };
   function aiContext(q) {
     const m = thisMonth(), s = monthStats(m), ps = monthStats(shiftMonth(m, -1));
     const M = v => fmt(v, mainCur(), { show: true });
     const L = [];
     L.push(`Main currency: ${mainCur()}. Today: ${today()}.`);
+    const held = balances(), open = rows("accounts").filter(a => !a.archived).sort(bySort);
+    const have = rows("accounts").reduce((t, a) => t + toMain(held.get(a.id) || 0, a.currency), 0);
+    L.push(`TOTAL MONEY THE USER HAS NOW, all accounts together: ${M(have)}${open.length ? ` = ${open.map(a => `${a.name} ${fmt(held.get(a.id) || 0, a.currency, { show: true })}`).join(" + ")}` : ""}.`);
+    if (gioAsksTotal(q)) L.push(`The app reads the latest question as "how much money do I have now?". Answer with the total above and the accounts, not with loans.`);
     if (payOn()) L.push(`Months here run from paycheck to paycheck: "this month" means the current period ${monthName(m)}, not the calendar month.`);
     L.push(`This month (${monthName(m)}): spent ${M(s.spent)}${s.loanOut ? ` (incl. ${M(s.loanOut)} given to people)` : ""}, came in ${M(s.income)}${s.loanIn ? ` (incl. ${M(s.loanIn)} from people)` : ""}, left over ${M(s.income - s.spent)}. Last month spent ${M(ps.spent)}, came in ${M(ps.income)}.`);
     const plan = planFor(m);
@@ -5734,10 +5750,11 @@
   }
   // While streaming, hide action lines, the NEXT line and a half-typed start of either.
   const gioVisible = text => {
-    const lines = String(text).split("\n").filter(l => !/^\s*(ADD\s*\{|NEXT\s*:)/i.test(l));
+    const cut = String(text).search(/\**NEXT\**\s*:/);
+    const lines = (cut >= 0 ? String(text).slice(0, cut) : String(text)).split("\n").filter(l => !/^\s*(ADD\s*\{|NEXT\s*:)/i.test(l));
     const last = (lines[lines.length - 1] || "").trim().toUpperCase();
     if (last && ("ADD".startsWith(last) || "NEXT:".startsWith(last) || /^ADD\b/.test(last))) lines.pop();
-    return lines.join("\n").replace(/ADD\s*\{[^}]*$/s, "").trim();
+    return lines.join("\n").replace(/ADD\s*\{[^}]*$/s, "").replace(/(^|[^A-Za-z])\**(?:NE|NEX|NEXT)\**$/, "$1").trim();
   };
   async function gioStream(body, onText) {
     let tok = null;
