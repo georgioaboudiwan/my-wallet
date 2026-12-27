@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.148.0";
+  const VERSION = "3.148.1";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -4441,6 +4441,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.148.1", items: [
+      ["", "Extra money when someone pays back more", "On Received, From someone: when the amount is more than the person owes, only what they owe goes to the loan and the extra is saved as its own income entry in Other income, noted Extra from <name>. A switch under the summary turns it into money you owe instead. With one open loan the amount fills in, and typing replaces it."]
+    ] },
     { v: "3.148.0", items: [
       ["", "Received from a person", "On Received, From someone picks a person and, if wanted, the open loan it pays back. Saved like Record payment: a loan entry with pays per loan plus an ln- loan_in entry in the chosen account, on the chosen date, so it is not counted as income. repayPlan() takes the picked loan first, then the oldest. No category or note needed."]
     ] },
@@ -11420,6 +11423,7 @@
       if (f.person && !S.data.people.get(f.person)) f.person = null;
       if (f.forId && !forPerson()) f.forId = null;
       if (f.fromId && !fromPerson()) f.fromId = null;
+      if (f.fromAuto && f.fromCur !== acc(f.account).currency) { if (f.amount === f.fromAuto) f.amount = ""; f.fromAuto = null; }
       if (!f.fromId) f.fromLoan = null;
       else { f.category = null; f.repeat = false; f.repeatAuto = false; f.salRule = null; f.blob = null; }
       if (f.forId) { f.repeat = false; f.repeatAuto = false; }
@@ -11450,6 +11454,12 @@
     const fromPerson = () => fromOn() && f.fromId ? forPeople().find(p => p.id === f.fromId) || null : null;
     const fromSign = p => owesMe(p) ? -1 : 1;
     const fromLoans = p => [...loanLedger(loanRows().filter(e => e.person_id === p.id)).values()].filter(o => !o.of && o.sign === -fromSign(p) && o.open > 0.004).sort((m, n) => byRecent(m.e, n.e));
+    const fillOf = (p, o) => { const c = acc(f.account).currency; f.fromCur = c; return String(roundCur(convert(Math.min(o.open, Math.max(loanNet(p), 0) || o.open), p.currency, c), c)); };
+    const fromSplit = (p, v, c) => {
+      const got = roundCur(convert(v || 0, c, p.currency), p.currency), owed = Math.max(0, roundCur(loanNet(p), p.currency));
+      const over = owed > 0.004 ? Math.max(0, roundCur(got - owed, p.currency)) : 0, keep = over > 0 && !f.fromOwe;
+      return { got, over, keep, pays: keep ? owed : got };
+    };
     const forSplit = a => {
       const p = forPerson(), v = parseAmt(f.amount) || 0;
       if (!p) return null;
@@ -11515,6 +11525,7 @@
       let forEl = null;
       const forSum = panel === "for" && forPerson() ? h("p", { class: "chg-sum num", role: "status", "aria-live": "polite" }) : null;
       const fromSum = fromPerson() ? h("p", { class: "chg-sum num from-sum", role: "status", "aria-live": "polite" }) : null;
+      const fromExtra = fromPerson() ? h("div", { class: "tx-type small", role: "group", "aria-label": "Extra money", hidden: true }) : null;
       const chgSum = panel === "chg" && chgOn() ? h("p", { class: "chg-sum num", role: "status", "aria-live": "polite" }) : null;
       const paintLook = () => {
         const r = !x && !f.adjust && !fromPerson() ? secondLook(f, a, parseAmt(f.amount)) : null;
@@ -11580,7 +11591,12 @@
           : fs.bad ? [h("b", { class: fs.theirs > fs.cost ? "neg" : "" }, fs.bad)]
           : [h("span", null, "Goes to"), " ", h("b", null, document.createTextNode(fs.p.name)), " ", h("b", null, fmt(fs.theirs, cur, { show: true })), h("small", null, " · ", h("span", null, "Your part"), ` ${fmt(fs.mine, cur, { show: true })}`)]));
         if (fromSum) {
-          const p = fromPerson(), got = v ? roundCur(convert(v, cur, p.currency), p.currency) : 0, left = loanNet(p) - got;
+          const p = fromPerson(), { over, keep, pays: got } = fromSplit(p, v, cur), left = loanNet(p) - got;
+          if (fromExtra) {
+            const text = fmt(over, p.currency, { show: true });
+            fromExtra.hidden = !over;
+            fromExtra.replaceChildren(...(!over ? [] : [[true, `${tr("Keep")} ${text}`], [false, `${tr("I owe")} ${text}`]].map(([k, label]) => h("button", { type: "button", class: "tx-tab" + (k === keep ? " on" : ""), "aria-pressed": String(k === keep), on: { click: () => { f.fromOwe = !k; refresh(); } } }, label))));
+          }
           const names = got ? repayPlan(p, got, fromSign(p), f.fromLoan).filter(o => o.to).map(o => o.to.note || dayLabel(o.to.occurred_on)) : [];
           fromSum.replaceChildren(...(names.length ? [h("span", null, "Pays back"), " ", h("b", null, document.createTextNode(names.slice(0, 2).join(", ") + (names.length > 2 ? ` +${names.length - 2}` : ""))), " · "] : []),
             ...(Math.abs(left) < 0.005 ? [h("b", null, "All settled")] : [h("span", null, document.createTextNode(left > 0 ? `${p.name} ${tr(got ? "will still owe you" : "owes you")}` : `${tr("You'll owe")} ${p.name}`)), " ", h("b", null, fmt(Math.abs(left), p.currency, { show: true }))]));
@@ -11602,7 +11618,7 @@
         paintLook();
       };
       const padCur = forPart ? cur : f.chgField === "other" ? acc(f.chgTo).currency : cur;
-      const pad = amountPad(padCur, () => forPart ? f.forAmt : f.chgField === "same" ? f.chgSame : f.chgField === "other" ? f.chgOther : f.amount, v => { if (forPart) f.forAmt = v; else if (f.chgField === "same") f.chgSame = v; else if (f.chgField === "other") f.chgOther = v; else f.amount = v; }, refresh);
+      const pad = amountPad(padCur, () => forPart ? f.forAmt : f.chgField === "same" ? f.chgSame : f.chgField === "other" ? f.chgOther : f.fromAuto && f.amount === f.fromAuto ? "" : f.amount, v => { if (forPart) f.forAmt = v; else if (f.chgField === "same") f.chgSame = v; else if (f.chgField === "other") f.chgOther = v; else f.amount = v; }, refresh);
       const yest = ymd(new Date(Date.now() - 864e5));
       const dateText = f.date === today() ? "Today" : f.date === yest ? "Yesterday" : dayLabel(f.date);
       const lp = loanPerson();
@@ -11673,7 +11689,9 @@
         const list = forPeople().sort((p, q) => toMain(loanNet(q), q.currency) - toMain(loanNet(p), p.currency) || bySort(p, q));
         const setFrom = p => {
           if (f.fromAuto && f.amount === f.fromAuto) f.amount = "";
-          f.fromId = p ? p.id : null; f.fromLoan = null; f.fromAuto = null; f.category = null; f.sub = null;
+          f.fromId = p ? p.id : null; f.fromLoan = null; f.fromAuto = null; f.fromOwe = false; f.category = null; f.sub = null;
+          const only = p ? fromLoans(p) : [];
+          if (only.length === 1 && !parseAmt(f.amount)) f.amount = f.fromAuto = fillOf(p, only[0]);
           panel = "none"; attn = false; err.textContent = ""; draw();
         };
         const who = (on, lead, name, fn, color) => h("button", { type: "button", class: "for-who" + (on ? " on" : ""), style: color ? { "--c": color } : null, "aria-pressed": String(on), on: { click: fn } }, lead, h("span", null, name));
@@ -11840,7 +11858,7 @@
         const pickLoan = o => {
           const same = !o || f.fromLoan === o.e.id;
           f.fromLoan = same ? null : o.e.id;
-          if (!same && (!parseAmt(f.amount) || f.amount === f.fromAuto)) f.amount = f.fromAuto = String(roundCur(convert(o.open, fromP.currency, cur), cur));
+          if (!same && (!parseAmt(f.amount) || f.amount === f.fromAuto)) f.amount = f.fromAuto = fillOf(fromP, o);
           err.textContent = ""; draw(); if (parseAmt(f.amount)) pulse();
         };
         strip = null;
@@ -11849,7 +11867,7 @@
           loans.length ? h("div", { class: "from-list", role: "group", "aria-label": "What is it for?", on: { scroll: e => { fromX = e.currentTarget.scrollLeft; } } },
             loans.length > 1 ? h("button", { type: "button", class: "from-loan" + (!one ? " on" : ""), "aria-pressed": String(!one), on: { click: () => pickLoan(null) } }, h("span", null, "Any"), h("small", null, "Oldest first")) : null,
             loans.slice(0, 30).map(o => { const on = one === o.e.id || (loans.length === 1 && !one); return h("button", { type: "button", class: "from-loan" + (on ? " on" : ""), "aria-pressed": String(on), on: { click: () => pickLoan(o) } }, h("span", null, document.createTextNode(o.e.note || tr("Loan"))), h("small", { class: "num" }, `${fmt(o.open, fromP.currency, { show: true })} · ${tr(dayLabel(o.e.occurred_on))}`)); })) : null,
-          fromSum);
+          fromSum, fromExtra);
         const fl = subRow.querySelector(".from-list");
         if (fl) requestAnimationFrame(() => { fl.scrollLeft = fromX; });
       }
@@ -11925,19 +11943,25 @@
       if (f.adjust && !x && !f.category) { attn = true; draw(); fail(err, f.kind === "income" ? "Pick what kind of money this is." : "Pick what it was spent on."); return; }
       const payer = fromPerson();
       if (payer) {
-        const p = payer, sign = fromSign(p), total = roundCur(convert(amount, a.currency, p.currency), p.currency);
+        const p = payer, sign = fromSign(p), split = fromSplit(p, amount, a.currency), total = split.pays;
         if (!total) return fail(err, "That amount is too small to record.");
-        const parts = repayPlan(p, total, sign, f.fromLoan), typed = f.note.trim().slice(0, 200), stamp = Date.now();
-        let rest = roundCur(amount, a.currency);
+        const parts = repayPlan(p, total, sign, f.fromLoan), typed = f.note.trim().slice(0, 200), stamp = Date.now(), date = f.date;
+        const extra = split.keep ? Math.min(roundCur(amount, a.currency), roundCur(convert(split.over, p.currency, a.currency), a.currency)) : 0;
+        let rest = roundCur(roundCur(amount, a.currency) - extra, a.currency);
         const next = (loanBalances().get(p.id) || 0) + total * sign, nn = netMine(p, next);
         parts.forEach((part, i) => {
           const id = linkOf(p) ? sharedId() : newId(), at = new Date(stamp + i).toISOString();
           const note = typed || (part.to ? `${tr("Repayment")}${part.to.note ? `: ${part.to.note}` : ""}`.slice(0, 200) : null);
           const moved = i === parts.length - 1 ? rest : Math.min(rest, roundCur(convert(part.amt, p.currency, a.currency), a.currency));
           rest = roundCur(rest - moved, a.currency);
-          saveLoan(p, { id, person_id: p.id, amount: part.amt * sign, note, ...(part.to ? { pays: part.to.id } : {}), occurred_on: f.date, created_at: at },
-            moved > 0 ? [{ t: "transactions", r: { id: `ln-${id}`, kind: "loan_in", amount: moved, currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: null, to_amount: null, category_id: null, note, occurred_on: f.date, rule_id: null, receipt: null, created_at: at } }] : []);
+          saveLoan(p, { id, person_id: p.id, amount: part.amt * sign, note, ...(part.to ? { pays: part.to.id } : {}), occurred_on: date, created_at: at },
+            moved > 0 ? [{ t: "transactions", r: { id: `ln-${id}`, kind: "loan_in", amount: moved, currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: null, to_amount: null, category_id: null, note, occurred_on: date, rule_id: null, receipt: null, created_at: at } }] : []);
         });
+        if (extra > 0) {
+          const incomes = rows("categories").filter(o => o.kind === "income"), missing = missingDefaultCats("income").find(d => d.name === "Other income");
+          const c = incomes.find(o => sameName(o.name, "Other income")) || (missing ? addDefaultCat(missing) : incomes.find(o => !isSalaryCat(o)));
+          put("transactions", { id: newId(), kind: "income", amount: extra, currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: null, to_amount: null, category_id: c ? c.id : null, sub: null, loc: null, note: `${tr("Extra from")} ${p.name}`.slice(0, 200), occurred_on: date, receipt: null, rule_id: null, created_at: new Date(stamp + parts.length).toISOString() });
+        }
         store.set("loanAcc:" + p.id, a.id);
         closeSheet();
         toast(Math.abs(nn) < 0.005 ? `Saved. You and ${p.name} are settled.` : `Saved. ${nn > 0 ? `${p.name} owes you` : `You owe ${p.name}`} ${fmt(Math.abs(nn), p.currency, { show: true })}.`);

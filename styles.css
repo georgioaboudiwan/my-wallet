@@ -4746,3 +4746,8 @@ html.kb .txn[data-step="amt"].noting { gap: 8px !important; }
   .txn[data-step="amt"]:has(.from-box) .tx-hero .amount-display { min-height: 40px; }
   .txn[data-step="amt"]:has(.from-box) .tx-hero .amount-display .val { font-size: 34px; }
 }
+.from-box .tx-type[hidden] { display: none; }
+.from-box .tx-type.small { margin: 0; }
+.txn:has(.from-box .tx-type:not([hidden])) .tx-note { display: none; }
+@media (max-height: 800px) { .from-box:has(.tx-type:not([hidden])) .from-sum { display: none; } }
+@media (max-height: 640px) { .from-box .tx-type.small .tx-tab { min-height: 34px; padding-block: 4px; } }

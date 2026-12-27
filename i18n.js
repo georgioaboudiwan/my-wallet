@@ -1,5 +1,9 @@
 window.WALLET_I18N = {
   words: {
+  "Keep": ["Garder", "احتفظ بـ"],
+  "I owe": ["Je dois", "أنا مدين بـ"],
+  "Extra money": ["Argent en plus", "مال زائد"],
+  "Extra from": ["Surplus de", "زيادة من"],
   "From someone": ["De quelqu'un", "من شخص"],
   "Who gave it to you?": ["Qui vous l'a donné ?", "من أعطاك إياه؟"],
   "No one": ["Personne", "لا أحد"],

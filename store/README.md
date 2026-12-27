@@ -337,6 +337,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.146.1 | Location can be turned on with one tap on each row in Categories | No listing change |
 | 3.147.0 | Gio understands everyday wording and Arabizi better, answers with the number first | No listing change; no new data sent (the total balance was already in the account list) |
 | 3.148.0 | On Received, pick the person who paid you back and the loan it settles | No listing change; no new data collected |
+| 3.148.1 | When someone pays back more than they owe, the extra is kept as income | No listing change; no new data collected |
 
 ## Save for the native app
 
