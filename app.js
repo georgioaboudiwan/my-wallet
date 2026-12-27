@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.144.0";
+  const VERSION = "3.144.1";
   const ICONS = {
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -4284,6 +4284,7 @@
       [".sc-add", "Add a person or a group", "One person for a loan, or a group to split a trip, the house or a dinner."]
     ]
   };
+  const TOUR_BLEED = 200;
   const TOUR = { el: null, view: null, steps: [], i: 0, seq: 0 };
   const tourKey = (v, step) => `${v}:${step[1]}`;
   const tourDone = () => { const a = storedSettings().tourSeen; return new Set(Array.isArray(a) ? a.filter(x => typeof x === "string") : []); };
@@ -4295,6 +4296,14 @@
     if (TOUR.el) TOUR.el.remove();
     TOUR.el = null; TOUR.view = null;
     window.removeEventListener("resize", placeTour);
+    window.removeEventListener("scroll", followTour);
+  }
+
+  function skipTour() {
+    const d = tourDone();
+    for (const st of TOUR.steps) d.add(tourKey(TOUR.view, st));
+    saveSettings({ tourSeen: [...d].slice(-200) });
+    endTour();
   }
 
   function placeTour() {
@@ -4304,7 +4313,10 @@
     const spot = TOUR.el.querySelector(".tour-spot"), tip = TOUR.el.querySelector(".tour-tip");
     if (!target) return;
     const r = target.getBoundingClientRect(), pad = 6;
-    Object.assign(spot.style, { top: `${r.top - pad}px`, left: `${r.left - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
+    const x = r.left - pad, y = r.top - pad, w0 = r.width + pad * 2, h0 = r.height + pad * 2;
+    Object.assign(spot.style, { top: `${y}px`, left: `${x}px`, width: `${w0}px`, height: `${h0}px` });
+    const o = TOUR_BLEED, c = Math.min(20, w0 / 2, h0 / 2), n = v => Math.round(v * 10) / 10;
+    TOUR.el.querySelector(".tour-shade").style.clipPath = `path(evenodd, "M0 0H9999V9999H0ZM${n(x + o + c)} ${n(y + o)}h${n(w0 - 2 * c)}a${n(c)} ${n(c)} 0 0 1 ${n(c)} ${n(c)}v${n(h0 - 2 * c)}a${n(c)} ${n(c)} 0 0 1 ${n(-c)} ${n(c)}h${n(2 * c - w0)}a${n(c)} ${n(c)} 0 0 1 ${n(-c)} ${n(-c)}v${n(2 * c - h0)}a${n(c)} ${n(c)} 0 0 1 ${n(c)} ${n(-c)}Z")`;
     const vw = window.innerWidth, vh = window.innerHeight, w = Math.min(340, vw - 32);
     tip.style.width = `${w}px`;
     tip.style.left = `${Math.max(16, Math.min(vw - w - 16, r.left + r.width / 2 - w / 2))}px`;
@@ -4313,15 +4325,19 @@
     const inDock = !!target.closest(".dock");
     const floor = inDock || !dock || window.innerWidth >= 900 ? vh - 12 : dock.getBoundingClientRect().top - 12;
     const below = r.bottom + pad + 14, above = r.top - pad - 14 - th;
-    tip.style.top = `${below + th <= floor ? below : above >= 12 ? above : Math.max(12, Math.min(floor - th, below))}px`;
+    tip.style.top = `${below >= 12 && below + th <= floor ? below : above >= 12 && above + th <= floor ? above : Math.max(12, Math.min(floor - th, below))}px`;
   }
+
+  const followTour = () => { if (TOUR.el && !TOUR.el.classList.contains("moving")) placeTour(); };
 
   const tourTarget = sel => [...document.querySelectorAll(sel)].find(x => x.getClientRects().length && x.getBoundingClientRect().width > 0);
 
-  function settle(el, done) {
-    let last = null, still = 0, frames = 0;
+  function settle(el, finish) {
+    let last = null, still = 0, frames = 0, over = false;
+    const done = () => { if (over) return; over = true; clearTimeout(limit); finish(); };
+    const limit = setTimeout(done, 1500);
     const tick = () => {
-      if (!TOUR.el) return;
+      if (!TOUR.el || over) return;
       const r = el.getBoundingClientRect();
       const key = `${Math.round(r.top)}:${Math.round(r.left)}:${Math.round(r.width)}:${Math.round(r.height)}`;
       still = key === last ? still + 1 : 0;
@@ -4340,13 +4356,14 @@
     markTour(tourKey(TOUR.view, steps[i]));
     const token = ++TOUR.seq;
     TOUR.el.classList.add("moving");
+    TOUR.el.querySelector(".tour-shade").style.clipPath = "";
     const tip = TOUR.el.querySelector(".tour-tip");
     tip.replaceChildren(
       h("div", { class: "tour-count" }, `${i + 1} / ${steps.length}`),
       h("h3", null, title),
       h("p", null, text),
       h("div", { class: "tour-actions" },
-        h("button", { type: "button", class: "link-btn", on: { click: endTour } }, i === steps.length - 1 ? "Close" : "Skip"),
+        h("button", { type: "button", class: "link-btn", on: { click: skipTour } }, i === steps.length - 1 ? "Close" : "Skip"),
         h("span", { class: "tour-gap" }),
         i > 0 ? h("button", { type: "button", class: "btn alt", on: { click: () => { TOUR.i--; showTourStep(); } } }, "Back") : null,
         h("button", { type: "button", class: "btn", on: { click: () => { if (TOUR.i >= steps.length - 1) return endTour(); TOUR.i++; showTourStep(); } } }, i === steps.length - 1 ? "Got it" : "Next")));
@@ -4371,16 +4388,20 @@
     const steps = list.filter(st => tourTarget(st[0]) && !done.has(tourKey(view, st)));
     if (!steps.length) return;
     TOUR.view = view; TOUR.steps = steps; TOUR.i = 0; TOUR.seq = 0;
-    TOUR.el = h("div", { class: "tour moving", role: "dialog", "aria-modal": "true", "aria-label": "Guide" }, h("div", { class: "tour-spot" }), h("div", { class: "tour-tip" }));
-    TOUR.el.addEventListener("click", e => { if (e.target === TOUR.el) e.stopPropagation(); });
+    TOUR.el = h("div", { class: "tour moving", role: "dialog", "aria-modal": "true", "aria-label": "Guide" }, h("div", { class: "tour-shade" }), h("div", { class: "tour-spot" }), h("div", { class: "tour-tip" }));
+    TOUR.el.addEventListener("click", e => { if (e.target === TOUR.el || e.target.classList.contains("tour-shade")) { e.stopPropagation(); skipTour(); } });
     TOUR.el.addEventListener("touchmove", e => e.preventDefault(), { passive: false });
     TOUR.el.addEventListener("wheel", e => e.preventDefault(), { passive: false });
     document.body.append(TOUR.el);
     window.addEventListener("resize", placeTour);
+    window.addEventListener("scroll", followTour, { passive: true });
     showTourStep();
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.144.1", items: [
+      ["", "Fix: dark shade left on screen by the tour", "The guided tour dimmed the screen with a huge box-shadow, which iPhone painted on only part of the page, and it waited on animation frames before showing its tip, so the shade could stay with no tip and block taps. The shade is now a full-screen layer cut out around the target, the tip shows within 1.5 s in any case, follows scrolling and stays on screen. Tapping the shade closes the tour; Skip or that tap marks the remaining tips of that screen as seen, so it does not come back."]
+    ] },
     { v: "3.144.0", items: [
       ["", "Gio streams, acts and remembers", "Gio is called with fetch and stream: true; the assistant function forwards Groq's stream as SSE ({t} pieces, then {done, text, actions, follow, left}). gioVisible() hides ADD and NEXT lines while text arrives. Old app versions still get the JSON reply (first old-type action only). Actions: one ADD line each, up to 8, types expense, income, gave, got, transfer (Move it when same currency and under 1,000 USD, else Review and save), bill (opens the bill ready to pay) and goal (adds to saved with Undo; linked goals open a transfer). Each answer ends with NEXT: 2 or 3 follow-ups shown as chips. gioRich() renders - lists and **bold** as nodes. The chat is kept per user as gioChat for the day. Context adds safe to spend, spent today, the forecast, budget pace, repeating payments not set to repeat and all bills; the cap is 24,000 characters."]
     ] },

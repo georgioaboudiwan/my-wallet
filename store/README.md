@@ -330,6 +330,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.143.0 | Tap an amount to see it in other currencies; price of an expense in hours of work on Add; bills due in 3 days as a badge on the app icon | Consider "see any amount in your other currencies" in the description; refresh the Add screenshot |
 | 3.143.1 | Fix: the Lebanese lira currency is named Livre libanaise again in French | No listing change |
 | 3.144.0 | Gio: answers stream in, follow-up questions, several entries at once, moving money, paying bills and adding to goals, chat kept for the day | Consider mentioning "Gio can add several entries at once" in the description |
+| 3.144.1 | Fix: the guided tour could leave a dark shade over part of the screen with no tip | No listing change |
 
 ## Save for the native app
 
