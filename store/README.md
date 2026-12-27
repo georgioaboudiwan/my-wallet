@@ -181,11 +181,12 @@ PRIVÉ PAR CONCEPTION
 | Personal info: Name (people you split with) | Yes | App functionality | Yes |
 | Financial info: Other financial info (balances, entries, loans) | Yes | App functionality | No |
 | Photos: receipt photos | Yes | App functionality | Yes |
+| Location: Precise location (only for categories where the user turns it on, encrypted on the device) | Yes | App functionality | Yes |
 | App activity: App interactions | Yes | Analytics | No |
 | App info and performance: Crash logs, Diagnostics | Yes | App functionality, Analytics | No |
 | Device or other IDs: push notification token | Yes | App functionality (reminders) | Yes |
 
-Not collected: location, contacts, health, messages, audio, files, web history, payment card details, advertising IDs.
+Not collected: contacts, health, messages, audio, files, web history, payment card details, advertising IDs.
 
 ## Google Play: other forms
 
@@ -330,6 +331,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.143.0 | Tap an amount to see it in other currencies; price of an expense in hours of work on Add; bills due in 3 days as a badge on the app icon | Consider "see any amount in your other currencies" in the description; refresh the Add screenshot |
 | 3.143.1 | Fix: the Lebanese lira currency is named Livre libanaise again in French | No listing change |
 | 3.144.0 | Gio: answers stream in, follow-up questions, several entries at once, moving money, paying bills and adding to goals, chat kept for the day | Consider mentioning "Gio can add several entries at once" in the description |
+| 3.145.0 | Save location on chosen categories: a pin on the Add screen, place names, encrypted | Data safety: Location → Precise location collected, optional, App functionality; privacy policy updated. Apple: add Precise Location to App Privacy and a when-in-use location message. Android package: turn on location delegation in PWABuilder. Refresh the Add screenshot |
 
 ## Save for the native app
 

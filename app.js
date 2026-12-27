@@ -76,8 +76,9 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.144.0";
+  const VERSION = "3.145.0";
   const ICONS = {
+    pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
     list: "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01",
@@ -553,6 +554,40 @@
   const subOf = x => x && x.sub ? subsOf(cat(x.category_id)).find(o => o.id === x.sub) || null : null;
   const subCount = c => { const n = subsOf(c).length; return n ? `${n} ${n === 1 ? "subcategory" : "subcategories"}` : null; };
   const withSub = (name, x) => { const o = subOf(x); return o ? `${tr(name)} · ${o.name}` : name; };
+  const LOC_NAME = 40;
+  const cleanLoc = v => {
+    if (!v || typeof v !== "object" || typeof v.lat !== "number" || typeof v.lng !== "number") return null;
+    if (!(Math.abs(v.lat) <= 90) || !(Math.abs(v.lng) <= 180)) return null;
+    const name = typeof v.name === "string" ? v.name.trim().replace(/\s+/g, " ").slice(0, LOC_NAME) : "";
+    return { lat: Math.round(v.lat * 1e5) / 1e5, lng: Math.round(v.lng * 1e5) / 1e5, name: name || null };
+  };
+  const locCats = () => { const v = storedSettings().locCats; return new Set(Array.isArray(v) ? v : []); };
+  const locOn = catId => !!catId && locCats().has(catId);
+  const metersApart = (a, b) => {
+    const k = Math.PI / 180, dy = (b.lat - a.lat) * k, dx = (b.lng - a.lng) * k;
+    const q = Math.sin(dy / 2) ** 2 + Math.cos(a.lat * k) * Math.cos(b.lat * k) * Math.sin(dx / 2) ** 2;
+    return 12742000 * Math.asin(Math.min(1, Math.sqrt(q)));
+  };
+  const knownPlaces = () => {
+    const seen = new Map();
+    for (const t of rows("transactions").sort(byRecent)) {
+      const l = cleanLoc(t.loc);
+      if (l && l.name && !seen.has(l.name.toLowerCase())) seen.set(l.name.toLowerCase(), l);
+    }
+    return [...seen.values()];
+  };
+  const nearestPlaces = l => knownPlaces().map(o => ({ o, d: metersApart(l, o) })).sort((a, b) => a.d - b.d);
+  const locError = e => e && e.code === 1 ? "Location is blocked. Allow it for this app in your phone's settings." : "Couldn't find where you are. Try again.";
+  const getHere = () => new Promise((resolve, reject) => {
+    if (!("geolocation" in navigator)) return reject({ code: 2 });
+    navigator.geolocation.getCurrentPosition(p => {
+      const l = cleanLoc({ lat: p.coords.latitude, lng: p.coords.longitude });
+      if (!l) return reject({ code: 2 });
+      const near = nearestPlaces(l)[0];
+      if (near && near.d <= Math.min(150, Math.max(80, Number(p.coords.accuracy) || 0))) l.name = near.o.name;
+      resolve(l);
+    }, reject, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+  });
   const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
   const CAT_ICON_KEYS = { groceries: "cart", home: "home", bills: "wifi", generator: "bolt", transport: "car", parking: "park", care: "cut", health: "heart", eating: "cup", shopping: "bag", fun: "star", subs: "repeat", gifts: "gift", debt: "bank", fees: "bank", salary: "work", freelance: "laptop", giftsin: "gift", remit: "globe", otherin: "coin" };
   const CAT_ICON_WORDS = [[/parking|valet|garage/i, "park"], [/hair|barber|salon|beauty|nail|spa|personal care|groom/i, "cut"], [/grocer|food|super|market/i, "cart"], [/rent|home|house|apart/i, "home"], [/bill|internet|phone|mobile|wifi/i, "wifi"], [/generat|electric|power|ampere/i, "bolt"], [/fuel|petrol|car|transport|taxi|uber|bus/i, "car"], [/health|doctor|pharm|medic|hospital|gym/i, "heart"], [/eat|coffee|restaurant|lunch|dinner|cafe|drink/i, "cup"], [/shop|cloth|amazon/i, "bag"], [/fun|going out|movie|party|travel|trip/i, "star"], [/subscri|netflix|spotify|apple|icloud/i, "repeat"], [/remit|abroad|transfer from|family support/i, "globe"], [/gift|family/i, "gift"], [/loan|debt|bank|repay/i, "bank"], [/salary|work|job|wage/i, "work"], [/freelance|side|client/i, "laptop"]];
@@ -2233,7 +2268,7 @@
       sign = x.kind === "income" ? "+" : "−";
       cls += x.kind === "income" ? " pos" : " neg";
     }
-    const sub = [rowDate(x.occurred_on), x.note, x.kind !== "transfer" && a ? a.name : null, x.rule_id ? "Monthly" : null, x.receipt ? "Receipt" : null].filter(Boolean).join(" · ");
+    const sub = [rowDate(x.occurred_on), x.note, x.loc && x.loc.name, x.kind !== "transfer" && a ? a.name : null, x.rule_id ? "Monthly" : null, x.receipt ? "Receipt" : null].filter(Boolean).join(" · ");
     const toAcc = acc(x.to_account_id);
     const other = x.kind === "transfer" && toAcc && toAcc.currency !== x.currency && x.to_amount
       ? h("small", null, "→ " + fmt(Number(x.to_amount), toAcc.currency))
@@ -4381,6 +4416,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.145.0", items: [
+      ["", "Location on chosen categories", "Edit category has a Save location switch (settings.locCats, spending only, off by default). On Add, a pin chip reads the position once when the category is picked and the date is today; a panel names, changes or removes the place. Stored as loc { lat, lng, name } inside the encrypted enc field, so there is no new column. A saved place within 80 to 150 m fills in its name. If the position arrives after saving, it is added to that entry. Place names show in Activity and its search, and are in backups. Not sent to Gio, not in Claude's copy, no map or address service yet."]
+    ] },
     { v: "3.144.0", items: [
       ["", "Gio streams, acts and remembers", "Gio is called with fetch and stream: true; the assistant function forwards Groq's stream as SSE ({t} pieces, then {done, text, actions, follow, left}). gioVisible() hides ADD and NEXT lines while text arrives. Old app versions still get the JSON reply (first old-type action only). Actions: one ADD line each, up to 8, types expense, income, gave, got, transfer (Move it when same currency and under 1,000 USD, else Review and save), bill (opens the bill ready to pay) and goal (adds to saved with Undo; linked goals open a transfer). Each answer ends with NEXT: 2 or 3 follow-ups shown as chips. gioRich() renders - lists and **bold** as nodes. The chat is kept per user as gioChat for the day. Context adds safe to spend, spent today, the forecast, budget pace, repeating payments not set to repeat and all bills; the cap is 24,000 characters."]
     ] },
@@ -4986,6 +5024,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.145.0", items: [
+      ["pin", "Remember where you spent", "Turn on Save location for the categories you choose, in Settings → Money → Categories. A pin on the Add screen shows the place, and you can name it or remove it. Places are encrypted."]
+    ] },
     { v: "3.144.0", items: [
       ["star", "A smarter Gio", "Answers appear as Gio writes them, with questions you can tap next. Say several things at once, like coffee 5 and taxi 10, or ask Gio to move money, pay a bill or add to a goal. The chat stays until the end of the day."]
     ] },
@@ -6954,7 +6995,7 @@
         if (S.filter.account && x.account_id !== S.filter.account && x.to_account_id !== S.filter.account) return false;
         if (!q) return true;
         const c = cat(x.category_id), a = acc(x.account_id), b = acc(x.to_account_id);
-        return [x.note, c && c.name, (subOf(x) || {}).name, a && a.name, b && b.name, String(x.amount), isLoanTx(x) ? loanTitle(x) : null].some(v => v && String(v).toLowerCase().includes(q));
+        return [x.note, x.loc && x.loc.name, c && c.name, (subOf(x) || {}).name, a && a.name, b && b.name, String(x.amount), isLoanTx(x) ? loanTitle(x) : null].some(v => v && String(v).toLowerCase().includes(q));
       }).sort(byRecent);
       const fa = S.filter.account && !q && S.filter.kind === "all" ? acc(S.filter.account) : null;
       const sel = S.filter.account ? acc(S.filter.account) : null;
@@ -7868,7 +7909,7 @@
       };
       const catRows = kind => rows("categories").filter(c => c.kind === kind).sort(bySort).map(c => h("div", { class: "cat-line" }, h("button", { type: "button", class: "row", on: { click: () => categorySheet(c) } },
         h("span", { class: "dot", style: { background: c.color } }, catGlyph(c, "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, c.name), h("span", { class: "row-sub" }, kind === "expense" ? [groupInfo(groupOf(c)).name, Number(c.budget) ? `${money(Number(c.budget), { whole: true })} a month` : null, subCount(c)].filter(Boolean).join(" · ") : ["Income", subCount(c)].filter(Boolean).join(" · ")))), notePill(c)));
+        h("span", { class: "row-main" }, h("span", { class: "row-title" }, c.name), h("span", { class: "row-sub" }, kind === "expense" ? [groupInfo(groupOf(c)).name, Number(c.budget) ? `${money(Number(c.budget), { whole: true })} a month` : null, subCount(c), locOn(c.id) ? "Location" : null].filter(Boolean).join(" · ") : ["Income", subCount(c)].filter(Boolean).join(" · ")))), notePill(c)));
       const catSugs = kind => { const list = missingDefaultCats(kind); return list.length ? h("div", { class: "cat-sugs" }, h("span", { class: "cat-sugs-h" }, "Ready-made categories you can add"), h("div", { class: "chips wrap" }, list.map(d => h("button", { type: "button", class: "chip cat-sug", style: { "--c": d.color }, on: { click: () => { addDefaultCat(d); toast(`${tr(d.name)} ${tr("added to your categories.")}`); } } }, icon("plus", "ico sm"), h("span", null, d.name))))) : null; };
       return [
         setGroup("Spending categories", ...catRows("expense"), catSugs("expense"), h("button", { type: "button", class: "row-btn", on: { click: () => categorySheet(null, "expense") } }, "Add category")),
@@ -11089,6 +11130,9 @@
       : { kind: "expense", amount: "", account: null, to: null, toAmount: "", toTouched: false, category: null, sub: null, date: today(), note: "", repeat: false };
     f.receipt = x ? x.receipt || null : null;
     f.blob = null;
+    f.loc = x ? cleanLoc(x.loc) : null;
+    f.locOff = false;
+    let locJob = null, locFail = null, locAuto = false;
     let scanning = false;
     const scanInput = h("input", { type: "file", accept: "image/*", hidden: true, on: { change: async e => {
       const file = e.target.files && e.target.files[0];
@@ -11202,6 +11246,30 @@
     };
     const forAll = a => { const s = forSplit(a); return !!s && !s.bad && s.mine < 0.005; };
 
+    const locShow = () => f.kind === "expense" && !f.adjust && (locOn(f.category) || (!!x && !!f.loc));
+    const locate = auto => {
+      const job = { auto };
+      locFail = null;
+      job.p = getHere().then(l => {
+        if (locJob !== job) return null;
+        f.loc = l; f.locOff = false; locAuto = auto;
+        return l;
+      }, e => { if (locJob === job) locFail = locError(e); return null; }).then(l => {
+        if (locJob === job) { locJob = null; if (body.isConnected) draw(); }
+        return l;
+      });
+      locJob = job;
+    };
+    const syncLoc = () => {
+      if (x) return;
+      if (!locShow() || f.date !== today()) {
+        if (locJob && locJob.auto) locJob = null;
+        if (locAuto) { f.loc = null; locAuto = false; }
+        return;
+      }
+      if (!f.loc && !f.locOff && !locJob && !locFail) locate(true);
+    };
+
     let heroEl = null;
     const ORB_KIND = { expense: "#ff8a73", income: "#34d399", transfer: "#f5c451", loan: "#7aa7ff" };
     const selOrb = () => {
@@ -11213,6 +11281,7 @@
     const setKind = k => { f.kind = k; if (!x) f.account = null; f.toTouched = false; f.category = null; f.chgSame = ""; f.chgOther = ""; f.chgTo = null; f.chgField = null; f.forId = null; f.forMode = "all"; f.forAmt = ""; f.forNew = null; typeMenu = false; panel = "none"; attn = false; catQ = ""; stripX = 0; stripIds = null; f.adding = false; draw(); };
     const draw = () => {
       pick();
+      syncLoc();
       body.dataset.kind = f.kind;
       const a = acc(f.account);
       const cur = a.currency;
@@ -11378,6 +11447,22 @@
           f.forNew == null ? forSum : null);
         const fl = panelEl.querySelector(".for-list");
         if (fl) requestAnimationFrame(() => { fl.scrollLeft = forX; });
+      } else if (panel === "loc" && locShow()) {
+        const places = (f.loc ? nearestPlaces(f.loc).map(k => k.o) : knownPlaces()).filter(o => !f.loc || !f.loc.name || o.name.toLowerCase() !== f.loc.name.toLowerCase()).slice(0, 12);
+        const setLoc = l => { locJob = null; locFail = null; locAuto = false; f.loc = l; f.locOff = !l; draw(); };
+        panelEl = h("div", { class: "chg for-p loc-p", style: { "--c": cat(f.category) ? cat(f.category).color : "#3b74d0" } },
+          h("div", { class: "chg-head" }, h("strong", null, "Where was it?"), h("button", { type: "button", class: "tx-all-x", "aria-label": "Close", on: { click: () => open("loc") } }, icon("close", "ico sm"))),
+          f.loc ? h("div", { class: "tx-subnew" }, icon("pin", "ico sm"),
+            h("input", { id: "f-locname", class: "note-input", maxlength: String(LOC_NAME), autocomplete: "off", enterkeyhint: "done", placeholder: "Name this place (optional)", "aria-label": "Place name", value: f.loc.name || "", on: {
+              input: e => { f.loc = { ...f.loc, name: e.target.value }; locAuto = false; },
+              keydown: e => { if (e.key === "Enter") { e.preventDefault(); panel = "none"; e.target.blur(); body.classList.remove("noting"); draw(); } },
+              focus: () => { clearTimeout(body.__noteT); body.classList.add("noting"); },
+              blur: () => { clearTimeout(body.__noteT); body.__noteT = setTimeout(() => body.classList.remove("noting"), 120); } } }),
+            h("button", { type: "button", class: "tx-all-x", "aria-label": "Remove location", on: { mousedown: e => e.preventDefault(), click: () => { body.classList.remove("noting"); setLoc(null); } } }, icon("trash", "ico sm")))
+            : h("p", { class: "loc-say" + (locFail ? " bad" : ""), role: "status" }, locJob ? "Finding where you are…" : locFail || "No place on this entry."),
+          h("div", { class: "tx-subs", role: "group", "aria-label": "Places" },
+            h("button", { type: "button", class: "tx-sub add", disabled: !!locJob, on: { click: () => { locate(false); draw(); } } }, icon("pin", "ico sm"), "Where I am now"),
+            places.map(o => h("button", { type: "button", class: "tx-sub", on: { click: () => setLoc({ ...o }) } }, document.createTextNode(o.name)))));
       } else if (panel !== "cats") panel = "none";
 
       const adj = !x && f.adjust ? acc(f.account) : null;
@@ -11414,15 +11499,20 @@
         ? h("button", { type: "button", class: "tx-chip tx-rep" + (f.repeat ? " on" : ""), "aria-pressed": String(f.repeat), "aria-label": "Every month", title: "Every month", on: { click: () => { f.repeat = !f.repeat; f.repeatTouched = true; draw(); if (f.repeat) toast("Repeats every month on this day."); } } }, icon("repeat", "ico sm"), f.repeat ? h("span", null, "Monthly") : null)
         : null;
       const chgChip = () => h("button", { type: "button", class: "tx-chip tx-rep tx-chg" + (panel === "chg" || chgOf(a) ? " on" : ""), "aria-expanded": String(panel === "chg"), "aria-label": "Change back", title: "Change back", on: { click: () => { f.chgField = panel !== "chg" && parseAmt(f.amount) ? "same" : null; open("chg"); } } }, icon("coin", "ico sm"));
+      const locName = f.loc && f.loc.name ? f.loc.name.trim() : "";
+      const locTag = forOn() ? locName : "";
+      const locChip = () => !locShow() ? null : h("button", { type: "button", class: "tx-chip tx-rep loc-chip" + (f.loc || panel === "loc" ? " on" : "") + (locTag ? " named" : "") + (locFail && !f.loc ? " off" : ""), "aria-expanded": String(panel === "loc"), "aria-label": f.loc ? `${tr("Location saved")}${locName ? `: ${locName}` : ""}` : locJob ? "Finding where you are…" : "Add location", on: { click: () => open("loc") } },
+        locJob ? h("span", { class: "spinner", "aria-hidden": "true" }) : icon("pin", "ico sm"), locTag ? h("span", null, document.createTextNode(locTag)) : null);
       const forP = forPerson();
       const forRow = forOn() ? h("div", { class: "tx-metas for-row" },
         h("button", { type: "button", class: "tx-chip for-chip" + (forP ? " has" : ""), "aria-expanded": String(panel === "for"), on: { click: () => { f.forNew = null; open("for"); } } }, icon("user", "ico sm"), h("span", null, forP ? document.createTextNode(`${tr("For")} ${forP.name}`) : "For me"), icon("down", "ico sm")),
-        repeatChip, chgOn() ? chgChip() : null) : null;
+        repeatChip, chgOn() ? chgChip() : null, locChip()) : null;
       const metas = xf ? h("div", { class: "tx-metas" }, chip("date", icon("cal", "ico sm"), dateText)) : h("div", { class: "tx-metas" },
         chip("acc", accDot(a), `${f.kind === "income" || (isLoan && !loanOut()) ? "Into" : "From"} ${a.name}`),
         chip("date", icon("cal", "ico sm"), dateText),
         forOn() ? null : repeatChip,
-        forOn() || !chgOn() ? null : chgChip());
+        forOn() || !chgOn() ? null : chgChip(),
+        forOn() ? null : locChip());
 
       // One screen: categories (or people) always visible right above the number pad, tap any to switch.
       const pulse = () => { saveBtn.classList.remove("ready"); void saveBtn.offsetWidth; saveBtn.classList.add("ready"); };
@@ -11543,15 +11633,16 @@
       heroEl = hero;
       const sh = body.closest(".sheet");
       if (sh) sh.dataset.tk = f.kind;
+      const aside = panel === "chg" || panel === "for" || panel === "loc";
       const kids = [
         h("div", { class: "hhead tx-head" }, top, menu, hero),
         look,
         panelEl ? h("div", { class: "panel list inline" }, panelEl) : null,
-        allPanel || panel === "chg" || panel === "for" ? null : strip,
-        allPanel || panel === "chg" || panel === "for" ? null : subRow,
+        allPanel || aside ? null : strip,
+        allPanel || aside ? null : subRow,
         loanMode,
-        allPanel || newPerson || panel === "chg" || panel === "for" ? null : noteRow,
-        allPanel || newPerson || panel === "chg" || panel === "for" ? null : sugs,
+        allPanel || newPerson || aside ? null : noteRow,
+        allPanel || newPerson || aside ? null : sugs,
         scanning ? h("small", { class: "hint" }, "Reading the receipt…") : null,
         err,
         allPanel || newPerson || h("div", { class: "panel tx-pad" }, pad)
@@ -11629,6 +11720,7 @@
         to_amount: f.kind === "transfer" ? roundCur(toAmount, acc(f.to).currency) : null,
         category_id: f.kind === "transfer" ? null : f.category,
         sub: f.kind === "transfer" ? null : f.sub || null,
+        loc: locShow() ? cleanLoc(f.loc) : null,
         note: f.note.trim().slice(0, 200) || null,
         occurred_on: f.date,
         receipt: f.kind === "transfer" ? null : f.receipt,
@@ -11640,7 +11732,7 @@
         const c = cat(f.category), lid = linkOf(fs.p) ? sharedId() : newId(), note = row.note || (c ? tr(c.name) : null);
         loan = { id: lid, person_id: fs.p.id, amount: roundCur(convert(fs.theirs, a.currency, fs.p.currency), fs.p.currency) * (owesMe(fs.p) ? 1 : -1), note, occurred_on: row.occurred_on, created_at: row.created_at };
         if (!loan.amount) return fail(err, "That amount is too small to record.");
-        loanTx = { ...row, id: `ln-${lid}`, kind: "loan_out", amount: fs.theirs, category_id: null, sub: null, note, receipt: fs.mine < 0.005 ? row.receipt : null, rule_id: null };
+        loanTx = { ...row, id: `ln-${lid}`, kind: "loan_out", amount: fs.theirs, category_id: null, sub: null, loc: fs.mine < 0.005 ? row.loc : null, note, receipt: fs.mine < 0.005 ? row.receipt : null, rule_id: null };
         row = fs.mine < 0.005 ? loanTx : { ...row, amount: fs.mine };
       }
       const items = [];
@@ -11665,6 +11757,12 @@
       const forNet = fs ? netMine(fs.p, (loanBalances().get(fs.p.id) || 0) + loan.amount) : 0;
       if (loan) { track("add", "expense_for"); saveLoan(fs.p, loan, items); }
       else putMany(items);
+      if (locJob && !row.loc && locShow()) locJob.p.then(l => {
+        const saved = S.data.transactions.get(row.id);
+        if (!l || !saved || saved.loc) return;
+        TRACK.mute = true;
+        try { put("transactions", { ...saved, loc: l }); } finally { TRACK.mute = false; }
+      });
       closeSheet();
       const after = before ? budgetState(row.category_id) : null;
       const crossed = after && after.c
@@ -11796,7 +11894,8 @@
   }
 
   function categorySheet(c, kind) {
-    const f = { name: c ? c.name : "", kind: c ? c.kind : kind || "expense", bucket: c ? groupOf(c) : groupOf(null), color: c ? c.color : COLORS[rows("categories").length % COLORS.length], budget: c && Number(c.budget) ? String(Number(c.budget)) : "", subs: subsOf(c).map(o => ({ ...o })), subNew: "" };
+    const f = { name: c ? c.name : "", kind: c ? c.kind : kind || "expense", bucket: c ? groupOf(c) : groupOf(null), color: c ? c.color : COLORS[rows("categories").length % COLORS.length], budget: c && Number(c.budget) ? String(Number(c.budget)) : "", subs: subsOf(c).map(o => ({ ...o })), subNew: "", loc: !!c && locOn(c.id) };
+    const catId = c ? c.id : newId();
     const body = h("form", { class: "form", novalidate: true });
     const err = h("p", { class: "form-err", role: "alert" });
     const takeSub = () => {
@@ -11808,6 +11907,12 @@
       f.subNew = ""; err.textContent = "";
       return true;
     };
+    const flipLoc = () => {
+      err.textContent = "";
+      f.loc = !f.loc;
+      draw();
+      if (f.loc) getHere().catch(e => { if (!e || e.code !== 1 || !body.isConnected) return; f.loc = false; draw(); fail(err, locError(e)); });
+    };
     const addTyped = () => { if (takeSub()) { draw(); const n = document.getElementById("f-csub"); if (n) n.focus(); } };
     const draw = () => {
       const kids = [h("label", { class: "field" }, h("span", null, "Name"), h("input", { id: "f-cname", class: "input", maxlength: "40", autocomplete: "off", value: f.name, on: { input: e => { f.name = e.target.value; } } }))];
@@ -11815,7 +11920,8 @@
       if (f.kind === "expense") {
         kids.push(
           h("div", { class: "field" }, h("span", { class: "label" }, "Part of your plan"), h("div", { class: "chips wrap" }, planGroups().map(g => h("button", { type: "button", class: "chip", "aria-pressed": String(f.bucket === g.id), on: { click: () => { f.bucket = g.id; draw(); } } }, h("span", { class: "swatch", style: { background: g.color } }), `${g.name} · ${g.pct}%`)))),
-          h("label", { class: "field" }, h("span", null, `Monthly budget in ${curSymbol(mainCur())} (optional)`), h("input", { id: "f-cbudget", class: "input num", inputmode: "decimal", autocomplete: "off", placeholder: "No budget", value: f.budget, on: { input: e => { f.budget = e.target.value; } } })));
+          h("label", { class: "field" }, h("span", null, `Monthly budget in ${curSymbol(mainCur())} (optional)`), h("input", { id: "f-cbudget", class: "input num", inputmode: "decimal", autocomplete: "off", placeholder: "No budget", value: f.budget, on: { input: e => { f.budget = e.target.value; } } })),
+          h("div", { class: "loc-set", style: { "--c": f.color } }, setSwitch("pin", f.color, "Save location", "Adds where you are to new entries in this category. Encrypted, only you can see it.", f.loc, flipLoc)));
       }
       kids.push(h("div", { class: "field" }, h("span", { class: "label" }, "Subcategories (optional)"),
         h("div", { class: "sub-list", style: { "--c": f.color } },
@@ -11842,7 +11948,14 @@
       if (new Set(names).size !== names.length) { fail(err, "You already have a subcategory with that name."); return; }
       const subs = cleanSubs(f.subs);
       const maxSort = Math.max(-1, ...rows("categories").map(r => r.sort || 0));
-      put("categories", c ? { ...c, name, bucket: f.kind === "expense" ? f.bucket : null, color: f.color, budget, subs } : { id: newId(), name, kind: f.kind, subs, bucket: f.kind === "expense" ? f.bucket : null, color: f.color, budget, sort: maxSort + 1 });
+      put("categories", c ? { ...c, name, bucket: f.kind === "expense" ? f.bucket : null, color: f.color, budget, subs } : { id: catId, name, kind: f.kind, subs, bucket: f.kind === "expense" ? f.bucket : null, color: f.color, budget, sort: maxSort + 1 });
+      const wantLoc = f.kind === "expense" && f.loc;
+      if (wantLoc !== locOn(catId)) {
+        const set = locCats();
+        if (wantLoc) set.add(catId); else set.delete(catId);
+        saveSettings({ locCats: [...set] });
+        track("feature", wantLoc ? "location_on" : "location_off");
+      }
       closeSheet();
       toast(c ? "Category saved." : "Category added.");
     });
@@ -12139,7 +12252,7 @@
 
   function exportBackup() {
     const data = { app: "my-wallet", version: 1, exported_at: new Date().toISOString() };
-    for (const t of TABLES) data[t] = rows(t).map(r => ({ ...clean(t, r), ...(r.subs ? { subs: r.subs } : null), ...(r.sub ? { sub: r.sub } : null) })).map(({ user_id, ...rest }) => rest);
+    for (const t of TABLES) data[t] = rows(t).map(r => ({ ...clean(t, r), ...(r.subs ? { subs: r.subs } : null), ...(r.sub ? { sub: r.sub } : null), ...(r.loc ? { loc: r.loc } : null) })).map(({ user_id, ...rest }) => rest);
     shareFile(`wallet-backup-${today()}.json`, JSON.stringify(data, null, 1), "application/json");
   }
 
@@ -12168,6 +12281,7 @@
           if (t === "settings") row.id = settingsId();
           if (t === "categories") row.subs = cleanSubs(r.subs);
           if (t === "transactions" || t === "rules") row.sub = SUB_ID.test(String(r.sub || "")) ? String(r.sub) : null;
+          if (t === "transactions") row.loc = cleanLoc(r.loc);
           if (t === "transactions" && row.receipt && !String(row.receipt).startsWith(S.uid + "/")) row.receipt = null;
           items.push({ t, r: row });
         }
@@ -12380,7 +12494,7 @@
   const SECRET = {
     accounts: { name: "•", opening_balance: 0 },
     categories: { name: "•", budget: null, subs: null },
-    transactions: { amount: 1, to_amount: null, rate: 1, note: null, sub: null },
+    transactions: { amount: 1, to_amount: null, rate: 1, note: null, sub: null, loc: null },
     rules: { amount: 1, note: null, sub: null },
     settings: { data: {} },
     people: { name: "•", phone: null, color: null, emoji: null, photo: null },
