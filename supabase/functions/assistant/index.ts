@@ -8,6 +8,7 @@ const sb = createClient(Deno.env.get("SUPABASE_URL")!, String(serviceKey || ""),
 const GROQ_KEY = (Deno.env.get("GROQ_API_KEY") || "").trim();
 const MODELS = [Deno.env.get("GROQ_MODEL") || "openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
 const DAILY = 30;
+const REOPEN = "Close and reopen the app to get the latest version, then ask me again.";
 const cors = { "Access-Control-Allow-Origin": APP_ORIGIN, "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods": "POST, OPTIONS", "Vary": "Origin" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const thinking = (model: string) => model.startsWith("openai/gpt-oss") ? { reasoning_effort: "medium", include_reasoning: false } : model.startsWith("qwen/") ? { reasoning_effort: "low", reasoning_format: "hidden" } : {};
@@ -24,20 +25,25 @@ const str = (v: unknown, n: number) => typeof v === "string" ? v.trim().slice(0,
 function toAction(raw: string) {
   try {
     const o = JSON.parse(raw);
-    const amount = Number(o.amount) || 0;
+    let amount = Number(o.amount) || 0;
     if (!TYPES.has(o.type) || amount < 0 || amount > 1e12 || (o.type !== "bill" && !(amount > 0))) return null;
     const currency = /^[A-Z]{3}$/.test(String(o.currency || "")) ? String(o.currency) : "";
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(o.date || "")) ? String(o.date) : "";
-    return { type: o.type, amount, currency, category: str(o.category, 60), account: str(o.account, 60), to: str(o.to, 60), person: str(o.person, 60), bill: str(o.bill, 60), goal: str(o.goal, 60), note: str(o.note, 80), date };
+    const amount2 = o.type === "expense" ? Number(o.amount2) || 0 : 0, currency2 = /^[A-Z]{3}$/.test(String(o.currency2 || "")) ? String(o.currency2) : "";
+    if (amount2 < 0 || amount2 > 1e12 || (amount2 > 0 && !currency2)) return null;
+    if (currency2 === currency) amount += amount2;
+    const second = amount2 > 0 && currency2 !== currency ? { amount2, currency2, account2: str(o.account2, 60) } : {};
+    return { type: o.type, amount, currency, category: str(o.category, 60), account: str(o.account, 60), to: str(o.to, 60), person: str(o.person, 60), bill: str(o.bill, 60), goal: str(o.goal, 60), note: str(o.note, 80), date, ...second };
   } catch { return null; }
 }
-function parseReply(reply: string) {
+function parseReply(reply: string, two: boolean) {
   const actions: Record<string, unknown>[] = [];
-  let follow: string[] = [];
-  const rest = reply.replace(/```(?:json)?/g, "").replace(/ADD\s*(\{[^{}]*\})/g, (_, j) => { const a = toAction(j); if (a && actions.length < 8) actions.push(a); return ""; });
+  let follow: string[] = [], old = false;
+  const rest = reply.replace(/```(?:json)?/g, "").replace(/ADD\s*(\{[^{}]*\})/g, (_, j) => { const a = toAction(j); if (a && "amount2" in a && !two) old = true; else if (a && actions.length < 8) actions.push(a); return ""; });
   const cut = rest.search(/\**NEXT\**\s*:|^[ \t]*\**next\**\s*:/m);
   if (cut >= 0) follow = rest.slice(cut).replace(/^\s*\**next\**\s*:\**/i, "").split(/[|\n]/).map(q => q.trim().replace(/^(?:[-•*]|\d+[.)])\s+/, "").replace(/^["'\u201c]|["'\u201d]$/g, "").trim()).filter(q => q && q.length <= 120).slice(0, 3);
   const text = (cut >= 0 ? rest.slice(0, cut) : rest).replace(/\n{3,}/g, "\n\n").trim();
+  if (old) return { actions: [], text: REOPEN, follow: [] };
   return { actions, text, follow: actions.length ? [] : follow };
 }
 
@@ -53,7 +59,7 @@ Deno.serve(async req => {
   let body: Record<string, unknown> = {};
   try { body = await req.json(); } catch { return json({ error: "json" }, 400); }
   const context = typeof body.context === "string" ? body.context.slice(0, 24000) : "";
-  const stream = body.stream === true;
+  const stream = body.stream === true, two = body.two === true;
   const raw = Array.isArray(body.messages) ? body.messages.slice(-8) : [];
   const messages = raw.map(m => {
     const r = (m as Record<string, unknown>)?.role, c = (m as Record<string, unknown>)?.content;
@@ -100,7 +106,7 @@ Deno.serve(async req => {
               console.error(`groq ${model} stream ${e instanceof Error ? e.name : "error"}`);
             }
             if (!full.trim()) { console.error(`groq ${model} empty`); send({ error: "upstream" }); ctl.close(); return; }
-            const p = parseReply(full);
+            const p = parseReply(full, two);
             send({ done: 1, text: p.text, actions: p.actions, follow: p.follow, left });
             ctl.close();
           }
@@ -109,11 +115,11 @@ Deno.serve(async req => {
       }
       if (r.ok) {
         const d = await r.json();
-        const p = parseReply(String(d?.choices?.[0]?.message?.content || "").trim().slice(0, 4000));
+        const p = parseReply(String(d?.choices?.[0]?.message?.content || "").trim().slice(0, 4000), two);
         const old = p.actions.find(a => OLD_TYPES.has(String(a.type)));
         if (old) return json({ reply: "", action: old, left });
         if (p.text) return json({ reply: p.text, follow: p.follow, left });
-        if (p.actions.length) return json({ reply: "Close and reopen the app to get the latest version, then ask me again.", left });
+        if (p.actions.length) return json({ reply: REOPEN, left });
         console.error(`groq ${model} empty`);
         continue;
       }

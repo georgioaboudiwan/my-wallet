@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.151.0";
+  const VERSION = "3.151.1";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -2258,6 +2258,7 @@
     const second = fmt(Number(p.amount), p.currency), to = acc(p.to_account_id);
     return Number(p.paid) > 0 && to ? `${fmt(Number(p.paid), to.currency)} + ${second}` : second;
   };
+  const payLink = (row, b, amt, val, paid, rate) => ({ id: `${row.id}~pay`, kind: "transfer", amount: amt, currency: b.currency, rate: rate || rateOf(b.currency), account_id: b.id, to_account_id: row.account_id, to_amount: val, paid, category_id: null, note: `${tr("Paid with")} ${b.name}${row.note ? ` · ${row.note}` : ""}`.slice(0, 200), occurred_on: row.occurred_on, rule_id: null, receipt: null, created_at: row.created_at });
   function txnRow(x) {
     if (isLoanTx(x)) {
       const a = acc(x.account_id);
@@ -4454,6 +4455,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.151.1", items: [
+      ["", "Gio adds an expense paid in two currencies", "\"parking $1 and 300,000 LL\" gives one card with both amounts and the total. ADD lines can carry amount2, currency2 and account2 (expenses only). The app sends two: true, so an older version gets a message to reopen the app instead of a card with half the amount. With no account in the second currency, the total goes on the first account. Undo removes both parts."]
+    ] },
     { v: "3.151.0", items: [
       ["", "Pay in two currencies", "Add → Spent and Edit entry have Add <currency> under the amount when an account in another currency exists. The expense is saved once with the total in the first account's currency, plus a linked transfer id <expense>~pay from the second account into the first for the converted part, so both balances are exact. paid (encrypted, no database change) keeps the first amount as typed. The rate is fixed when saving. Linked transfers are hidden from Recent, Activity and the calendar through partOf(), don't count as saving, and are in backups. Deleting an entry now removes its linked ~pay and ~chg rows everywhere; swiping to delete used to leave the change behind."]
     ] },
@@ -5661,7 +5665,16 @@
     const cur = a.currency || mainCur();
     let account = byName(accounts, a.account, o => o.name);
     if (!account || account.currency !== cur) account = (account && account.currency === cur ? account : null) || accounts.find(o => o.currency === cur && o.kind === "cash") || accounts.find(o => o.currency === cur) || account;
-    const amount = String(roundCur(account && account.currency !== cur ? convert(a.amount, cur, account.currency) : a.amount, account ? account.currency : cur));
+    const into = account ? account.currency : cur;
+    let main = roundCur(convert(a.amount, cur, into), into), second = null;
+    const amt2 = Number(a.amount2) || 0, cur2 = a.currency2 || cur;
+    if (amt2 > 0) {
+      const picks = a.type === "expense" && cur2 !== into ? accounts.filter(o => o.currency === cur2) : [];
+      const b = byName(picks, a.account2, o => o.name) || picks.find(o => o.kind === "cash") || picks[0];
+      if (b) second = { b, amt: roundCur(amt2, cur2), val: roundCur(convert(amt2, cur2, into), into) };
+      else main = roundCur(main + convert(amt2, cur2, into), into);
+    }
+    const amount = String(main);
     const date = DATE_RE.test(a.date || "") && a.date <= today() ? a.date : today();
     if (a.type === "gave" || a.type === "got") {
       const p = byName(rows("people"), a.person, o => o.name);
@@ -5673,17 +5686,26 @@
     const c = exact || owner || byName(kinds, a.category, o => tr(o.name)) || byName(kinds, a.category, o => o.name);
     const said = ` ${String(a.note || "").toLowerCase()} `;
     const sub = c ? subsOf(c).find(k => owner ? sameName(k.name, want) : said.includes(` ${k.name.toLowerCase()} `)) : null;
-    return { kind, amount, account: account ? account.id : null, category: c ? c.id : null, sub: sub ? sub.id : null, note: a.note || "", date };
+    return { kind, amount, account: account ? account.id : null, category: c ? c.id : null, sub: sub ? sub.id : null, note: a.note || "", date, ...(second ? { two: true, amt2: String(second.amt), acc2: second.b.id } : null) };
   }
+  const gioTwo = pr => {
+    const a = acc(pr.account), b = pr.two ? acc(pr.acc2) : null;
+    if (!a || !b) return null;
+    const amt = Number(pr.amt2), val = roundCur(convert(amt, b.currency, a.currency), a.currency);
+    return val > 0 ? { b, amt, val } : null;
+  };
+  const gioTotal = pr => { const a = acc(pr.account), two = gioTwo(pr), v = parseAmt(pr.amount) || 0; return two ? roundCur(v + two.val, a.currency) : v; };
   const gioReady = pr => {
-    const a = acc(pr.account), v = parseAmt(pr.amount);
+    const a = acc(pr.account), v = gioTotal(pr);
     return pr.kind === "expense" && a && pr.category && v > 0 && !(noteNeeded(pr.category) && !pr.note.trim()) && !secondLook(pr, a, v);
   };
   function gioAdd(mm, pr) {
     const a = acc(pr.account);
-    const row = { id: newId(), kind: "expense", amount: roundCur(parseAmt(pr.amount), a.currency), currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: null, to_amount: null, category_id: pr.category, sub: pr.sub || null, note: pr.note.trim().slice(0, 200) || null, occurred_on: pr.date, receipt: null, rule_id: null, created_at: new Date().toISOString() };
+    const row = { id: newId(), kind: "expense", amount: roundCur(gioTotal(pr), a.currency), currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: null, to_amount: null, category_id: pr.category, sub: pr.sub || null, note: pr.note.trim().slice(0, 200) || null, occurred_on: pr.date, receipt: null, rule_id: null, created_at: new Date().toISOString() };
     const before = budgetState(pr.category);
-    putMany([{ t: "transactions", r: row }]);
+    const two = gioTwo(pr), items = [{ t: "transactions", r: row }];
+    if (two) items.push({ t: "transactions", r: payLink(row, two.b, two.amt, two.val, roundCur(parseAmt(pr.amount) || 0, a.currency)) });
+    putMany(items);
     mm.row = row;
     store.set("lastAcc:expense", a.id);
     track("add", "gio_add");
@@ -5697,12 +5719,13 @@
     const what = pr.kind === "loan" ? (pr.lmode === "in" ? `${pr.who || tr("Someone")} ${tr("gave me")}` : `${tr("I gave")} ${pr.who || tr("someone")}`) : c ? withSub(c.name, { category_id: c.id, sub: pr.sub }) : tr(pr.kind === "income" ? "Income" : "Expense");
     const plus = pr.kind === "income" || (pr.kind === "loan" && pr.lmode === "in");
     const edit = () => { track("add", "gio_review"); closeSheet(); setTimeout(() => txnSheet(null, pr), 320); };
-    const undo = () => { putMany([{ t: "transactions", r: { ...(S.data.transactions.get(row.id) || row), deleted_at: new Date().toISOString() } }]); mm.row = null; toast("Entry removed."); redraw(); };
+    const undo = () => { removeRow("transactions", S.data.transactions.get(row.id) || row); mm.row = null; toast("Entry removed."); redraw(); };
+    const two = gioTwo(pr), paidWith = two ? `${fmt(Number(pr.amount), ac.currency, { show: true })} + ${fmt(two.amt, two.b.currency, { show: true })}` : null;
     return h("div", { class: "ai-msg assistant ai-act" },
       h("div", { class: "ai-act-top" },
         h("span", { class: "dot", style: { background: c ? c.color : pr.kind === "loan" ? "#a82f60" : plus ? "#0e8257" : "#c23a3a" } }, c ? catGlyph(c, "ico sm") : icon(pr.kind === "loan" ? "people" : plus ? "up" : "down", "ico sm")),
-        h("span", { class: "ai-act-main" }, h("strong", null, what), h("small", null, [pr.note, ac ? ac.name : null, pr.date === today() ? tr("Today") : dayLabel(pr.date)].filter(Boolean).join(" · "))),
-        h("b", { class: "num" }, `${plus ? "+" : "−"}${fmt(Number(pr.amount), ac ? ac.currency : (a.currency || mainCur()), { show: true })}`)),
+        h("span", { class: "ai-act-main" }, h("strong", null, what), h("small", null, [pr.note, paidWith || (ac ? ac.name : null), pr.date === today() ? tr("Today") : dayLabel(pr.date)].filter(Boolean).join(" · "))),
+        h("b", { class: "num" }, `${plus ? "+" : "−"}${fmt(row ? Number(row.amount) : gioTotal(pr), ac ? ac.currency : (a.currency || mainCur()), { show: true })}`)),
       row && !S.data.transactions.has(row.id) ? h("div", { class: "ai-act-btns" }, h("span", { class: "ai-done off" }, h("span", null, "Removed")))
         : row ? h("div", { class: "ai-act-btns" }, h("span", { class: "ai-done" }, icon("check", "ico sm"), h("span", null, "Added")), h("button", { type: "button", class: "ai-b", on: { click: undo } }, "Undo"))
         : gioReady(pr) ? h("div", { class: "ai-act-btns" }, h("button", { type: "button", class: "ai-b main", on: { click: () => { if (!mm.row) { gioAdd(mm, pr); redraw(); } } } }, "Add it"), h("button", { type: "button", class: "ai-b", on: { click: edit } }, "Edit"))
@@ -5802,7 +5825,7 @@
     if (!tok) return { err: "auth" };
     let res;
     try {
-      res = await fetch(`${CFG.supabaseUrl}/functions/v1/assistant`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}`, apikey: CFG.supabaseAnonKey }, body: JSON.stringify({ ...body, stream: true }) });
+      res = await fetch(`${CFG.supabaseUrl}/functions/v1/assistant`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${tok}`, apikey: CFG.supabaseAnonKey }, body: JSON.stringify({ ...body, stream: true, two: true }) });
     } catch { return { err: "busy" }; }
     if (!res.ok || !/event-stream/.test(res.headers.get("content-type") || "")) {
       let b = null;
@@ -12372,7 +12395,7 @@
       if (loanTx && loanTx !== row) items.push({ t: "transactions", r: loanTx });
       const chgRow = chg && chg.oa ? { id: `${row.id}~chg`, kind: "transfer", amount: roundCur(chg.otherVal, a.currency), currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: chg.oa.id, to_amount: roundCur(chg.other, chg.oa.currency), category_id: null, note: (row.note ? `Change · ${row.note}` : "Change").slice(0, 200), occurred_on: row.occurred_on, rule_id: null, receipt: null, created_at: row.created_at } : null;
       if (chgRow) items.push({ t: "transactions", r: chgRow });
-      const payRow = two && two.val > 0 ? { id: `${row.id}~pay`, kind: "transfer", amount: two.amt, currency: two.b.currency, rate: pay0 && pay0.currency === two.b.currency ? Number(pay0.rate) : rateOf(two.b.currency), account_id: two.b.id, to_account_id: a.id, to_amount: two.val, paid: roundCur(parseAmt(f.amount) || 0, a.currency), category_id: null, note: `${tr("Paid with")} ${two.b.name}${row.note ? ` · ${row.note}` : ""}`.slice(0, 200), occurred_on: row.occurred_on, rule_id: null, receipt: null, created_at: row.created_at } : null;
+      const payRow = two && two.val > 0 ? payLink(row, two.b, two.amt, two.val, roundCur(parseAmt(f.amount) || 0, a.currency), pay0 && pay0.currency === two.b.currency ? Number(pay0.rate) : 0) : null;
       if (payRow) items.push({ t: "transactions", r: payRow });
       else if (pay0 && (payFits || a.id !== pay0.to_account_id)) items.push({ t: "transactions", r: { ...pay0, deleted_at: new Date().toISOString() } });
       else if (pay0) items.push({ t: "transactions", r: { ...pay0, occurred_on: row.occurred_on } });
