@@ -4805,3 +4805,12 @@ html.kb .txn[data-step="amt"].noting { gap: 8px !important; }
 .txn.noting[data-step="amt"] .tx-hero .duo .amount-display { min-height: 0; }
 .txn.noting[data-step="amt"] .tx-hero .duo .amount-display .val { font-size: 24px; }
 @media (max-height: 700px) { .txn[data-step="amt"] .tx-hero .duo .amount-display { min-height: 32px; } .txn[data-step="amt"] .tx-hero .duo .amount-display .val { font-size: 28px; } .tx-amount:has(.duo-add) { position: relative; width: 100%; } .duo-add { position: absolute; inset-inline-end: 0; top: 50%; transform: translateY(-50%); padding: 5px 9px; font-size: 12px; } .duo-add .ico { width: 12px; height: 12px; } .duo-one { width: calc(100% - 156px); } }
+.txn .tx-hero .tx-amount:has(.duo-add) { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 8px; width: 100%; }
+.txn .tx-hero .duo-add { margin: 0; }
+.txn .tx-hero .duo-add ~ .preview { margin: 0; }
+.txn .tx-hero .duo-add ~ .preview.none { display: none; }
+.duo-sum { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 8px; margin-top: 6px; }
+.txn .tx-hero .duo-sum .preview { margin: 0; }
+.txn .tx-hero .duo-sum .preview.none { display: none; }
+.txn[data-step="amt"] .tx-hero .duo .amount-display { min-height: 40px; }
+@media (max-height: 700px) { .txn .tx-hero .duo-add { top: 25px; } .txn[data-step="amt"] .tx-hero .duo .amount-display { min-height: 32px; } }

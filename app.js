@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.151.1";
+  const VERSION = "3.151.2";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -4455,6 +4455,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.151.2", items: [
+      ["", "Add currency no longer overlaps the hours of work", "On the Add screen, the Add LBP button sat on top of the work chip because .preview has a negative top margin. The button and the chip now share one row; with two amounts, the chip and the total do."]
+    ] },
     { v: "3.151.1", items: [
       ["", "Gio adds an expense paid in two currencies", "\"parking $1 and 300,000 LL\" gives one card with both amounts and the total. ADD lines can carry amount2, currency2 and account2 (expenses only). The app sends two: true, so an older version gets a message to reopen the app instead of a card with half the amount. With no account in the second currency, the total goes on the first account. Undo removes both parts."]
     ] },
@@ -12250,7 +12253,7 @@
       })();
 
       const orbC = selOrb();
-      const hero = h("div", { class: "tx-hero" + (xf ? " xfer" : ""), style: { "--orb": orbC } }, h("span", { class: "tx-orb", "aria-hidden": "true" }), h("div", { class: "tx-amount", on: { click: () => { if (panel === "chg" && f.chgField) { f.chgField = null; draw(); } else if (panel !== "none" && panel !== "chg") { panel = "none"; draw(); } } } }, amounts, addTwo, preview), xf ? null : afterEl, xfBox, metas, forRow || fromRow);
+      const hero = h("div", { class: "tx-hero" + (xf ? " xfer" : ""), style: { "--orb": orbC } }, h("span", { class: "tx-orb", "aria-hidden": "true" }), h("div", { class: "tx-amount", on: { click: () => { if (panel === "chg" && f.chgField) { f.chgField = null; draw(); } else if (panel !== "none" && panel !== "chg") { panel = "none"; draw(); } } } }, amounts, addTwo, acc2 ? h("div", { class: "duo-sum" }, preview, afterEl) : preview), xf || acc2 ? null : afterEl, xfBox, metas, forRow || fromRow);
       heroEl = hero;
       const sh = body.closest(".sheet");
       if (sh) sh.dataset.tk = f.kind;

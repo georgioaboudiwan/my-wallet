@@ -342,6 +342,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.150.0 | New sharper map in the app language with shops to tap; search of about 49,000 places in Lebanon on the phone | Privacy policy updated (OpenFreeMap replaces OpenStreetMap tiles; Photon only for streets and other countries). Data safety: no new data type. Refresh the map screenshot. The places list covers Lebanon only: add other countries before a wide launch |
 | 3.151.0 | One expense paid in two currencies, from two accounts | Consider "pay part in dollars, part in lira" in the description; refresh the Add screenshot. No new data type, privacy policy unchanged |
 | 3.151.1 | Gio adds an expense paid in two currencies from one sentence | No listing change; no new data sent |
+| 3.151.2 | Fix: the Add currency button no longer overlaps the hours of work | No listing change |
 
 ## Save for the native app
 
