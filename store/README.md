@@ -338,6 +338,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.147.0 | Gio understands everyday wording and Arabizi better, answers with the number first | No listing change; no new data sent (the total balance was already in the account list) |
 | 3.148.0 | On Received, pick the person who paid you back and the loan it settles | No listing change; no new data collected |
 | 3.148.1 | When someone pays back more than they owe, the extra is kept as income | No listing change; no new data collected |
+| 3.149.0 | Search a place or pick it on the map; move a place that is in the wrong spot | Privacy policy updated (Photon receives the search words, internet address and rough map area). Data safety: no new data type. Before a store launch, replace the public Photon server with a search service under contract |
 
 ## Save for the native app
 

@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.148.1";
+  const VERSION = "3.149.0";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -4441,6 +4441,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.149.0", items: [
+      ["", "Pick or search a place", "The pin panel on Add and on an entry has Find on map: the map moves under a fixed pin, with an optional name. A place has Move on map, which moves all its entries. Search asks Photon (photon.komoot.io) only when Search is tapped, with the words typed and the map centre rounded to about 10 km. Results are cleaned by cleanLoc(). Photon's public server is for occasional searches with no guarantee, so a bigger app needs its own search service."]
+    ] },
     { v: "3.148.1", items: [
       ["", "Extra money when someone pays back more", "On Received, From someone: when the amount is more than the person owes, only what they owe goes to the loan and the extra is saved as its own income entry in Other income, noted Extra from <name>. A switch under the summary turns it into money you owe instead. With one open loan the amount fills in, and typing replaces it."]
     ] },
@@ -5067,6 +5070,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.149.0", items: [
+      ["pin", "Choose the place yourself", "Adding an expense later? Tap the pin, then Find on map. To fix a place that is in the wrong spot, open it in Your places and tap Move on map."]
+    ] },
     { v: "3.148.0", items: [
       ["people", "Someone paid you back?", "On Received, tap From someone, pick the person and what they are paying back. It settles on their card in Shared and isn't counted as income."]
     ] },
@@ -7489,6 +7495,11 @@
     css.onerror = el.onerror = () => { css.remove(); el.remove(); reject(new Error("map")); };
     document.head.append(css);
   }).catch(e => { MAP.lib = null; throw e; }));
+  const mapTiles = (L, map, say) => {
+    const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, referrerPolicy: "origin", attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>' }).addTo(map);
+    tiles.on("tileload", () => { say.hidden = true; });
+    tiles.on("tileerror", () => { if (!navigator.onLine) { say.hidden = false; say.textContent = tr("Connect to the internet to see the map."); } });
+  };
   function placeMap(spots, onPick) {
     const say = h("p", { class: "map-say", role: "status" }, "Loading the map…");
     const box = h("div", { class: "place-map" }, say);
@@ -7498,9 +7509,7 @@
       if (MAP.cur) { try { MAP.cur.remove(); } catch { } }
       const map = MAP.cur = L.map(box, { zoomControl: false, attributionControl: false, minZoom: 2, maxZoom: 18, worldCopyJump: true, zoomAnimation: !RM.matches, fadeAnimation: !RM.matches });
       L.control.attribution({ prefix: false }).addTo(map);
-      const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, referrerPolicy: "origin", attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>' }).addTo(map);
-      tiles.on("tileload", () => { say.hidden = true; });
-      tiles.on("tileerror", () => { if (!navigator.onLine) { say.hidden = false; say.textContent = tr("Connect to the internet to see the map."); } });
+      mapTiles(L, map, say);
       const max = spots[0].total || 1;
       spots.forEach((p, i) => {
         const size = Math.round(34 + 24 * Math.sqrt(Math.max(0, p.total) / max));
@@ -7514,6 +7523,115 @@
       setTimeout(() => { if (box.isConnected) map.invalidateSize(); }, 450);
     }).catch(() => { say.hidden = false; say.textContent = tr("The map couldn't load. Check your connection and try again."); });
     return box;
+  }
+  const PLACE_SEARCH = "https://photon.komoot.io/api/";
+  async function findPlaces(q, near) {
+    const url = new URL(PLACE_SEARCH);
+    url.searchParams.set("q", q.slice(0, 80));
+    url.searchParams.set("limit", "8");
+    if (LANG !== "ar") url.searchParams.set("lang", LANG);
+    if (near) { url.searchParams.set("lat", near.lat.toFixed(1)); url.searchParams.set("lon", near.lng.toFixed(1)); }
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    try {
+      const res = await fetch(url, { credentials: "omit", referrerPolicy: "origin", signal: ctl.signal });
+      if (!res.ok) throw new Error("search");
+      const data = await res.json(), seen = new Set(), text = v => typeof v === "string" ? v.trim() : "";
+      return (Array.isArray(data.features) ? data.features : []).map(o => {
+        const p = o && o.properties || {}, c = o && o.geometry && o.geometry.coordinates || [];
+        const street = [text(p.housenumber), text(p.street)].filter(Boolean).join(" ");
+        const loc = cleanLoc({ lat: c[1], lng: c[0], name: text(p.name) || street });
+        if (!loc || !loc.name) return null;
+        const area = [...new Set([street, text(p.district) || text(p.locality), text(p.city) || text(p.county), text(p.country)])].filter(v => v && v !== loc.name).join(", ").slice(0, 120);
+        const id = `${loc.name}|${area}`.toLowerCase();
+        if (seen.has(id)) return null;
+        seen.add(id);
+        return { loc, area };
+      }).filter(Boolean);
+    } finally { clearTimeout(timer); }
+  }
+  function pickPlaceSheet(o) {
+    const tone = o.color || PLACE_TONE, body = h("div", { class: "form loc-pick", style: { "--c": tone } });
+    const openPicker = () => {
+      const from = o.loc || knownPlaces()[0] || null;
+      const home = from || (/Beirut/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || "") ? { lat: 33.89, lng: 35.56 } : { lat: 25, lng: 15 });
+      const zoom = o.loc ? 16 : from ? 14 : home.lat === 25 ? 2 : 11;
+      let map = null, begin = null, typed = !!(o.loc && o.loc.name && !o.auto), chosen = !!o.loc, asked = 0;
+      const err = h("p", { class: "form-err", role: "alert" });
+      const say = h("p", { class: "map-say", role: "status" }, "Loading the map…");
+      const box = h("div", { class: "place-map" }, say);
+      const pin = h("div", { class: "loc-pin", "aria-hidden": "true" }, h("i", null, o.glyph || icon("pin", "ico sm")));
+      const found = h("div", { class: "loc-found", hidden: true, "aria-live": "polite" });
+      const hereBtn = h("button", { type: "button", class: "loc-here", "aria-label": "Where I am now", title: "Where I am now", on: { click: async () => {
+        if (hereBtn.disabled || !map) return;
+        hereBtn.disabled = true;
+        err.textContent = "";
+        try { const l = await getHere(); if (box.isConnected) { chosen = true; map.setView([l.lat, l.lng], 17, { animate: false }); } }
+        catch (e) { err.textContent = tr(locError(e)); }
+        hereBtn.disabled = false;
+      } } }, icon("pin", "ico"));
+      const wrap = h("div", { class: "loc-map" }, box, pin, hereBtn, found);
+      for (const ev of ["touchstart", "touchmove"]) wrap.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+      const name = o.move ? null : h("input", { id: "f-pickname", class: "note-input", maxlength: String(LOC_NAME), autocomplete: "off", enterkeyhint: "done", placeholder: "Name this place (optional)", "aria-label": "Place name", value: o.loc && o.loc.name || "", on: { input: () => { typed = !!name.value.trim(); }, keydown: e => { if (e.key === "Enter") { e.preventDefault(); name.blur(); } } } });
+      const centre = () => { const c = map.getCenter().wrap(); return cleanLoc({ lat: c.lat, lng: c.lng }); };
+      const query = h("input", { id: "f-placeq", type: "search", class: "note-input", maxlength: "80", autocomplete: "off", enterkeyhint: "search", placeholder: "Search a place or street", "aria-label": "Search a place or street", on: { input: () => { if (!query.value.trim()) { asked++; found.hidden = true; } } } });
+      const tell = text => { found.hidden = false; found.replaceChildren(h("p", null, text)); };
+      const search = h("form", { class: "loc-search", novalidate: true, on: { submit: async e => {
+        e.preventDefault();
+        const q = query.value.trim();
+        if (q.length < 2) return query.focus();
+        query.blur();
+        const turn = ++asked;
+        tell("Searching…");
+        let list = null;
+        try { list = await findPlaces(q, map && map.getZoom() > 6 ? centre() : null); } catch { list = null; }
+        if (turn !== asked || !box.isConnected) return;
+        if (!list) return tell("Search isn't available right now. You can still move the map.");
+        if (!list.length) return tell("Nothing found. Try the street or area, then move the map.");
+        found.replaceChildren(...list.map(p => h("button", { type: "button", on: { click: () => {
+          if (!map) return;
+          found.hidden = true;
+          err.textContent = "";
+          chosen = true;
+          if (name) { name.value = p.loc.name; typed = true; }
+          map.setView([p.loc.lat, p.loc.lng], 17, { animate: false });
+        } } }, icon("pin", "ico sm"), h("span", null, h("strong", null, document.createTextNode(p.loc.name)), p.area ? h("small", null, document.createTextNode(p.area)) : null))));
+      } } }, icon("search", "ico sm"), query, h("button", { type: "submit", class: "loc-go" }, "Search"));
+      const use = h("button", { type: "button", class: "btn", on: { click: () => {
+        if (!map) return;
+        const l = centre();
+        if (!chosen && metersApart(begin, l) < 5) { err.textContent = tr("Move the map to the right spot first."); return; }
+        if (map.getZoom() < 14) { err.textContent = tr("Zoom in to the exact spot, then save."); map.setZoom(14); return; }
+        closeSheet();
+        o.onSave(cleanLoc({ ...l, name: name ? name.value : o.loc && o.loc.name }));
+      } } }, o.move ? "Move it here" : "Use this place");
+      body.replaceChildren(...[search,
+        h("p", { class: "hint loc-note" }, "Search is by Photon. It sees your words, your internet address and roughly where the map is."),
+        o.note ? h("p", { class: "hint" }, o.note) : null, wrap,
+        name ? h("div", { class: "tx-subnew" }, icon("pin", "ico sm"), name) : null, err, use].filter(Boolean));
+      loadMap().then(L => {
+        if (!box.isConnected) return;
+        if (MAP.cur) { try { MAP.cur.remove(); } catch { } }
+        map = MAP.cur = L.map(box, { zoomControl: false, attributionControl: false, minZoom: 2, maxZoom: 18, worldCopyJump: true, touchZoom: "center", scrollWheelZoom: "center", doubleClickZoom: "center", zoomAnimation: !RM.matches, fadeAnimation: !RM.matches });
+        L.control.attribution({ prefix: false }).addTo(map);
+        mapTiles(L, map, say);
+        map.setView([home.lat, home.lng], zoom, { animate: false });
+        begin = centre();
+        map.on("movestart", () => pin.classList.add("up"));
+        map.on("moveend", () => {
+          pin.classList.remove("up");
+          if (!name || typed) return;
+          const l = centre(), near = nearestPlaces(l)[0];
+          name.value = near && near.d <= 80 && (chosen || metersApart(begin, l) >= 5) ? near.o.name : "";
+        });
+        setTimeout(() => { if (box.isConnected) map.invalidateSize({ animate: false }); }, 450);
+      }).catch(() => { say.hidden = false; say.textContent = tr("The map couldn't load. Check your connection and try again."); });
+    };
+    toneSheet(tone, o.move ? "Move on map" : "Where was it?", body, null, { fill: true, stack: true });
+    if (storedSettings().mapOk === true) return openPicker();
+    body.append(h("section", { class: "card map-ask" }, h("span", { class: "place-ico" }, icon("globe", "ico sm")),
+      h("strong", null, "Pick the place on a real map"),
+      h("p", { class: "hint" }, "The map pictures come from OpenStreetMap. It can see your internet address and the area you look at, but never your amounts or the names of your places."),
+      h("button", { type: "button", class: "btn", on: { click: () => { saveSettings({ mapOk: true }); openPicker(); } } }, "Show the map")));
   }
   function placesMapView(span) {
     if (storedSettings().mapOk !== true) return [h("section", { class: "card map-ask" }, h("span", { class: "place-ico", style: { "--c": PLACE_TONE } }, icon("globe", "ico sm")),
@@ -7562,6 +7680,14 @@
     const edit = h("form", { class: "form place-edit", novalidate: true },
       h("label", { class: "field" }, h("span", null, "Place name"), input), err,
       h("button", { type: "submit", class: "btn alt" }, "Save name"),
+      h("button", { type: "button", class: "btn alt", on: { click: () => {
+        const at = cleanLoc(p.list[0].loc), many = placeSpots().filter(o => o.key === key).length > 1;
+        pickPlaceSheet({ loc: at, move: true, color: placeColor(p), glyph: p.cat ? catGlyph(p.cat, "ico sm") : null, note: many ? "This place is on more than one spot. Moving it puts all its entries together." : null, onSave: to => {
+          relabel(l => ({ ...l, lat: to.lat, lng: to.lng }));
+          placeSheet(key, span, view);
+          toast("Place moved.");
+        } });
+      } } }, icon("pin", "ico sm"), "Move on map"),
       holdify(h("button", { type: "button", class: "btn danger", on: { click: () => { relabel(() => null); placesSheet(span, view); toast("Place removed. Its expenses stay."); } } }, "Hold to remove this place"), undefined, "Hold the button to remove."));
     edit.addEventListener("submit", ev => {
       ev.preventDefault();
@@ -10996,7 +11122,7 @@
   function onSheetKey(e) {
     if (e.key === "Escape") return dismissSheet();
     if (e.target && e.target.closest && e.target.closest("input, textarea, select")) return;
-    const pad = document.querySelector(".overlay.open .keypad");
+    const pad = document.querySelector(".overlay.open:not(.under) .keypad");
     if (!pad || e.metaKey || e.ctrlKey || e.altKey) return;
     if (/^[0-9]$/.test(e.key)) { e.preventDefault(); pad.press(e.key); }
     else if (e.key === "." || e.key === ",") { e.preventDefault(); pad.press("."); }
@@ -11715,6 +11841,11 @@
             : h("p", { class: "loc-say" + (locFail ? " bad" : ""), role: "status" }, locJob ? "Finding where you are…" : locFail || "No place on this entry."),
           h("div", { class: "tx-subs", role: "group", "aria-label": "Places" },
             h("button", { type: "button", class: "tx-sub add", disabled: !!locJob, on: { click: () => { locate(false); draw(); } } }, icon("pin", "ico sm"), "Where I am now"),
+            h("button", { type: "button", class: "tx-sub add", on: { click: () => {
+              const c = cat(f.category);
+              locJob = null;
+              pickPlaceSheet({ loc: cleanLoc(f.loc), auto: locAuto, color: c ? c.color : null, glyph: c ? catGlyph(c, "ico sm") : null, onSave: setLoc });
+            } } }, icon("search", "ico sm"), "Find on map"),
             places.map(o => h("button", { type: "button", class: "tx-sub", on: { click: () => setLoc({ ...o }) } }, document.createTextNode(o.name)))));
       } else if (panel !== "cats") panel = "none";
 
