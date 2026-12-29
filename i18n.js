@@ -1,5 +1,11 @@
 window.WALLET_I18N = {
   words: {
+  "Pay in two currencies": ["Payer en deux devises", "الدفع بعملتين"],
+  "Paid part in dollars and part in lira? Type the first amount, tap Add under it and type the second. It's saved as one expense, and each account goes down by what you paid from it.": ["Payé une partie en dollars et une partie en livres ? Saisissez le premier montant, touchez Ajouter en dessous et saisissez le second. C'est une seule dépense, et chaque compte baisse de ce que vous avez payé avec.", "دفعت جزءًا بالدولار وجزءًا بالليرة؟ اكتب المبلغ الأول، اضغط على إضافة تحته واكتب الثاني. يُحفظ كمصروف واحد، وينقص كل حساب بقدر ما دفعته منه."],
+  "First amount from": ["Premier montant depuis", "المبلغ الأول من"],
+  "Second amount from": ["Second montant depuis", "المبلغ الثاني من"],
+  "Remove second amount": ["Retirer le second montant", "إزالة المبلغ الثاني"],
+  "Paid with": ["Payé avec", "دُفع من"],
   "The map comes from OpenFreeMap. It can see your internet address and the area you look at, but never your amounts or the names of your places.": ["La carte vient d'OpenFreeMap. Ce service voit votre adresse internet et la zone que vous regardez, mais jamais vos montants ni les noms de vos lieux.", "الخريطة من OpenFreeMap. يمكنه رؤية عنوان الإنترنت الخاص بك والمنطقة التي تنظر إليها، لكن ليس مبالغك ولا أسماء أماكنك."],
   "Search a shop or place": ["Chercher un lieu", "ابحث عن متجر أو مكان"],
   "Search streets and other countries": ["Chercher des rues et d'autres pays", "ابحث في الشوارع والدول الأخرى"],

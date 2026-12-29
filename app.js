@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.150.0";
+  const VERSION = "3.151.0";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -795,7 +795,12 @@
     flushSoon();
   };
   const put = (t, r) => putMany([{ t, r }]);
-  const removeRow = (t, r) => { put(t, { ...r, deleted_at: new Date().toISOString() }); if (t === "transactions") reopenSalary(r); };
+  const removeRow = (t, r) => {
+    const deleted_at = new Date().toISOString();
+    const linked = t === "transactions" ? ["~chg", "~pay"].map(k => S.data.transactions.get(r.id + k)).filter(Boolean) : [];
+    putMany([r, ...linked].map(o => ({ t, r: { ...o, deleted_at } })));
+    if (t === "transactions") reopenSalary(r);
+  };
   function reopenSalary(x) {
     const m = String(x.id).match(/^(.+)@(\d{4}-\d{2}-\d{2})$/);
     if (!m) return;
@@ -1533,7 +1538,7 @@
         const from = acc(x.account_id);
         const to = acc(x.to_account_id);
         const saveGroup = planGroups().find(g => g.save);
-        if (saveGroup && to && to.kind === "savings" && !(from && from.kind === "savings")) s.buckets[saveGroup.id] = (s.buckets[saveGroup.id] || 0) + u;
+        if (saveGroup && to && to.kind === "savings" && !partOf(x) && !(from && from.kind === "savings")) s.buckets[saveGroup.id] = (s.buckets[saveGroup.id] || 0) + u;
       } else if (x.kind === "invest") {
         s.invested = (s.invested || 0) + u;
         const saveGroup = planGroups().find(g => g.save);
@@ -2245,6 +2250,14 @@
   const addKids = (el, ...kids) => el.append(...kids.flat(Infinity).filter(k => k != null && k !== false));
   const rowDate = d => DATE_RE.test(String(d)) ? dfmt(d.slice(0, 4) !== today().slice(0, 4) ? { day: "numeric", month: "short", year: "numeric" } : { day: "numeric", month: "short" }).format(new Date(d + "T12:00:00")) : null;
 
+  const partOf = x => String(x.id).endsWith("~pay") ? S.data.transactions.get(String(x.id).slice(0, -4)) || null : null;
+  const payOf = x => S.data.transactions.get(`${x.id}~pay`) || null;
+  const payText = x => {
+    const p = payOf(x);
+    if (!p) return null;
+    const second = fmt(Number(p.amount), p.currency), to = acc(p.to_account_id);
+    return Number(p.paid) > 0 && to ? `${fmt(Number(p.paid), to.currency)} + ${second}` : second;
+  };
   function txnRow(x) {
     if (isLoanTx(x)) {
       const a = acc(x.account_id);
@@ -2254,7 +2267,7 @@
       const title = gx ? `${out ? "Paid" : "Received"} · ${gx.g.meta.name}` : String(x.id).startsWith("gx-") ? (out ? "Paid for a shared group" : "Received from a shared group") : loanTitle(x);
       return h("button", { type: "button", class: "row", on: { click: () => { if (gx) groupSheet(gx.g.id); else if (p) personSheet(p); } } },
         h("span", { class: "dot neutral" }, icon("people", "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, title, h("em", { class: "loan-tag" }, "Loan")), h("span", { class: "row-sub" }, [rowDate(x.occurred_on), x.note, a ? a.name : null].filter(Boolean).join(" · "))),
+        h("span", { class: "row-main" }, h("span", { class: "row-title" }, title, h("em", { class: "loan-tag" }, "Loan")), h("span", { class: "row-sub" }, [rowDate(x.occurred_on), x.note, payText(x) || (a ? a.name : null)].filter(Boolean).join(" · "))),
         h("span", { class: "row-end" + (out ? " neg" : " pos") }, (out ? "−" : "+") + fmt(Number(x.amount), x.currency), x.currency !== mainCur() ? h("small", null, "≈ " + money(txMain(x))) : null));
     }
     const c = cat(x.category_id);
@@ -2275,7 +2288,7 @@
       sign = x.kind === "income" ? "+" : "−";
       cls += x.kind === "income" ? " pos" : " neg";
     }
-    const sub = [rowDate(x.occurred_on), x.note, x.loc && x.loc.name, x.kind !== "transfer" && a ? a.name : null, x.rule_id ? "Monthly" : null, x.receipt ? "Receipt" : null].filter(Boolean).join(" · ");
+    const sub = [rowDate(x.occurred_on), x.note, x.loc && x.loc.name, payText(x) || (x.kind !== "transfer" && a ? a.name : null), x.rule_id ? "Monthly" : null, x.receipt ? "Receipt" : null].filter(Boolean).join(" · ");
     const toAcc = acc(x.to_account_id);
     const other = x.kind === "transfer" && toAcc && toAcc.currency !== x.currency && x.to_amount
       ? h("small", null, "→ " + fmt(Number(x.to_amount), toAcc.currency))
@@ -4441,6 +4454,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.151.0", items: [
+      ["", "Pay in two currencies", "Add → Spent and Edit entry have Add <currency> under the amount when an account in another currency exists. The expense is saved once with the total in the first account's currency, plus a linked transfer id <expense>~pay from the second account into the first for the converted part, so both balances are exact. paid (encrypted, no database change) keeps the first amount as typed. The rate is fixed when saving. Linked transfers are hidden from Recent, Activity and the calendar through partOf(), don't count as saving, and are in backups. Deleting an entry now removes its linked ~pay and ~chg rows everywhere; swiping to delete used to leave the change behind."]
+    ] },
     { v: "3.150.0", items: [
       ["", "New map and a places list for Lebanon", "Leaflet and the OpenStreetMap picture tiles are replaced by MapLibre GL JS 6.23.1 (vendor/map) with OpenFreeMap vector tiles: free, no key, no request limit. Labels follow the app language. vendor/places/lb.json holds about 49,000 places in Lebanon from Overture Maps (release 2026-12-16, no Foursquare rows), loaded only when the picker opens in Lebanon. Search runs on the phone through findShops(). Shops show on the picker map and can be tapped. Photon is asked only from Search streets and other countries. The map asks once again because the provider changed (settings.mapBy)."]
     ] },
@@ -5073,6 +5089,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.151.0", items: [
+      ["coin", "Pay in two currencies", "Paid part in dollars and part in lira? Type the first amount, tap Add under it and type the second. It's saved as one expense, and each account goes down by what you paid from it."]
+    ] },
     { v: "3.150.0", items: [
       ["pin", "A better map", "Sharper, in your language, with shops you can tap. Search finds thousands of places in Lebanon as you type, right on your phone."]
     ] },
@@ -6978,7 +6997,7 @@
     let recent = null;
     if (txns.length) {
       recent = h("section", { class: "card flush" }, h("div", { class: "card-head" }, h("h2", null, "Recent"), h("button", { type: "button", class: "link-btn", on: { click: () => { S.filter = { q: "", kind: "all", account: null }; go("activity"); } } }, "See all")));
-      txns.slice(0, 5).forEach(x => recent.append(txnRow(x)));
+      txns.filter(x => !partOf(x)).slice(0, 5).forEach(x => recent.append(txnRow(x)));
     }
 
     const goals = goalsCard(false);
@@ -7066,11 +7085,13 @@
     function fill() {
       const q = S.filter.q.trim().toLowerCase();
       const matches = rows("transactions").filter(x => {
+        if (partOf(x)) return false;
+        const second = payOf(x);
         if (S.filter.kind !== "all" && x.kind !== S.filter.kind && !(S.filter.kind === "loan" && isLoanTx(x))) return false;
-        if (S.filter.account && x.account_id !== S.filter.account && x.to_account_id !== S.filter.account) return false;
+        if (S.filter.account && x.account_id !== S.filter.account && x.to_account_id !== S.filter.account && !(second && second.account_id === S.filter.account)) return false;
         if (!q) return true;
         const c = cat(x.category_id), a = acc(x.account_id), b = acc(x.to_account_id);
-        return [x.note, x.loc && x.loc.name, c && c.name, (subOf(x) || {}).name, a && a.name, b && b.name, String(x.amount), isLoanTx(x) ? loanTitle(x) : null].some(v => v && String(v).toLowerCase().includes(q));
+        return [x.note, x.loc && x.loc.name, c && c.name, (subOf(x) || {}).name, a && a.name, b && b.name, String(x.amount), second && String(second.amount), second && (acc(second.account_id) || {}).name, isLoanTx(x) ? loanTitle(x) : null].some(v => v && String(v).toLowerCase().includes(q));
       }).sort(byRecent);
       const fa = S.filter.account && !q && S.filter.kind === "all" ? acc(S.filter.account) : null;
       const sel = S.filter.account ? acc(S.filter.account) : null;
@@ -7374,7 +7395,7 @@
         : h("button", { type: "button", class: cls, style: v ? { background: heat(v) } : null, "aria-pressed": String(key === S.calDay), "aria-label": `${dd(key)}, ${v ? money(v, { whole: true, show: true }) : tr("No spending")}`, on: { click: () => { S.calDay = key; render(); } } }, num));
     }
     const sel = S.calDay;
-    const list = rows("transactions").filter(x => x.occurred_on === sel).sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+    const list = rows("transactions").filter(x => x.occurred_on === sel && !partOf(x)).sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
     const spent = s.days.get(sel) || 0;
     return h("section", { class: "card cal-card" },
       h("div", { class: "card-head" }, h("h2", null, "Spending calendar"), h("span", { class: "hint num" }, `${zero} ${tr(zero === 1 ? "no-spend day" : "no-spend days")}`)),
@@ -10265,10 +10286,8 @@
       holdify(h("button", { type: "button", class: "btn danger alt", on: { click: () => {
         removeRow("loan_entries", e);
         if (linked) {
-          const chgT = S.data.transactions.get(`${linked.id}~chg`);
           if (linked.receipt) dropReceipt(linked.receipt);
           removeRow("transactions", linked);
-          if (chgT && !chgT.deleted_at) removeRow("transactions", chgT);
         }
         closeSheet(); toast("Entry deleted."); personSheet(S.data.people.get(p.id) || p);
       } } }, "Hold to delete this entry"), undefined, "Hold the button to delete."));
@@ -10282,6 +10301,8 @@
       const items = [{ t: "loan_entries", r: { ...e, amount, note, occurred_on: f.date } }];
       const ta = f.account && acc(f.account);
       if (ta) items.push({ t: "transactions", r: { ...(linked || { id: `ln-${e.id}`, to_account_id: null, to_amount: null, category_id: null, rule_id: null, receipt: null, created_at: new Date().toISOString() }), kind: f.gave ? "loan_out" : "loan_in", account_id: ta.id, currency: ta.currency, rate: rateOf(ta.currency), amount: roundCur(convert(v, cur, ta.currency), ta.currency), note, occurred_on: f.date } });
+      const second = linked && ta ? payOf(linked) : null;
+      if (second) items.push({ t: "transactions", r: ta.id === linked.account_id ? { ...second, occurred_on: f.date } : { ...second, deleted_at: new Date().toISOString() } });
       putMany(items);
       if (!ta && linked) removeRow("transactions", linked);
       closeSheet(); toast("Entry updated."); personSheet(S.data.people.get(p.id) || p);
@@ -11493,7 +11514,7 @@
       h("span", { class: "isl-ico" + (income ? " in" : ""), style: c && c.color ? { "--c": c.color } : null }, c ? catGlyph(c, "ico sm") : icon(income ? "up" : "down", "ico sm")),
       h("span", { class: "isl-main" },
         h("span", { class: "isl-title" }, h("span", { class: "isl-name" }, d.forName ? document.createTextNode(`${tr("For")} ${d.forName}`) : c ? withSub(c.name, row) : income ? "Income" : "Expense"), " ", h("b", { class: "num " + (income ? "pos" : "neg") }, (income ? "+" : "−") + fmt(row.amount, row.currency, { show: true }))),
-        h("span", { class: "isl-sub" }, d.forText || [a ? a.name : null, dayLabel(row.occurred_on)].filter(Boolean).join(" · "))),
+        h("span", { class: "isl-sub" }, d.forText || [payText(row) || (a ? a.name : null), dayLabel(row.occurred_on)].filter(Boolean).join(" · "))),
       d.noUndo ? null : undo));
     const warn = d.crossed || d.overPlan;
     let bar = null;
@@ -11628,9 +11649,13 @@
     f.person = null;
     f.lmode = "out";
     f.chgSame = ""; f.chgOther = ""; f.chgTo = null; f.chgField = null;
+    f.two = false; f.amt2 = ""; f.acc2 = null; f.on2 = false;
+    const pay0 = x ? payOf(x) : null;
+    const payFits = !!pay0 && Math.abs((Number(pay0.paid) || 0) + Number(pay0.to_amount) - Number(x.amount)) < 0.005;
+    if (payFits) { f.two = true; f.amount = Number(pay0.paid) ? String(Number(pay0.paid)) : ""; f.amt2 = String(Number(pay0.amount)); f.acc2 = pay0.account_id; }
     f.forId = null; f.forMode = "all"; f.forAmt = ""; f.forNew = null;
     if (!x && preset) { const { who, ...rest } = preset; Object.assign(f, rest); }
-    if (x && curDec(x.currency) === 0) f.amount = String(Math.round(Number(x.amount)));
+    if (x && !payFits && curDec(x.currency) === 0) f.amount = String(Math.round(Number(x.amount)));
     const usage = new Map();
     const cutoff = ymd(new Date(Date.now() - 90 * 864e5));
     for (const t of rows("transactions")) if (t.category_id && t.occurred_on >= cutoff) usage.set(t.category_id, (usage.get(t.category_id) || 0) + 1);
@@ -11656,6 +11681,8 @@
       const amt = Number(x.amount) || 0;
       if (x.account_id === id) v += x.kind === "income" ? -amt : x.kind === "expense" || x.kind === "transfer" ? amt : 0;
       if (x.kind === "transfer" && x.to_account_id === id) v -= x.to_amount != null ? Number(x.to_amount) || 0 : amt;
+      if (payFits && pay0.account_id === id) v += Number(pay0.amount) || 0;
+      if (payFits && pay0.to_account_id === id) v -= Number(pay0.to_amount) || 0;
       return v;
     };
 
@@ -11679,6 +11706,13 @@
       if (!f.fromId) f.fromLoan = null;
       else { f.category = null; f.repeat = false; f.repeatAuto = false; f.salRule = null; f.blob = null; }
       if (f.forId) { f.repeat = false; f.repeatAuto = false; }
+      if (f.two && !twoOn()) { f.two = false; f.on2 = false; f.amt2 = ""; }
+      if (f.two) {
+        const ca = acc(f.account), cb = acc(f.acc2);
+        if (!cb || cb.currency === ca.currency) f.acc2 = secondAcc(ca).id;
+        f.repeat = false; f.repeatAuto = false;
+        if (curDec(acc(f.acc2).currency) === 0) f.amt2 = f.amt2.split(".")[0];
+      }
       if (chgOn()) {
         const ca = acc(f.account), ct = acc(f.chgTo);
         if (!ct || ct.archived || ct.currency === ca.currency) { const l = chgAccs(ca.currency); f.chgTo = (l.find(o => o.kind === "cash") || l[0] || {}).id || null; }
@@ -11691,6 +11725,19 @@
     const convertFor = (amount, from, to) => roundCur(convert(amount, from, to), to);
     const chgOn = () => !x && !f.adjust && f.kind === "expense";
     const chgAccs = c => accounts.filter(o => o.currency !== c);
+    const twoOn = () => f.kind === "expense" && !f.adjust && (!pay0 || payFits) && !!acc(f.account) && !!secondAcc(acc(f.account));
+    const secondAcc = a => {
+      const l = chgAccs(a.currency), last = l.find(o => o.id === store.get("lastAcc:second", null));
+      return last || l.find(o => o.kind === "cash" && a.kind === "cash") || l.find(o => o.kind === "cash") || l[0] || null;
+    };
+    const twoOf = a => {
+      const amt = f.two && a ? parseAmt(f.amt2) || 0 : 0, b = amt ? acc(f.acc2) : null;
+      if (!b || b.currency === a.currency) return null;
+      const main = pay0 && acc(pay0.to_account_id), same = payFits && pay0.currency === b.currency && !!main && main.currency === a.currency;
+      const val = same ? roundCur(amt === Number(pay0.amount) ? Number(pay0.to_amount) : amt * Number(pay0.to_amount) / Number(pay0.amount), a.currency) : convertFor(amt, b.currency, a.currency);
+      return { b, amt: roundCur(amt, b.currency), val };
+    };
+    const paidOf = a => { const v = parseAmt(f.amount) || 0, two = twoOf(a); return two ? roundCur(v + two.val, a.currency) : v; };
     const chgOf = a => {
       if (!chgOn() || !a) return null;
       const same = parseAmt(f.chgSame) || 0, other = parseAmt(f.chgOther) || 0;
@@ -11713,7 +11760,7 @@
       return { got, over, keep, pays: keep ? owed : got };
     };
     const forSplit = a => {
-      const p = forPerson(), v = parseAmt(f.amount) || 0;
+      const p = forPerson(), v = paidOf(a);
       if (!p) return null;
       const chg = chgOf(a), cost = Math.max(0, roundCur(chg ? v - chg.same - chg.otherVal : v, a.currency));
       const part = roundCur(parseAmt(f.forAmt) || 0, a.currency);
@@ -11754,7 +11801,7 @@
       return ORB_KIND[f.kind] || ORB_KIND.expense;
     };
     let lastAmt = null, fromX = 0;
-    const setKind = k => { f.kind = k; if (!x) f.account = null; f.toTouched = false; f.category = null; f.chgSame = ""; f.chgOther = ""; f.chgTo = null; f.chgField = null; f.forId = null; f.forMode = "all"; f.forAmt = ""; f.forNew = null; f.fromId = null; f.fromLoan = null; f.fromAuto = null; typeMenu = false; panel = "none"; attn = false; catQ = ""; stripX = 0; stripIds = null; f.adding = false; draw(); };
+    const setKind = k => { f.kind = k; if (!x) f.account = null; f.toTouched = false; f.category = null; f.chgSame = ""; f.chgOther = ""; f.chgTo = null; f.chgField = null; f.two = false; f.amt2 = ""; f.acc2 = null; f.on2 = false; f.forId = null; f.forMode = "all"; f.forAmt = ""; f.forNew = null; f.fromId = null; f.fromLoan = null; f.fromAuto = null; typeMenu = false; panel = "none"; attn = false; catQ = ""; stripX = 0; stripIds = null; f.adding = false; draw(); };
     const draw = () => {
       pick();
       syncLoc();
@@ -11765,6 +11812,17 @@
       const to = f.kind === "transfer" ? acc(f.to) : null;
       const cross = to && to.currency !== cur;
       const display = amountDisplay(cur, "");
+      const acc2 = f.two ? acc(f.acc2) : null;
+      const display2 = acc2 ? amountDisplay(acc2.currency, "") : null;
+      const typeIn = second => { f.on2 = second; f.chgField = null; if (panel !== "chg") panel = "none"; draw(); };
+      const amtRow = (el, second, label) => h("div", { class: "duo-row" + (f.on2 === second ? " on" : "") },
+        h("button", { type: "button", class: "duo-pick", "aria-pressed": String(f.on2 === second), "aria-label": label, on: { click: e => { e.stopPropagation(); typeIn(second); } } }, el),
+        second ? h("button", { type: "button", class: "duo-x", "aria-label": "Remove second amount", on: { click: e => { e.stopPropagation(); f.two = false; f.amt2 = ""; f.on2 = false; if (panel === "acc") panel = "none"; draw(); } } }, icon("close", "ico sm")) : null);
+      const other = !f.two && twoOn() ? secondAcc(a) : null;
+      const amounts = display2
+        ? h("div", { class: "duo" }, amtRow(display, false, `${tr("Amount")} ${cur}`), amtRow(display2, true, `${tr("Amount")} ${acc2.currency}`))
+        : other ? h("div", { class: "duo-one" }, display) : display;
+      const addTwo = other ? h("button", { type: "button", class: "duo-add", on: { click: e => { e.stopPropagation(); f.two = true; f.acc2 = other.id; f.amt2 = ""; f.on2 = true; f.chgField = null; panel = "none"; err.textContent = ""; draw(); } } }, icon("plus", "ico sm"), h("span", null, `${tr("Add")} ${other.currency}`)) : null;
       const preview = h("p", { class: "preview num" });
       const afterEl = h("p", { class: "tx-after num" });
       const toInput = cross ? h("input", { id: "f-toamt", class: "input num", inputmode: "decimal", autocomplete: "off", value: f.toAmount, "aria-label": `${to.name} receives`, on: { input: e => { f.toAmount = e.target.value; f.toTouched = true; refresh(); } } }) : null;
@@ -11780,7 +11838,7 @@
       const fromExtra = fromPerson() ? h("div", { class: "tx-type small", role: "group", "aria-label": "Extra money", hidden: true }) : null;
       const chgSum = panel === "chg" && chgOn() ? h("p", { class: "chg-sum num", role: "status", "aria-live": "polite" }) : null;
       const paintLook = () => {
-        const r = !x && !f.adjust && !fromPerson() ? secondLook(f, a, parseAmt(f.amount)) : null;
+        const r = !x && !f.adjust && !fromPerson() ? secondLook(f, a, paidOf(a)) : null;
         const key = r ? r.k + ":" + (r.t ? r.t.id : r.key) : "";
         if (look.dataset.key === key) return;
         look.dataset.key = key;
@@ -11812,9 +11870,11 @@
       };
       const refresh = () => {
         display.set(f.amount);
-        if (heroEl && lastAmt !== null && lastAmt !== f.amount && !RM.matches) { heroEl.classList.remove("pulse"); void heroEl.offsetWidth; heroEl.classList.add("pulse"); }
-        lastAmt = f.amount;
-        const v = parseAmt(f.amount);
+        if (display2) display2.set(f.amt2);
+        const typed = f.amount + "|" + f.amt2;
+        if (heroEl && lastAmt !== null && lastAmt !== typed && !RM.matches) { heroEl.classList.remove("pulse"); void heroEl.offsetWidth; heroEl.classList.add("pulse"); }
+        lastAmt = typed;
+        const v = paidOf(a);
         if (v && cross && !f.toTouched) { const d = curDec(to.currency), n = convertFor(v, cur, to.currency); f.toAmount = d ? n.toFixed(d) : String(n); toInput.value = f.toAmount; }
         const conv = !v || cur === mainCur() ? "" : `≈ ${money(toMain(v, cur), { show: true })}`;
         const work = v && f.kind === "expense" && !f.adjust ? workFor(toMain(v, cur)) : "";
@@ -11835,6 +11895,7 @@
           afterEl.replaceChildren(...[h("span", null, tr(v ? "Balance after" : "Balance")), v ? h("b", { class: "nx" + (cb + sign * mv < 0 ? " neg" : "") }, fmt(cb + sign * mv, cur, { show: true })) : h("b", null, fmt(cb, cur, { show: true }))]);
         } else afterEl.hidden = true;
         const ch = chgOf(a), cost = ch && v ? roundCur(v - ch.same - ch.otherVal, cur) : null;
+        if (acc2) afterEl.replaceChildren(h("span", null, "Total"), h("b", { class: "nx" }, fmt(cost !== null ? Math.max(0, cost) : v, cur, { show: true })));
         for (const [k, el] of Object.entries(chgEls)) { const t = k === "same" ? f.chgSame : f.chgOther; el.textContent = t ? fmtTyped(t) : "0"; el.classList.toggle("empty", !t); }
         display.classList.toggle("dim", !!f.chgField || forPart);
         const fs = forSplit(a);
@@ -11856,7 +11917,7 @@
         if (chgSum) chgSum.replaceChildren(...(!ch ? [h("span", null, "Tap a box, then type on the pad.")]
           : !v ? [h("span", null, "Type what you paid on the pad first.")]
           : cost <= 0 ? [h("b", { class: "neg" }, "The change is more than what you paid.")]
-          : [h("span", null, "You spent"), " ", h("b", null, fmt(cost, cur, { show: true })), ch.oa ? h("small", null, ` · ${fmt(ch.other, ch.oa.currency, { show: true })} ≈ ${fmt(ch.otherVal, cur, { show: true })}`) : null]));
+          : [h("span", null, "You spent"), " ", h("b", null, fmt(cost, cur, { show: true })), ch.oa ? h("small", null, ` · ${fmt(ch.other, ch.oa.currency, { show: true })} ≈ ${fmt(ch.otherVal, cur, { show: true })}`) : null].filter(Boolean)));
         const verb = { expense: "Save", income: "Save", transfer: "Transfer", loan: "Save" }[f.kind];
         const need = (f.kind === "expense" || f.kind === "income") && !f.category && !forAll(a) && !fromPerson() ? (f.kind === "expense" ? "Pick what it was for" : "Pick where it came from")
           : fs && fs.bad ? fs.bad
@@ -11869,8 +11930,8 @@
         saveBtn.__holdSync();
         paintLook();
       };
-      const padCur = forPart ? cur : f.chgField === "other" ? acc(f.chgTo).currency : cur;
-      const pad = amountPad(padCur, () => forPart ? f.forAmt : f.chgField === "same" ? f.chgSame : f.chgField === "other" ? f.chgOther : f.fromAuto && f.amount === f.fromAuto ? "" : f.amount, v => { if (forPart) f.forAmt = v; else if (f.chgField === "same") f.chgSame = v; else if (f.chgField === "other") f.chgOther = v; else f.amount = v; }, refresh);
+      const padCur = forPart ? cur : f.chgField === "other" ? acc(f.chgTo).currency : f.chgField === "same" ? cur : acc2 && f.on2 ? acc2.currency : cur;
+      const pad = amountPad(padCur, () => forPart ? f.forAmt : f.chgField === "same" ? f.chgSame : f.chgField === "other" ? f.chgOther : acc2 && f.on2 ? f.amt2 : f.fromAuto && f.amount === f.fromAuto ? "" : f.amount, v => { if (forPart) f.forAmt = v; else if (f.chgField === "same") f.chgSame = v; else if (f.chgField === "other") f.chgOther = v; else if (acc2 && f.on2) f.amt2 = v; else f.amount = v; }, refresh);
       const yest = ymd(new Date(Date.now() - 864e5));
       const dateText = f.date === today() ? "Today" : f.date === yest ? "Yesterday" : dayLabel(f.date);
       const lp = loanPerson();
@@ -11882,7 +11943,11 @@
         h("button", { type: "button", class: "pick-row", "aria-pressed": String(o.id === value), on: { click: () => onPick(o.id) } },
           accDot(o), h("span", { class: "pick-name" }, o.name), h("span", { class: "pick-end num" }, fmt(bal.get(o.id) || 0, o.currency)))));
       let panelEl = null;
-      if (panel === "acc") panelEl = accList(f.account, id => { f.account = id; f.toTouched = false; panel = "none"; draw(); });
+      if (panel === "acc" && acc2) panelEl = h("div", { class: "duo-accs" },
+        h("strong", null, "First amount from"), accList(f.account, id => { f.account = id; draw(); }),
+        h("strong", null, "Second amount from"), h("div", { class: "pick-list" }, chgAccs(cur).map(o => h("button", { type: "button", class: "pick-row", "aria-pressed": String(o.id === f.acc2), on: { click: () => { f.acc2 = o.id; panel = "none"; draw(); } } },
+          accDot(o), h("span", { class: "pick-name" }, o.name), h("span", { class: "pick-end num" }, fmt(bal.get(o.id) || 0, o.currency))))));
+      else if (panel === "acc") panelEl = accList(f.account, id => { f.account = id; f.toTouched = false; panel = "none"; draw(); });
       else if (panel === "to" && f.kind === "transfer") panelEl = accList(f.to, id => { f.to = id; f.toTouched = false; panel = "none"; draw(); }, f.account);
       else if (panel === "date") {
         const day = (label, d) => h("button", { type: "button", class: "pick-row", "aria-pressed": String(f.date === d), on: { click: () => { f.date = d; panel = "none"; draw(); } } }, h("span", { class: "pick-name" }, label));
@@ -12005,10 +12070,10 @@
         h("button", { type: "button", class: "xf-swap", "aria-label": "Swap accounts", disabled: !to, on: { click: () => { if (!to) return; const t = f.account; f.account = f.to; f.to = t; f.toTouched = false; f.toAmount = ""; panel = "none"; draw(); } } }, icon("swap", "ico sm")),
         xfRow("to", to, "To", xf.to),
         cross ? h("label", { class: "xf-recv" }, h("span", { class: "xf-recv-t" }, h("span", null, "Receives"), h("small", { class: "num" }, `1 ${cur} = ${fmt(convert(1, cur, to.currency), to.currency, { show: true })}`)), h("span", { class: "xf-recv-in" }, h("span", { class: "xf-cur" }, curSymbol(to.currency)), toInput)) : null) : null;
-      const repeatChip = !x && !adj && !f.forId && (f.kind === "expense" || f.kind === "income")
+      const repeatChip = !x && !adj && !f.two && !f.forId && (f.kind === "expense" || f.kind === "income")
         ? h("button", { type: "button", class: "tx-chip tx-rep" + (f.repeat ? " on" : ""), "aria-pressed": String(f.repeat), "aria-label": "Every month", title: "Every month", on: { click: () => { f.repeat = !f.repeat; f.repeatTouched = true; draw(); if (f.repeat) toast("Repeats every month on this day."); } } }, icon("repeat", "ico sm"), f.repeat ? h("span", null, "Monthly") : null)
         : null;
-      const chgChip = () => h("button", { type: "button", class: "tx-chip tx-rep tx-chg" + (panel === "chg" || chgOf(a) ? " on" : ""), "aria-expanded": String(panel === "chg"), "aria-label": "Change back", title: "Change back", on: { click: () => { f.chgField = panel !== "chg" && parseAmt(f.amount) ? "same" : null; open("chg"); } } }, icon("coin", "ico sm"));
+      const chgChip = () => h("button", { type: "button", class: "tx-chip tx-rep tx-chg" + (panel === "chg" || chgOf(a) ? " on" : ""), "aria-expanded": String(panel === "chg"), "aria-label": "Change back", title: "Change back", on: { click: () => { f.chgField = panel !== "chg" && paidOf(a) ? "same" : null; open("chg"); } } }, icon("coin", "ico sm"));
       const locName = f.loc && f.loc.name ? f.loc.name.trim() : "";
       const locTag = forOn() ? locName : "";
       const locChip = () => !locShow() ? null : h("button", { type: "button", class: "tx-chip tx-rep loc-chip" + (f.loc || panel === "loc" ? " on" : "") + (locTag ? " named" : "") + (locFail && !f.loc ? " off" : ""), "aria-expanded": String(panel === "loc"), "aria-label": f.loc ? `${tr("Location saved")}${locName ? `: ${locName}` : ""}` : locJob ? "Finding where you are…" : "Add location", on: { click: () => open("loc") } },
@@ -12022,7 +12087,7 @@
         h("button", { type: "button", class: "tx-chip for-chip" + (fromP ? " has" : ""), "aria-expanded": String(panel === "from"), on: { click: () => open("from") } }, icon("user", "ico sm"), h("span", null, fromP ? document.createTextNode(`${tr("From")} ${fromP.name}`) : "From someone"), icon("down", "ico sm")),
         fromP ? null : repeatChip) : null;
       const metas = xf ? h("div", { class: "tx-metas" }, chip("date", icon("cal", "ico sm"), dateText)) : h("div", { class: "tx-metas" },
-        chip("acc", accDot(a), `${f.kind === "income" || (isLoan && !loanOut()) ? "Into" : "From"} ${a.name}`),
+        acc2 ? chip("acc", accDot(a), document.createTextNode(`${a.name} + ${acc2.name}`)) : chip("acc", accDot(a), `${f.kind === "income" || (isLoan && !loanOut()) ? "Into" : "From"} ${a.name}`),
         chip("date", icon("cal", "ico sm"), dateText),
         forOn() || fromOn() ? null : repeatChip,
         forOn() || !chgOn() ? null : chgChip(),
@@ -12030,7 +12095,7 @@
 
       // One screen: categories (or people) always visible right above the number pad, tap any to switch.
       const pulse = () => { saveBtn.classList.remove("ready"); void saveBtn.offsetWidth; saveBtn.classList.add("ready"); };
-      const focusNote = () => { if (!parseAmt(f.amount)) return; const n = document.getElementById("f-note"); if (n) n.focus(); };
+      const focusNote = () => { if (!paidOf(a)) return; const n = document.getElementById("f-note"); if (n) n.focus(); };
       const pickCat = id => { if (id !== f.category) { f.sub = null; f.subNew = null; } f.category = id; attn = false; err.textContent = ""; catQ = ""; panel = "none"; draw(); if (needsNote() && !f.note.trim()) focusNote(); else pulse(); };
       const stripBox = (items, allBtn) => {
         const sc = h("div", { class: "tx-strip-scroll", on: { scroll: e => { stripX = e.currentTarget.scrollLeft; } } }, items);
@@ -12162,7 +12227,7 @@
       })();
 
       const orbC = selOrb();
-      const hero = h("div", { class: "tx-hero" + (xf ? " xfer" : ""), style: { "--orb": orbC } }, h("span", { class: "tx-orb", "aria-hidden": "true" }), h("div", { class: "tx-amount", on: { click: () => { if (panel === "chg" && f.chgField) { f.chgField = null; draw(); } else if (panel !== "none" && panel !== "chg") { panel = "none"; draw(); } } } }, display, preview), xf ? null : afterEl, xfBox, metas, forRow || fromRow);
+      const hero = h("div", { class: "tx-hero" + (xf ? " xfer" : ""), style: { "--orb": orbC } }, h("span", { class: "tx-orb", "aria-hidden": "true" }), h("div", { class: "tx-amount", on: { click: () => { if (panel === "chg" && f.chgField) { f.chgField = null; draw(); } else if (panel !== "none" && panel !== "chg") { panel = "none"; draw(); } } } }, amounts, addTwo, preview), xf ? null : afterEl, xfBox, metas, forRow || fromRow);
       heroEl = hero;
       const sh = body.closest(".sheet");
       if (sh) sh.dataset.tk = f.kind;
@@ -12191,7 +12256,8 @@
       if (saving) return;
       err.textContent = "";
       const a = acc(f.account);
-      const amount = parseAmt(f.amount);
+      const two = twoOf(a);
+      const amount = paidOf(a);
       if (!amount) { panel = "none"; f.adding = false; draw(); fail(null, "Type the amount on the number pad first.", body.querySelector(".amount-display")); return; }
       if ((f.kind === "expense" || f.kind === "income") && !f.category && !forAll(a) && !fromPerson()) { attn = true; catQ = ""; panel = "cats"; draw(); return; }
       if (f.kind === "loan" && !loanPerson()) { attn = true; draw(); fail(err, "Pick who it's with.", body.querySelector(".tx-strip")); return; }
@@ -12306,6 +12372,11 @@
       if (loanTx && loanTx !== row) items.push({ t: "transactions", r: loanTx });
       const chgRow = chg && chg.oa ? { id: `${row.id}~chg`, kind: "transfer", amount: roundCur(chg.otherVal, a.currency), currency: a.currency, rate: rateOf(a.currency), account_id: a.id, to_account_id: chg.oa.id, to_amount: roundCur(chg.other, chg.oa.currency), category_id: null, note: (row.note ? `Change · ${row.note}` : "Change").slice(0, 200), occurred_on: row.occurred_on, rule_id: null, receipt: null, created_at: row.created_at } : null;
       if (chgRow) items.push({ t: "transactions", r: chgRow });
+      const payRow = two && two.val > 0 ? { id: `${row.id}~pay`, kind: "transfer", amount: two.amt, currency: two.b.currency, rate: pay0 && pay0.currency === two.b.currency ? Number(pay0.rate) : rateOf(two.b.currency), account_id: two.b.id, to_account_id: a.id, to_amount: two.val, paid: roundCur(parseAmt(f.amount) || 0, a.currency), category_id: null, note: `${tr("Paid with")} ${two.b.name}${row.note ? ` · ${row.note}` : ""}`.slice(0, 200), occurred_on: row.occurred_on, rule_id: null, receipt: null, created_at: row.created_at } : null;
+      if (payRow) items.push({ t: "transactions", r: payRow });
+      else if (pay0 && (payFits || a.id !== pay0.to_account_id)) items.push({ t: "transactions", r: { ...pay0, deleted_at: new Date().toISOString() } });
+      else if (pay0) items.push({ t: "transactions", r: { ...pay0, occurred_on: row.occurred_on } });
+      if (two) store.set("lastAcc:second", two.b.id);
       const paidBill = !x && f.bill ? S.data.rules.get(f.bill) : null;
       if (paidBill && DATE_RE.test(paidBill.next_on)) items.push({ t: "rules", r: { ...paidBill, next_on: nextMonthDay(paidBill.next_on, paidBill.day) } });
       store.set("lastAcc:" + f.kind, a.id);
@@ -12341,6 +12412,7 @@
         undoItems.push({ t: "loan_entries", r: loan, del: true });
       }
       if (chgRow) undoItems.push({ t: "transactions", r: chgRow, del: true });
+      if (payRow) undoItems.push({ t: "transactions", r: payRow, del: true });
       if (salR) { undoItems.push({ t: "rules", r: salR }); track("add", "salary_early_add"); }
       else for (const it of items) if (it.t === "rules" && it.r.id === row.rule_id) undoItems.push({ t: "rules", r: it.r, del: true });
       if (paidBill) undoItems.push({ t: "rules", r: paidBill });
@@ -12351,8 +12423,7 @@
     let headBtn = null;
     if (x) {
       headBtn = holdify(h("button", { type: "button", class: "head-del", "aria-label": "Hold to delete entry", on: { click: () => {
-        const chgT = S.data.transactions.get(`${x.id}~chg`);
-        removeRow("transactions", x); if (chgT && !chgT.deleted_at) removeRow("transactions", chgT); closeSheet(); toast("Entry deleted.");
+        removeRow("transactions", x); closeSheet(); toast("Entry deleted.");
       } } }, icon("trash", "ico sm"), h("span", null, "Hold")), undefined, "Hold the trash button to delete.");
     }
     openSheet(x ? "Edit entry" : "New entry", body, saveBtn, { fill: true, headBtn, cls: "hold-sheet tx-sheet" });
@@ -12805,7 +12876,7 @@
 
   function exportBackup() {
     const data = { app: "my-wallet", version: 1, exported_at: new Date().toISOString() };
-    for (const t of TABLES) data[t] = rows(t).map(r => ({ ...clean(t, r), ...(r.subs ? { subs: r.subs } : null), ...(r.sub ? { sub: r.sub } : null), ...(r.loc ? { loc: r.loc } : null) })).map(({ user_id, ...rest }) => rest);
+    for (const t of TABLES) data[t] = rows(t).map(r => ({ ...clean(t, r), ...(r.subs ? { subs: r.subs } : null), ...(r.sub ? { sub: r.sub } : null), ...(r.loc ? { loc: r.loc } : null), ...(r.paid ? { paid: r.paid } : null) })).map(({ user_id, ...rest }) => rest);
     shareFile(`wallet-backup-${today()}.json`, JSON.stringify(data, null, 1), "application/json");
   }
 
@@ -12834,7 +12905,7 @@
           if (t === "settings") row.id = settingsId();
           if (t === "categories") row.subs = cleanSubs(r.subs);
           if (t === "transactions" || t === "rules") row.sub = SUB_ID.test(String(r.sub || "")) ? String(r.sub) : null;
-          if (t === "transactions") row.loc = cleanLoc(r.loc);
+          if (t === "transactions") { row.loc = cleanLoc(r.loc); if (Number(r.paid) > 0) row.paid = Number(r.paid); }
           if (t === "transactions" && row.receipt && !String(row.receipt).startsWith(S.uid + "/")) row.receipt = null;
           items.push({ t, r: row });
         }
@@ -13047,7 +13118,7 @@
   const SECRET = {
     accounts: { name: "•", opening_balance: 0 },
     categories: { name: "•", budget: null, subs: null },
-    transactions: { amount: 1, to_amount: null, rate: 1, note: null, sub: null, loc: null },
+    transactions: { amount: 1, to_amount: null, rate: 1, note: null, sub: null, loc: null, paid: null },
     rules: { amount: 1, note: null, sub: null },
     settings: { data: {} },
     people: { name: "•", phone: null, color: null, emoji: null, photo: null },

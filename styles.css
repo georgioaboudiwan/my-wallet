@@ -4783,3 +4783,25 @@ html.kb .txn[data-step="amt"].noting { gap: 8px !important; }
 .place-map .maplibregl-ctrl-attrib.maplibregl-ctrl a { color: #dbe4ee; }
 .place-map .maplibregl-ctrl .maplibregl-ctrl-attrib-button.maplibregl-ctrl-attrib-button { background-color: rgb(255 255 255 / .75); }
 .place-map .maplibregl-canvas:focus-visible { outline: 3px solid var(--c, var(--accent)); outline-offset: -3px; }
+.duo { display: grid; width: 100%; gap: 0; }
+.duo-row { position: relative; display: flex; justify-content: center; width: 100%; padding-inline: 38px; }
+.duo-pick { flex: 1 1 auto; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: center; }
+.duo-row:not(.on) .duo-pick { opacity: .72; }
+.duo-row:not(.on) .val::after { display: none; }
+.duo-x { position: absolute; inset-inline-end: 0; top: 50%; width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: #fff; transform: translateY(-50%); }
+.duo-x::before { content: ""; position: absolute; width: 26px; height: 26px; border-radius: 50%; background: rgb(0 0 0 / .24); }
+.duo-x .ico { position: relative; width: 12px; height: 12px; }
+.txn[data-step="amt"] .tx-hero .duo .amount-display { min-height: 44px; padding: 0; }
+.txn[data-step="amt"] .tx-hero .duo .amount-display .val { font-size: clamp(32px, 10vw, 42px); line-height: 1.1; }
+.txn[data-step="amt"] .tx-hero .duo .amount-display .cur { font-size: 20px; }
+.duo-add { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin: 0 auto; padding: 5px 13px; border: 1.5px dashed rgb(255 255 255 / .6); border-radius: 999px; background: rgb(255 255 255 / .12); color: #fff; font: 600 13.5px var(--ui); }
+.duo-add .ico { width: 14px; height: 14px; }
+.tx-amount:has(.duo-add) { display: grid; justify-items: center; }
+.tx-amount:has(.duo) { width: 100%; }
+.duo-one { width: 100%; }
+.duo-accs { display: grid; gap: 8px; }
+.duo-accs > strong { padding: 6px 14px 0; font-size: 14px; }
+.txn.noting .duo-add, .txn.noting .duo-x { display: none; }
+.txn.noting[data-step="amt"] .tx-hero .duo .amount-display { min-height: 0; }
+.txn.noting[data-step="amt"] .tx-hero .duo .amount-display .val { font-size: 24px; }
+@media (max-height: 700px) { .txn[data-step="amt"] .tx-hero .duo .amount-display { min-height: 32px; } .txn[data-step="amt"] .tx-hero .duo .amount-display .val { font-size: 28px; } .tx-amount:has(.duo-add) { position: relative; width: 100%; } .duo-add { position: absolute; inset-inline-end: 0; top: 50%; transform: translateY(-50%); padding: 5px 9px; font-size: 12px; } .duo-add .ico { width: 12px; height: 12px; } .duo-one { width: calc(100% - 156px); } }
