@@ -339,6 +339,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.148.0 | On Received, pick the person who paid you back and the loan it settles | No listing change; no new data collected |
 | 3.148.1 | When someone pays back more than they owe, the extra is kept as income | No listing change; no new data collected |
 | 3.149.0 | Search a place or pick it on the map; move a place that is in the wrong spot | Privacy policy updated (Photon receives the search words, internet address and rough map area). Data safety: no new data type. Before a store launch, replace the public Photon server with a search service under contract |
+| 3.150.0 | New sharper map in the app language with shops to tap; search of about 49,000 places in Lebanon on the phone | Privacy policy updated (OpenFreeMap replaces OpenStreetMap tiles; Photon only for streets and other countries). Data safety: no new data type. Refresh the map screenshot. The places list covers Lebanon only: add other countries before a wide launch |
 
 ## Save for the native app
 

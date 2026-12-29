@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.149.0";
+  const VERSION = "3.150.0";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -4441,6 +4441,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.150.0", items: [
+      ["", "New map and a places list for Lebanon", "Leaflet and the OpenStreetMap picture tiles are replaced by MapLibre GL JS 6.23.1 (vendor/map) with OpenFreeMap vector tiles: free, no key, no request limit. Labels follow the app language. vendor/places/lb.json holds about 49,000 places in Lebanon from Overture Maps (release 2026-12-16, no Foursquare rows), loaded only when the picker opens in Lebanon. Search runs on the phone through findShops(). Shops show on the picker map and can be tapped. Photon is asked only from Search streets and other countries. The map asks once again because the provider changed (settings.mapBy)."]
+    ] },
     { v: "3.149.0", items: [
       ["", "Pick or search a place", "The pin panel on Add and on an entry has Find on map: the map moves under a fixed pin, with an optional name. A place has Move on map, which moves all its entries. Search asks Photon (photon.komoot.io) only when Search is tapped, with the words typed and the map centre rounded to about 10 km. Results are cleaned by cleanLoc(). Photon's public server is for occasional searches with no guarantee, so a bigger app needs its own search service."]
     ] },
@@ -5070,6 +5073,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.150.0", items: [
+      ["pin", "A better map", "Sharper, in your language, with shops you can tap. Search finds thousands of places in Lebanon as you type, right on your phone."]
+    ] },
     { v: "3.149.0", items: [
       ["pin", "Choose the place yourself", "Adding an expense later? Tap the pin, then Find on map. To fix a place that is in the wrong spot, open it in Your places and tap Move on map."]
     ] },
@@ -7487,42 +7493,119 @@
     return spots.sort((a, b) => b.total - a.total);
   }
   const MAP = { lib: null, cur: null };
-  const loadMap = () => MAP.lib || (MAP.lib = new Promise((resolve, reject) => {
-    const css = h("link", { rel: "stylesheet", href: "vendor/map/leaflet.css" }), el = document.createElement("script");
-    css.onload = () => document.head.append(el);
-    el.src = "vendor/map/leaflet.js";
-    el.onload = () => window.L ? resolve(window.L) : reject(new Error("map"));
-    css.onerror = el.onerror = () => { css.remove(); el.remove(); reject(new Error("map")); };
+  const loadMap = () => MAP.lib || (MAP.lib = Promise.all([import("./vendor/map/maplibre-gl.mjs"), new Promise((resolve, reject) => {
+    const css = h("link", { rel: "stylesheet", href: "vendor/map/maplibre-gl.css" });
+    css.onload = resolve;
+    css.onerror = () => { css.remove(); reject(new Error("map")); };
     document.head.append(css);
-  }).catch(e => { MAP.lib = null; throw e; }));
-  const mapTiles = (L, map, say) => {
-    const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, referrerPolicy: "origin", attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>' }).addTo(map);
-    tiles.on("tileload", () => { say.hidden = true; });
-    tiles.on("tileerror", () => { if (!navigator.onLine) { say.hidden = false; say.textContent = tr("Connect to the internet to see the map."); } });
-  };
+  })]).then(([M]) => { M.setWorkerUrl(new URL("vendor/map/maplibre-gl-worker.mjs", document.baseURI).href); return M; }).catch(e => { MAP.lib = null; throw e; }));
+  const POI = [["#d9773a", "cup"], ["#3f9d63", "cart"], ["#4a7fd6", "bag"], ["#7484a0", "car"], ["#d9566b", "heart"], ["#b562a8", "cut"], ["#8a6bd8", "home"], ["#2f9696", "bank"], ["#c4922a", "star"], ["#5c8bd0", "note"], ["#6f7f95", "work"], ["#4f9a68", "star"], ["#6f7f95", "pin"]];
+  function poiImage([color, name]) {
+    const c = document.createElement("canvas"), g = c.getContext("2d");
+    c.width = c.height = 66;
+    g.scale(3, 3);
+    g.beginPath(); g.arc(11, 11, 10, 0, 7); g.fillStyle = color; g.fill();
+    g.lineWidth = 1.2; g.strokeStyle = "rgba(255,255,255,.85)"; g.stroke();
+    g.translate(5, 5); g.scale(.5, .5);
+    g.lineWidth = 2.4; g.strokeStyle = "#fff"; g.lineCap = g.lineJoin = "round";
+    g.stroke(new Path2D(ICONS[name]));
+    return g.getImageData(0, 0, 66, 66);
+  }
+  function mapStyle() {
+    const src = "openmaptiles", ink = "#c8d5e6", dim = "#8fa3bd", back = "#0f1926";
+    const label = LANG === "ar" ? ["coalesce", ["get", "name:ar"], ["get", "name"]] : LANG === "fr" ? ["coalesce", ["get", "name:fr"], ["get", "name:latin"], ["get", "name"]] : ["coalesce", ["get", "name:en"], ["get", "name:latin"], ["get", "name"]];
+    const grow = (...v) => ["interpolate", ["exponential", 1.5], ["zoom"], ...v];
+    const is = (...v) => ["in", ["get", "class"], ["literal", v]];
+    const fill = (id, layer, color, filter, more) => ({ id, type: "fill", source: src, "source-layer": layer, ...(filter ? { filter } : {}), paint: { "fill-color": color }, ...more });
+    const line = (id, layer, color, width, filter, more) => ({ id, type: "line", source: src, "source-layer": layer, filter, layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": color, "line-width": width }, ...more });
+    const text = (id, layer, size, color, filter, layout, more) => ({ id, type: "symbol", source: src, "source-layer": layer, ...(filter ? { filter } : {}), layout: { "text-field": label, "text-font": ["Noto Sans Regular"], "text-size": size, "text-max-width": 8, ...layout }, paint: { "text-color": color, "text-halo-color": back, "text-halo-width": 1.4 }, ...more });
+    const big = is("motorway", "trunk"), main = is("primary", "secondary"), mid = is("tertiary"), small = is("minor", "service");
+    return { version: 8, glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf", sources: { [src]: { type: "vector", url: "https://tiles.openfreemap.org/planet" } }, layers: [
+      { id: "back", type: "background", paint: { "background-color": back } },
+      fill("built", "landuse", "#131f2e", is("residential", "suburb", "neighbourhood")),
+      fill("green", "landcover", "#13291f", is("wood", "grass", "farmland")),
+      fill("park", "park", "#15301f"),
+      fill("sport", "landuse", "#173426", is("pitch", "stadium", "cemetery")),
+      fill("campus", "landuse", "#1b2740", is("school", "university", "college", "hospital")),
+      fill("water", "water", "#17384f"),
+      line("river", "waterway", "#1d4a68", grow(10, .6, 18, 6), true),
+      fill("building", "building", "#1e2c3f", null, { minzoom: 14, paint: { "fill-color": "#1e2c3f", "fill-outline-color": "#2b3d55" } }),
+      line("path", "transportation", "#33465f", grow(14, .6, 18, 2.5), is("path", "track"), { minzoom: 14, paint: { "line-color": "#33465f", "line-width": grow(14, .6, 18, 2.5), "line-dasharray": [2, 2] } }),
+      line("small-case", "transportation", "#0b131d", grow(13, 1.4, 18, 17), small, { minzoom: 13 }),
+      line("mid-case", "transportation", "#0b131d", grow(11, 1.4, 18, 22), mid),
+      line("main-case", "transportation", "#0b131d", grow(9, 1.4, 18, 22), main),
+      line("big-case", "transportation", "#0b131d", grow(6, 1.4, 18, 23), big),
+      line("small", "transportation", "#33455e", grow(12, .4, 18, 13), small, { minzoom: 12 }),
+      line("mid", "transportation", "#41577a", grow(10, .6, 18, 18), mid),
+      line("main", "transportation", "#4d6891", grow(8, .6, 18, 18), main),
+      line("big", "transportation", "#96774a", grow(5, .6, 18, 18), big),
+      line("border", "boundary", "#5d7290", 1.2, ["all", ["==", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1]], { paint: { "line-color": "#5d7290", "line-width": 1.2, "line-dasharray": [3, 2] } }),
+      text("street", "transportation_name", grow(13, 10, 18, 15), dim, null, { "symbol-placement": "line", "text-rotation-alignment": "map" }, { minzoom: 13.5 }),
+      text("sea", "water_name", 13, "#6f9fc0", null, {}),
+      text("hood", "place", grow(11, 11, 16, 15), dim, is("suburb", "quarter", "neighbourhood", "hamlet"), {}, { minzoom: 12 }),
+      text("village", "place", grow(9, 11, 15, 16), ink, is("village"), {}, { minzoom: 9.5 }),
+      text("town", "place", grow(7, 11, 15, 19), ink, is("town"), { "text-font": ["Noto Sans Bold"] }, { minzoom: 7 }),
+      text("city", "place", grow(4, 11, 13, 22), "#fff", is("city"), { "text-font": ["Noto Sans Bold"] }),
+      text("country", "place", grow(1, 11, 6, 18), "#fff", is("country"), { "text-font": ["Noto Sans Bold"] }, { maxzoom: 8 })
+    ] };
+  }
+  async function openMap(box, say, opts) {
+    const M = await loadMap();
+    if (!box.isConnected) return null;
+    if (MAP.cur) { try { MAP.cur.remove(); } catch { } MAP.cur = null; }
+    const stage = h("div", { class: "map-stage" });
+    box.prepend(stage);
+    const map = MAP.cur = new M.Map({ container: stage, style: mapStyle(), minZoom: 1, maxZoom: 18, dragRotate: false, pitchWithRotate: false, touchPitch: false, attributionControl: false, fadeDuration: RM.matches ? 0 : 200, ...opts });
+    map.touchZoomRotate.disableRotation();
+    map.keyboard.disableRotation();
+    map.addControl(new M.AttributionControl({ compact: true, customAttribution: "Places: Overture Maps" }), "bottom-right");
+    map.once("load", () => { say.hidden = true; });
+    map.on("error", () => { if (!navigator.onLine) { say.hidden = false; say.textContent = tr("Connect to the internet to see the map."); } });
+    setTimeout(() => { if (box.isConnected) map.resize(); }, 450);
+    return { M, map };
+  }
   function placeMap(spots, onPick) {
     const say = h("p", { class: "map-say", role: "status" }, "Loading the map…");
     const box = h("div", { class: "place-map" }, say);
     for (const ev of ["touchstart", "touchmove"]) box.addEventListener(ev, e => e.stopPropagation(), { passive: true });
-    loadMap().then(L => {
-      if (!box.isConnected) return;
-      if (MAP.cur) { try { MAP.cur.remove(); } catch { } }
-      const map = MAP.cur = L.map(box, { zoomControl: false, attributionControl: false, minZoom: 2, maxZoom: 18, worldCopyJump: true, zoomAnimation: !RM.matches, fadeAnimation: !RM.matches });
-      L.control.attribution({ prefix: false }).addTo(map);
-      mapTiles(L, map, say);
+    const lats = spots.map(p => p.lat), lngs = spots.map(p => p.lng);
+    openMap(box, say, { bounds: [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], fitBoundsOptions: { padding: { top: 56, bottom: 100, left: 60, right: 60 }, maxZoom: 14.5 } }).then(on => {
+      if (!on) return;
       const max = spots[0].total || 1;
       spots.forEach((p, i) => {
         const size = Math.round(34 + 24 * Math.sqrt(Math.max(0, p.total) / max));
         const dot = h("span", { class: "spot", style: { "--c": p.cat ? p.cat.color : PLACE_TONE } }, p.cat ? catGlyph(p.cat, "ico sm") : icon("pin", "ico sm"), p.name ? h("b", null, document.createTextNode(p.name)) : null);
-        const mark = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: "spot-wrap", html: dot, iconSize: [size, size] }), title: p.name || tr("Without a name"), zIndexOffset: i * 10 }).addTo(map);
         const choose = () => { box.querySelectorAll(".spot.on").forEach(o => o.classList.remove("on")); dot.classList.add("on"); onPick(p); };
-        mark.on("click", choose);
-        mark.on("keypress", e => { if (e.originalEvent.key === "Enter" || e.originalEvent.key === " ") choose(); });
+        const el = h("button", { type: "button", class: "spot-wrap", style: { width: size + "px", height: size + "px", zIndex: String(i + 1) }, on: { click: choose } }, dot);
+        el.setAttribute("aria-label", p.name || tr("Without a name"));
+        new on.M.Marker({ element: el }).setLngLat([p.lng, p.lat]).addTo(on.map);
       });
-      map.fitBounds(L.latLngBounds(spots.map(p => [p.lat, p.lng])), { padding: [48, 56], maxZoom: 15, animate: false });
-      setTimeout(() => { if (box.isConnected) map.invalidateSize(); }, 450);
     }).catch(() => { say.hidden = false; say.textContent = tr("The map couldn't load. Check your connection and try again."); });
     return box;
+  }
+  const SHOPS = { job: null, all: null };
+  const inShops = l => l.lat > 33.04 && l.lat < 34.71 && l.lng > 35.08 && l.lng < 36.64;
+  const fold = v => v.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f\u064b-\u0655\u0670\u0640]/g, "").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ٱ/g, "ا").replace(/['’`]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").replace(/(\p{L})\1+/gu, "$1").trim();
+  const loadShops = () => SHOPS.job || (SHOPS.job = fetch("vendor/places/lb.json").then(res => { if (!res.ok) throw new Error("places"); return res.json(); }).then(d => {
+    const names = d.names.split("\n"), streets = d.streets.split("\n"), areas = d.areas.map(([ar, en]) => ({ text: LANG === "ar" ? ar || en : en || ar, find: fold(`${ar} ${en}`) }));
+    let lat = 0, lng = 0;
+    return SHOPS.all = names.map((name, i) => {
+      lat += d.lat[i]; lng += d.lng[i];
+      const area = areas[d.area[i]];
+      return { name, lat: lat / 1e5, lng: lng / 1e5, group: d.group.charCodeAt(i) - 97, sure: Number(d.sure[i]), area: [...new Set([streets[i], area.text])].filter(Boolean).join(", "), find: ` ${fold(name)}`, near: ` ${area.find} ${fold(streets[i])}` };
+    });
+  }).catch(e => { SHOPS.job = null; throw e; }));
+  function findShops(q, near) {
+    const words = fold(q).split(" ").filter(Boolean).map(w => " " + w);
+    if (!words.length || !SHOPS.all) return [];
+    const hits = [], whole = words.join("");
+    for (const p of SHOPS.all) {
+      let own = 0;
+      if (!words.every(w => p.find.includes(w) ? ++own : p.near.includes(w)) || !own) continue;
+      const far = metersApart(near, p);
+      hits.push({ p, far, score: own * 4 + (p.find === whole ? 4 : p.find.startsWith(whole) ? 3 : 0) + p.sure * .3 - Math.log2(1 + far / 500) });
+    }
+    return hits.sort((x, y) => y.score - x.score).slice(0, 15);
   }
   const PLACE_SEARCH = "https://photon.komoot.io/api/";
   async function findPlaces(q, near) {
@@ -7554,8 +7637,8 @@
     const openPicker = () => {
       const from = o.loc || knownPlaces()[0] || null;
       const home = from || (/Beirut/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || "") ? { lat: 33.89, lng: 35.56 } : { lat: 25, lng: 15 });
-      const zoom = o.loc ? 16 : from ? 14 : home.lat === 25 ? 2 : 11;
-      let map = null, begin = null, typed = !!(o.loc && o.loc.name && !o.auto), chosen = !!o.loc, asked = 0;
+      const zoom = o.loc ? 16 : from ? 14 : home.lat === 25 ? 1 : 10;
+      let map = null, begin = null, got = null, typed = !!(o.loc && o.loc.name && !o.auto), chosen = !!o.loc, asked = 0;
       const err = h("p", { class: "form-err", role: "alert" });
       const say = h("p", { class: "map-say", role: "status" }, "Loading the map…");
       const box = h("div", { class: "place-map" }, say);
@@ -7565,7 +7648,7 @@
         if (hereBtn.disabled || !map) return;
         hereBtn.disabled = true;
         err.textContent = "";
-        try { const l = await getHere(); if (box.isConnected) { chosen = true; map.setView([l.lat, l.lng], 17, { animate: false }); } }
+        try { const l = await getHere(); if (box.isConnected) { goTo(l); } }
         catch (e) { err.textContent = tr(locError(e)); }
         hereBtn.disabled = false;
       } } }, icon("pin", "ico"));
@@ -7573,71 +7656,114 @@
       for (const ev of ["touchstart", "touchmove"]) wrap.addEventListener(ev, e => e.stopPropagation(), { passive: true });
       const name = o.move ? null : h("input", { id: "f-pickname", class: "note-input", maxlength: String(LOC_NAME), autocomplete: "off", enterkeyhint: "done", placeholder: "Name this place (optional)", "aria-label": "Place name", value: o.loc && o.loc.name || "", on: { input: () => { typed = !!name.value.trim(); }, keydown: e => { if (e.key === "Enter") { e.preventDefault(); name.blur(); } } } });
       const centre = () => { const c = map.getCenter().wrap(); return cleanLoc({ lat: c.lat, lng: c.lng }); };
-      const query = h("input", { id: "f-placeq", type: "search", class: "note-input", maxlength: "80", autocomplete: "off", enterkeyhint: "search", placeholder: "Search a place or street", "aria-label": "Search a place or street", on: { input: () => { if (!query.value.trim()) { asked++; found.hidden = true; } } } });
+      const goTo = (l, label) => {
+        if (!map) return;
+        found.hidden = true;
+        err.textContent = "";
+        chosen = true;
+        if (label) { got = { lat: l.lat, lng: l.lng, name: label.slice(0, LOC_NAME) }; if (name) { name.value = got.name; typed = true; } }
+        map.jumpTo({ center: [l.lng, l.lat], zoom: Math.max(16.5, map.getZoom()) });
+      };
+      const farText = m => m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${m < 9950 ? (m / 1000).toFixed(1) : Math.round(m / 1000)} km`;
+      const hit = (label, area, color, ic, fn) => h("button", { type: "button", on: { click: fn } }, h("i", { style: { background: color } }, icon(ic, "ico sm")), h("span", null, h("strong", null, document.createTextNode(label)), area ? h("small", null, document.createTextNode(area)) : null));
+      const wider = () => h("button", { type: "button", class: "loc-wide", on: { click: searchWide } }, icon("globe", "ico sm"), h("span", null, h("strong", null, "Search streets and other countries"), h("small", null, "Uses Photon. It sees your words, your internet address and roughly where the map is.")));
+      const searchNear = () => {
+        const q = query.value.trim();
+        asked++;
+        if (q.length < 2) { found.hidden = true; return; }
+        const list = findShops(q, map ? centre() : home);
+        found.hidden = false;
+        found.scrollTop = 0;
+        found.replaceChildren(...(list.length ? list.map(({ p, far }) => hit(p.name, [p.area, farText(far)].filter(Boolean).map(v => `\u2068${v}\u2069`).join(" · "), POI[p.group][0], POI[p.group][1], () => goTo(p, p.name))) : [h("p", null, "Not in the places list. Try another spelling, or tap below.")]), wider());
+      };
+      let typing = 0;
+      const query = h("input", { id: "f-placeq", type: "search", class: "note-input", maxlength: "80", autocomplete: "off", enterkeyhint: "search", placeholder: "Search a shop or place", "aria-label": "Search a shop or place", on: { input: () => {
+        clearTimeout(typing);
+        if (!query.value.trim()) { asked++; found.hidden = true; } else if (SHOPS.all) typing = setTimeout(searchNear, 140);
+      } } });
       const tell = text => { found.hidden = false; found.replaceChildren(h("p", null, text)); };
-      const search = h("form", { class: "loc-search", novalidate: true, on: { submit: async e => {
-        e.preventDefault();
+      async function searchWide() {
         const q = query.value.trim();
         if (q.length < 2) return query.focus();
         query.blur();
         const turn = ++asked;
         tell("Searching…");
         let list = null;
-        try { list = await findPlaces(q, map && map.getZoom() > 6 ? centre() : null); } catch { list = null; }
+        try { list = await findPlaces(q, map && map.getZoom() > 5 ? centre() : null); } catch { list = null; }
         if (turn !== asked || !box.isConnected) return;
         if (!list) return tell("Search isn't available right now. You can still move the map.");
         if (!list.length) return tell("Nothing found. Try the street or area, then move the map.");
-        found.replaceChildren(...list.map(p => h("button", { type: "button", on: { click: () => {
-          if (!map) return;
-          found.hidden = true;
-          err.textContent = "";
-          chosen = true;
-          if (name) { name.value = p.loc.name; typed = true; }
-          map.setView([p.loc.lat, p.loc.lng], 17, { animate: false });
-        } } }, icon("pin", "ico sm"), h("span", null, h("strong", null, document.createTextNode(p.loc.name)), p.area ? h("small", null, document.createTextNode(p.area)) : null))));
+        found.scrollTop = 0;
+        found.replaceChildren(...list.map(p => hit(p.loc.name, p.area, tone, "pin", () => goTo(p.loc, p.loc.name))));
+      }
+      const search = h("form", { class: "loc-search", novalidate: true, on: { submit: e => {
+        e.preventDefault();
+        clearTimeout(typing);
+        if (!SHOPS.all) return found.hidden || !found.querySelector(".loc-wide") ? (query.value.trim().length < 2 ? query.focus() : (found.hidden = false, found.replaceChildren(wider()))) : searchWide();
+        searchNear();
+        query.blur();
       } } }, icon("search", "ico sm"), query, h("button", { type: "submit", class: "loc-go" }, "Search"));
       const use = h("button", { type: "button", class: "btn", on: { click: () => {
         if (!map) return;
         const l = centre();
         if (!chosen && metersApart(begin, l) < 5) { err.textContent = tr("Move the map to the right spot first."); return; }
-        if (map.getZoom() < 14) { err.textContent = tr("Zoom in to the exact spot, then save."); map.setZoom(14); return; }
+        if (map.getZoom() < 13) { err.textContent = tr("Zoom in to the exact spot, then save."); map.setZoom(15); return; }
         closeSheet();
         o.onSave(cleanLoc({ ...l, name: name ? name.value : o.loc && o.loc.name }));
       } } }, o.move ? "Move it here" : "Use this place");
       body.replaceChildren(...[search,
-        h("p", { class: "hint loc-note" }, "Search is by Photon. It sees your words, your internet address and roughly where the map is."),
         o.note ? h("p", { class: "hint" }, o.note) : null, wrap,
         name ? h("div", { class: "tx-subnew" }, icon("pin", "ico sm"), name) : null, err, use].filter(Boolean));
-      loadMap().then(L => {
-        if (!box.isConnected) return;
-        if (MAP.cur) { try { MAP.cur.remove(); } catch { } }
-        map = MAP.cur = L.map(box, { zoomControl: false, attributionControl: false, minZoom: 2, maxZoom: 18, worldCopyJump: true, touchZoom: "center", scrollWheelZoom: "center", doubleClickZoom: "center", zoomAnimation: !RM.matches, fadeAnimation: !RM.matches });
-        L.control.attribution({ prefix: false }).addTo(map);
-        mapTiles(L, map, say);
-        map.setView([home.lat, home.lng], zoom, { animate: false });
+      openMap(box, say, { center: [home.lng, home.lat], zoom, touchZoomRotate: { around: "center" }, scrollZoom: { around: "center" }, doubleClickZoom: false }).then(on => {
+        if (!on) return;
+        map = on.map;
         begin = centre();
         map.on("movestart", () => pin.classList.add("up"));
         map.on("moveend", () => {
           pin.classList.remove("up");
-          if (!name || typed) return;
-          const l = centre(), near = nearestPlaces(l)[0];
+          paintShops();
+          if (!name) return;
+          const l = centre();
+          if (got && name.value === got.name && metersApart(got, l) > 150) { got = null; typed = false; }
+          if (typed) return;
+          const near = nearestPlaces(l)[0];
           name.value = near && near.d <= 80 && (chosen || metersApart(begin, l) >= 5) ? near.o.name : "";
         });
-        setTimeout(() => { if (box.isConnected) map.invalidateSize({ animate: false }); }, 450);
+        const paintShops = () => {
+          const at = map.getSource("shops");
+          if (!inShops(centre())) return;
+          if (!SHOPS.all) { loadShops().then(() => { if (box.isConnected) { paintShops(); if (query.value.trim() && document.activeElement === query) searchNear(); } }, () => { }); return; }
+          if (!at || map.getZoom() < 13.5) return;
+          const b = map.getBounds(), w = b.getWest(), e = b.getEast(), n = b.getNorth(), t = b.getSouth();
+          const list = SHOPS.all.filter(p => p.lng > w && p.lng < e && p.lat > t && p.lat < n).sort((x, y) => y.sure - x.sure).slice(0, 700);
+          at.setData({ type: "FeatureCollection", features: list.map(p => ({ type: "Feature", geometry: { type: "Point", coordinates: [p.lng, p.lat] }, properties: { name: p.name, group: p.group, sure: p.sure } })) });
+        };
+        paintShops();
+        map.once("load", () => {
+          POI.forEach((g, i) => map.addImage(`poi-${i}`, poiImage(g), { pixelRatio: 3 }));
+          map.addSource("shops", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+          map.addLayer({ id: "shops", type: "symbol", source: "shops", minzoom: 13.5, layout: { "icon-image": ["concat", "poi-", ["get", "group"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 14, .8, 17, 1.1], "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 11.5, "text-anchor": "top", "text-offset": [0, 1.05], "text-max-width": 9, "text-optional": true, "symbol-sort-key": ["-", 0, ["get", "sure"]] }, paint: { "text-color": "#e8eff8", "text-halo-color": "#0f1926", "text-halo-width": 1.4 } });
+          paintShops();
+        });
+        map.on("click", e => {
+          found.hidden = true;
+          const pad = 8, tap = map.getLayer("shops") ? map.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], { layers: ["shops"] })[0] : null;
+          if (tap) goTo({ lng: tap.geometry.coordinates[0], lat: tap.geometry.coordinates[1] }, String(tap.properties.name));
+        });
       }).catch(() => { say.hidden = false; say.textContent = tr("The map couldn't load. Check your connection and try again."); });
     };
     toneSheet(tone, o.move ? "Move on map" : "Where was it?", body, null, { fill: true, stack: true });
-    if (storedSettings().mapOk === true) return openPicker();
+    if (storedSettings().mapBy === "openfreemap") return openPicker();
     body.append(h("section", { class: "card map-ask" }, h("span", { class: "place-ico" }, icon("globe", "ico sm")),
       h("strong", null, "Pick the place on a real map"),
-      h("p", { class: "hint" }, "The map pictures come from OpenStreetMap. It can see your internet address and the area you look at, but never your amounts or the names of your places."),
-      h("button", { type: "button", class: "btn", on: { click: () => { saveSettings({ mapOk: true }); openPicker(); } } }, "Show the map")));
+      h("p", { class: "hint" }, "The map comes from OpenFreeMap. It can see your internet address and the area you look at, but never your amounts or the names of your places."),
+      h("button", { type: "button", class: "btn", on: { click: () => { saveSettings({ mapBy: "openfreemap" }); openPicker(); } } }, "Show the map")));
   }
   function placesMapView(span) {
-    if (storedSettings().mapOk !== true) return [h("section", { class: "card map-ask" }, h("span", { class: "place-ico", style: { "--c": PLACE_TONE } }, icon("globe", "ico sm")),
+    if (storedSettings().mapBy !== "openfreemap") return [h("section", { class: "card map-ask" }, h("span", { class: "place-ico", style: { "--c": PLACE_TONE } }, icon("globe", "ico sm")),
       h("strong", null, "See your places on a real map"),
-      h("p", { class: "hint" }, "The map pictures come from OpenStreetMap. It can see your internet address and the area you look at, but never your amounts or the names of your places."),
-      h("button", { type: "button", class: "btn", on: { click: () => { saveSettings({ mapOk: true }); placesSheet(span, "map"); } } }, "Show the map"))];
+      h("p", { class: "hint" }, "The map comes from OpenFreeMap. It can see your internet address and the area you look at, but never your amounts or the names of your places."),
+      h("button", { type: "button", class: "btn", on: { click: () => { saveSettings({ mapBy: "openfreemap" }); placesSheet(span, "map"); } } }, "Show the map"))];
     const spots = placeSpots(span === "month" ? thisMonth() : null);
     if (!spots.length) return [h("p", { class: "empty" }, "No places this month.")];
     const pick = h("div", { class: "map-pick", "aria-live": "polite" }, h("p", { class: "hint center" }, "Tap a spot to see what you spent there."));
