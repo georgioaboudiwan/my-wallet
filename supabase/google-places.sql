@@ -20,7 +20,7 @@ create table if not exists public.google_user (
 );
 
 create table if not exists public.place_spots (
-  gid text primary key check (gid ~ '^[A-Za-z0-9_-]{10,300}$'),
+  gid text primary key check (gid ~ '^[A-Za-z0-9_-]+$' and length(gid) between 10 and 300),
   lat double precision not null,
   lng double precision not null,
   at timestamptz not null default now()
