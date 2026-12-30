@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.151.2";
+  const VERSION = "3.152.0";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -555,12 +555,34 @@
   const subCount = c => { const n = subsOf(c).length; return n ? `${n} ${n === 1 ? "subcategory" : "subcategories"}` : null; };
   const withSub = (name, x) => { const o = subOf(x); return o ? `${tr(name)} · ${o.name}` : name; };
   const LOC_NAME = 40;
+  const GID_RE = /^[A-Za-z0-9_-]{10,300}$/;
   const cleanLoc = v => {
-    if (!v || typeof v !== "object" || typeof v.lat !== "number" || typeof v.lng !== "number") return null;
-    if (!(Math.abs(v.lat) <= 90) || !(Math.abs(v.lng) <= 180)) return null;
+    if (!v || typeof v !== "object") return null;
     const name = typeof v.name === "string" ? v.name.trim().replace(/\s+/g, " ").slice(0, LOC_NAME) : "";
+    if (typeof v.gid === "string" && GID_RE.test(v.gid)) return { gid: v.gid, name: name || null };
+    if (typeof v.lat !== "number" || typeof v.lng !== "number") return null;
+    if (!(Math.abs(v.lat) <= 90) || !(Math.abs(v.lng) <= 180)) return null;
     return { lat: Math.round(v.lat * 1e5) / 1e5, lng: Math.round(v.lng * 1e5) / 1e5, name: name || null };
   };
+  const GOO = { on: null, job: null, spots: new Map() };
+  const askGoogle = async body => {
+    const { data, error } = await sb.functions.invoke("places", { body });
+    if (error || !data) throw new Error("places");
+    return data;
+  };
+  const googleOn = () => {
+    if (GOO.on !== null) return Promise.resolve(GOO.on);
+    return GOO.job || (GOO.job = askGoogle({ action: "status" }).then(d => GOO.on = d.on === true, () => false).finally(() => { GOO.job = null; }));
+  };
+  const spotOf = l => !l ? null : l.gid ? GOO.spots.get(l.gid) || null : l;
+  async function needSpots(session) {
+    const ids = [...new Set(rows("transactions").map(t => t.loc && t.loc.gid).filter(id => id && !GOO.spots.has(id)))];
+    for (let i = 0; i < ids.length && i < 200; i += 20) {
+      const d = await askGoogle({ action: "spots", ids: ids.slice(i, i + 20), session });
+      for (const [id, p] of Object.entries(d.spots || {})) if (p && Number.isFinite(p.lat) && Number.isFinite(p.lng)) GOO.spots.set(id, { lat: p.lat, lng: p.lng });
+      if (d.limited) break;
+    }
+  }
   const locCats = () => { const v = storedSettings().locCats; return new Set(Array.isArray(v) ? v : []); };
   const locOn = catId => !!catId && locCats().has(catId);
   const setLocCat = (catId, on) => {
@@ -583,13 +605,15 @@
     }
     return [...seen.values()];
   };
-  const nearestPlaces = l => knownPlaces().map(o => ({ o, d: metersApart(l, o) })).sort((a, b) => a.d - b.d);
+  const nearestPlaces = l => knownPlaces().filter(spotOf).map(o => ({ o, d: metersApart(l, spotOf(o)) })).sort((a, b) => a.d - b.d);
   const locError = e => e && e.code === 1 ? "Location is blocked. Allow it for this app in your phone's settings." : "Couldn't find where you are. Try again.";
   const getHere = () => new Promise((resolve, reject) => {
     if (!("geolocation" in navigator)) return reject({ code: 2 });
-    navigator.geolocation.getCurrentPosition(p => {
+    const known = Promise.race([needSpots().catch(() => { }), new Promise(done => setTimeout(done, 2000))]);
+    navigator.geolocation.getCurrentPosition(async p => {
       const l = cleanLoc({ lat: p.coords.latitude, lng: p.coords.longitude });
       if (!l) return reject({ code: 2 });
+      await known;
       const near = nearestPlaces(l)[0];
       if (near && near.d <= Math.min(150, Math.max(80, Number(p.coords.accuracy) || 0))) l.name = near.o.name;
       resolve(l);
@@ -4455,6 +4479,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.152.0", items: [
+      ["", "Google Maps for places, free limit only", "Google Maps runs in gmap.html inside a sandboxed frame, so Google's script can't read the app, its keys or its storage. The places edge function holds the server key, checks the user, and counts every call in google_total: 200 map opens, 200 searches and 200 place lookups a day and 5,000 of each a month, half of Google's free monthly amount. At the limit, or if Google fails, the OpenFreeMap map and the Lebanon list take over. Entries keep only Google's place id and the name the user gave; positions are kept on the server for 28 days at most (place_spots). google_setup.audience is admin until it is opened to all."]
+    ] },
     { v: "3.151.2", items: [
       ["", "Add currency no longer overlaps the hours of work", "On the Add screen, the Add LBP button sat on top of the work chip because .preview has a negative top margin. The button and the chip now share one row; with two amounts, the chip and the total do."]
     ] },
@@ -7526,14 +7553,14 @@
   const visitText = n => `${n} ${tr(n === 1 ? "visit" : "visits")}`;
   const placeColor = p => p.cat ? p.cat.color : PLACE_TONE;
   const unnamedPlaces = () => rows("transactions").filter(x => x.kind === "expense" && x.loc && !placeKey(x)).sort(byRecent);
-  function placeSpots(month) {
+  function placeSpots(month, google = true) {
     const spots = [];
     for (const x of rows("transactions").sort(byRecent)) {
-      const l = x.kind === "expense" ? cleanLoc(x.loc) : null;
-      if (!l || (month && monthOf(x.occurred_on) !== month)) continue;
+      const loc = x.kind === "expense" ? cleanLoc(x.loc) : null, l = spotOf(loc);
+      if (!l || (!google && loc.gid) || (month && monthOf(x.occurred_on) !== month)) continue;
       const key = placeKey(x);
       let p = spots.find(o => o.key === key && metersApart(o, l) < (key ? 300 : 80));
-      if (!p) spots.push(p = { key, name: l.name, lat: l.lat, lng: l.lng, total: 0, days: new Set(), first: x, cat: cat(x.category_id) || null });
+      if (!p) spots.push(p = { key, name: loc.name, lat: l.lat, lng: l.lng, total: 0, days: new Set(), first: x, cat: cat(x.category_id) || null });
       p.total += txMain(x);
       p.days.add(x.occurred_on);
     }
@@ -7611,6 +7638,65 @@
     setTimeout(() => { if (box.isConnected) map.resize(); }, 450);
     return { M, map };
   }
+  async function openGoogle(box, say, opts) {
+    const d = await askGoogle({ action: "start" });
+    if (!d.on || !box.isConnected) return null;
+    const hooks = {}, wire = new MessageChannel(), fire = (k, v) => (hooks[k] || []).forEach(fn => fn(v));
+    const frame = h("iframe", { class: "map-stage", src: "gmap.html", title: "Map", sandbox: "allow-scripts allow-popups allow-popups-to-escape-sandbox", referrerpolicy: "strict-origin-when-cross-origin" });
+    let at = null;
+    const map = {
+      google: true,
+      getCenter: () => ({ lat: at.lat, lng: at.lng, wrap() { return this; } }),
+      getZoom: () => at.zoom,
+      setZoom: zoom => wire.port1.postMessage({ t: "zoom", zoom }),
+      jumpTo: ({ center, zoom }) => { at = { lat: center[1], lng: center[0], zoom }; wire.port1.postMessage({ t: "go", ...at }); },
+      on: (k, fn) => { (hooks[k] = hooks[k] || []).push(fn); }
+    };
+    box.classList.add("goo");
+    const ready = new Promise((resolve, reject) => {
+      const late = setTimeout(reject, 15000);
+      wire.port1.onmessage = ({ data: m }) => {
+        if (!m) return;
+        if (m.t === "fail") { clearTimeout(late); GOO.on = false; reject(new Error("map")); fire("fail"); return; }
+        if (m.t === "ready" || m.t === "idle") {
+          if (![m.lat, m.lng, m.zoom].every(Number.isFinite)) return;
+          at = { lat: m.lat, lng: m.lng, zoom: m.zoom };
+          if (m.t === "ready") { clearTimeout(late); resolve(); } else fire("moveend");
+        } else if (m.t === "move") fire("movestart");
+        else if (m.t === "tap") fire("tap");
+        else if (m.t === "poi" && GID_RE.test(String(m.gid)) && cleanLoc({ lat: m.lat, lng: m.lng })) fire("poi", { gid: m.gid, lat: m.lat, lng: m.lng });
+        else if (m.t === "spot") fire("spot", m.i);
+      };
+    });
+    frame.addEventListener("load", () => frame.contentWindow.postMessage({ t: "init", key: d.key, lang: LANG, ...opts }, "*", [wire.port2]), { once: true });
+    box.prepend(frame);
+    try { await ready; } catch (e) { GOO.on = false; frame.remove(); box.classList.remove("goo"); throw e; }
+    say.hidden = true;
+    return { map };
+  }
+  const mapAsk = (title, google, show) => h("section", { class: "card map-ask" }, h("span", { class: "place-ico", style: { "--c": PLACE_TONE } }, icon("globe", "ico sm")),
+    h("strong", null, title),
+    h("p", { class: "hint" }, google ? "The map and search come from Google Maps. Google gets your internet address, the area you look at and what you search, but never your amounts or your account. If the free limit is reached, a simpler map from OpenFreeMap is used until the next day." : "The map comes from OpenFreeMap. It can see your internet address and the area you look at, but never your amounts or the names of your places."),
+    h("button", { type: "button", class: "btn", on: { click: () => { saveSettings({ mapBy: google ? "google" : "openfreemap" }); show(google); } } }, "Show the map"),
+    google ? h("button", { type: "button", class: "link-btn", on: { click: () => { saveSettings({ mapBy: "simple" }); show(false); } } }, "Use the simpler map") : null);
+  async function chooseMap(box, title, show) {
+    const by = storedSettings().mapBy;
+    if (by === "simple") return show(false);
+    box.replaceChildren(h("p", { class: "hint center", role: "status" }, "Loading the map…"));
+    const google = await googleOn();
+    if (!box.isConnected) return;
+    if (by === "google" || (by === "openfreemap" && !google)) return show(google);
+    box.replaceChildren(mapAsk(title, google, show));
+  }
+  function googleSpotsMap(spots, onPick) {
+    const say = h("p", { class: "map-say", role: "status" }, "Loading the map…");
+    const box = h("div", { class: "place-map" }, say), max = spots[0].total || 1;
+    const list = spots.map(p => {
+      const ic = p.cat ? catIconName(p.cat) : "pin";
+      return { lat: p.lat, lng: p.lng, size: Math.round(34 + 24 * Math.sqrt(Math.max(0, p.total) / max)), color: p.cat ? p.cat.color : PLACE_TONE, path: ic ? ICONS[ic] : null, letter: p.cat ? p.cat.name.charAt(0).toUpperCase() : "", name: p.name || "", label: p.name || tr("Without a name") };
+    });
+    return { box, job: openGoogle(box, say, { center: { lat: spots[0].lat, lng: spots[0].lng }, zoom: 14.5, spots: list }).then(on => { if (on) on.map.on("spot", i => { if (spots[i]) onPick(spots[i]); }); return on; }) };
+  }
   function placeMap(spots, onPick) {
     const say = h("p", { class: "map-say", role: "status" }, "Loading the map…");
     const box = h("div", { class: "place-map" }, say);
@@ -7681,11 +7767,13 @@
   }
   function pickPlaceSheet(o) {
     const tone = o.color || PLACE_TONE, body = h("div", { class: "form loc-pick", style: { "--c": tone } });
-    const openPicker = () => {
-      const from = o.loc || knownPlaces()[0] || null;
+    const openPicker = google => {
+      const from = spotOf(o.loc) || spotOf(knownPlaces().find(spotOf)) || null;
       const home = from || (/Beirut/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || "") ? { lat: 33.89, lng: 35.56 } : { lat: 25, lng: 15 });
-      const zoom = o.loc ? 16 : from ? 14 : home.lat === 25 ? 1 : 10;
-      let map = null, begin = null, got = null, typed = !!(o.loc && o.loc.name && !o.auto), chosen = !!o.loc, asked = 0;
+      const zoom = spotOf(o.loc) ? 16 : from ? 14 : home.lat === 25 ? 1 : 10;
+      let map = null, begin = null, got = null, typed = !!(o.loc && o.loc.name && !o.auto), chosen = !!spotOf(o.loc), asked = 0;
+      let picked = o.loc && o.loc.gid && spotOf(o.loc) ? { gid: o.loc.gid, ...spotOf(o.loc) } : null, session = crypto.randomUUID();
+      const atPicked = l => !!picked && metersApart(picked, l) <= 25;
       const err = h("p", { class: "form-err", role: "alert" });
       const say = h("p", { class: "map-say", role: "status" }, "Loading the map…");
       const box = h("div", { class: "place-map" }, say);
@@ -7708,11 +7796,45 @@
         found.hidden = true;
         err.textContent = "";
         chosen = true;
-        if (label) { got = { lat: l.lat, lng: l.lng, name: label.slice(0, LOC_NAME) }; if (name) { name.value = got.name; typed = true; } }
+        const again = !!picked;
+        picked = l.gid ? { gid: l.gid, lat: l.lat, lng: l.lng } : null;
+        if (l.gid) {
+          GOO.spots.set(l.gid, { lat: l.lat, lng: l.lng });
+          const same = knownPlaces().find(k => k.gid === l.gid);
+          if (name && (same || !typed || label || again)) { name.value = same ? same.name : label || ""; typed = !!name.value; }
+        } else if (label) { got = { lat: l.lat, lng: l.lng, name: label.slice(0, LOC_NAME) }; if (name) { name.value = got.name; typed = true; } }
         map.jumpTo({ center: [l.lng, l.lat], zoom: Math.max(16.5, map.getZoom()) });
       };
       const farText = m => m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${m < 9950 ? (m / 1000).toFixed(1) : Math.round(m / 1000)} km`;
       const hit = (label, area, color, ic, fn) => h("button", { type: "button", on: { click: fn } }, h("i", { style: { background: color } }, icon(ic, "ico sm")), h("span", null, h("strong", null, document.createTextNode(label)), area ? h("small", null, document.createTextNode(area)) : null));
+      const ownWords = (q, title) => {
+        const has = new Set(fold(title).split(" "));
+        const words = q.trim().split(/\s+/);
+        return words.every(w => has.has(fold(w))) ? words.map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : "";
+      };
+      const openGid = async (p, q) => {
+        const turn = ++asked;
+        tell("Opening the place…");
+        let d = null;
+        try { d = GOO.spots.has(p.gid) ? { spots: { [p.gid]: GOO.spots.get(p.gid) } } : await askGoogle({ action: "spots", ids: [p.gid], session }); } catch { d = null; }
+        session = crypto.randomUUID();
+        if (turn !== asked || !box.isConnected) return;
+        const at = d && d.spots && d.spots[p.gid];
+        if (!at) return tell("Couldn't open this place. You can still move the map.");
+        goTo({ gid: p.gid, lat: at.lat, lng: at.lng }, ownWords(q, p.title));
+      };
+      const searchGoogle = async () => {
+        const q = query.value.trim(), turn = ++asked;
+        if (q.length < 3) { found.hidden = true; return; }
+        let d = null;
+        try { d = await askGoogle({ action: "search", q, lang: LANG, session, ...(map && map.getZoom() > 5 ? { at: centre() } : null) }); } catch { d = null; }
+        if (turn !== asked || !box.isConnected) return;
+        if (!d || d.limited) { google = false; loadShops().then(() => { if (box.isConnected) searchNear(); }, () => tell("Search isn't available right now. You can still move the map.")); return; }
+        if (!d.places.length) return tell("Nothing found. Try the street or area, then move the map.");
+        found.hidden = false;
+        found.scrollTop = 0;
+        found.replaceChildren(...d.places.map(p => hit(p.title, [p.area, Number.isFinite(p.far) ? farText(p.far) : null].filter(Boolean).map(v => `\u2068${v}\u2069`).join(" · "), tone, "pin", () => openGid(p, q))), h("p", { class: "goo-by", translate: "no" }, "Google Maps"));
+      };
       const wider = () => h("button", { type: "button", class: "loc-wide", on: { click: searchWide } }, icon("globe", "ico sm"), h("span", null, h("strong", null, "Search streets and other countries"), h("small", null, "Uses Photon. It sees your words, your internet address and roughly where the map is.")));
       const searchNear = () => {
         const q = query.value.trim();
@@ -7726,7 +7848,8 @@
       let typing = 0;
       const query = h("input", { id: "f-placeq", type: "search", class: "note-input", maxlength: "80", autocomplete: "off", enterkeyhint: "search", placeholder: "Search a shop or place", "aria-label": "Search a shop or place", on: { input: () => {
         clearTimeout(typing);
-        if (!query.value.trim()) { asked++; found.hidden = true; } else if (SHOPS.all) typing = setTimeout(searchNear, 140);
+        if (!query.value.trim()) { asked++; found.hidden = true; } else if (google) typing = setTimeout(searchGoogle, 450);
+        else if (SHOPS.all) typing = setTimeout(searchNear, 140);
       } } });
       const tell = text => { found.hidden = false; found.replaceChildren(h("p", null, text)); };
       async function searchWide() {
@@ -7746,6 +7869,7 @@
       const search = h("form", { class: "loc-search", novalidate: true, on: { submit: e => {
         e.preventDefault();
         clearTimeout(typing);
+        if (google) { query.blur(); return searchGoogle(); }
         if (!SHOPS.all) return found.hidden || !found.querySelector(".loc-wide") ? (query.value.trim().length < 2 ? query.focus() : (found.hidden = false, found.replaceChildren(wider()))) : searchWide();
         searchNear();
         query.blur();
@@ -7755,27 +7879,36 @@
         const l = centre();
         if (!chosen && metersApart(begin, l) < 5) { err.textContent = tr("Move the map to the right spot first."); return; }
         if (map.getZoom() < 13) { err.textContent = tr("Zoom in to the exact spot, then save."); map.setZoom(15); return; }
+        const own = atPicked(l) ? { gid: picked.gid } : l;
+        if (own.gid && name && !name.value.trim()) { err.textContent = tr("Give the place a name."); name.focus(); return; }
         closeSheet();
-        o.onSave(cleanLoc({ ...l, name: name ? name.value : o.loc && o.loc.name }));
+        o.onSave(cleanLoc({ ...own, name: name ? name.value : o.loc && o.loc.name }));
       } } }, o.move ? "Move it here" : "Use this place");
       body.replaceChildren(...[search,
         o.note ? h("p", { class: "hint" }, o.note) : null, wrap,
         name ? h("div", { class: "tx-subnew" }, icon("pin", "ico sm"), name) : null, err, use].filter(Boolean));
-      openMap(box, say, { center: [home.lng, home.lat], zoom, touchZoomRotate: { around: "center" }, scrollZoom: { around: "center" }, doubleClickZoom: false }).then(on => {
+      const simple = () => { google = false; return openMap(box, say, { center: [home.lng, home.lat], zoom, touchZoomRotate: { around: "center" }, scrollZoom: { around: "center" }, doubleClickZoom: false }); };
+      (google ? openGoogle(box, say, { center: { lat: home.lat, lng: home.lng }, zoom, pick: true }).then(on => on || (box.isConnected ? simple() : null), simple) : simple()).then(on => {
         if (!on) return;
         map = on.map;
         begin = centre();
         map.on("movestart", () => pin.classList.add("up"));
         map.on("moveend", () => {
           pin.classList.remove("up");
-          paintShops();
+          if (!map.google) paintShops();
           if (!name) return;
           const l = centre();
           if (got && name.value === got.name && metersApart(got, l) > 150) { got = null; typed = false; }
-          if (typed) return;
+          if (typed || atPicked(l)) return;
           const near = nearestPlaces(l)[0];
           name.value = near && near.d <= 80 && (chosen || metersApart(begin, l) >= 5) ? near.o.name : "";
         });
+        if (map.google) {
+          map.on("tap", () => { found.hidden = true; });
+          map.on("poi", p => goTo(p));
+          map.on("fail", () => { if (box.isConnected) openPicker(false); });
+          return;
+        }
         const paintShops = () => {
           const at = map.getSource("shops");
           if (!inShops(centre())) return;
@@ -7800,24 +7933,32 @@
       }).catch(() => { say.hidden = false; say.textContent = tr("The map couldn't load. Check your connection and try again."); });
     };
     toneSheet(tone, o.move ? "Move on map" : "Where was it?", body, null, { fill: true, stack: true });
-    if (storedSettings().mapBy === "openfreemap") return openPicker();
-    body.append(h("section", { class: "card map-ask" }, h("span", { class: "place-ico" }, icon("globe", "ico sm")),
-      h("strong", null, "Pick the place on a real map"),
-      h("p", { class: "hint" }, "The map comes from OpenFreeMap. It can see your internet address and the area you look at, but never your amounts or the names of your places."),
-      h("button", { type: "button", class: "btn", on: { click: () => { saveSettings({ mapBy: "openfreemap" }); openPicker(); } } }, "Show the map")));
+    chooseMap(body, "Pick the place on a real map", async google => {
+      if (google && o.loc && o.loc.gid) { try { await needSpots(); } catch { } if (!body.isConnected) return; }
+      openPicker(google);
+    });
   }
   function placesMapView(span) {
-    if (storedSettings().mapBy !== "openfreemap") return [h("section", { class: "card map-ask" }, h("span", { class: "place-ico", style: { "--c": PLACE_TONE } }, icon("globe", "ico sm")),
-      h("strong", null, "See your places on a real map"),
-      h("p", { class: "hint" }, "The map comes from OpenFreeMap. It can see your internet address and the area you look at, but never your amounts or the names of your places."),
-      h("button", { type: "button", class: "btn", on: { click: () => { saveSettings({ mapBy: "openfreemap" }); placesSheet(span, "map"); } } }, "Show the map"))];
-    const spots = placeSpots(span === "month" ? thisMonth() : null);
-    if (!spots.length) return [h("p", { class: "empty" }, "No places this month.")];
+    const out = h("div", { class: "places-map" });
     const pick = h("div", { class: "map-pick", "aria-live": "polite" }, h("p", { class: "hint center" }, "Tap a spot to see what you spent there."));
-    return [placeMap(spots, p => pick.replaceChildren(h("button", { type: "button", class: "place-card", style: { "--c": p.cat ? p.cat.color : PLACE_TONE }, on: { click: () => p.key ? placeSheet(p.key, span, "map") : txnSheet(p.first) } },
+    const choose = p => pick.replaceChildren(h("button", { type: "button", class: "place-card", style: { "--c": p.cat ? p.cat.color : PLACE_TONE }, on: { click: () => p.key ? placeSheet(p.key, span, "map") : txnSheet(p.first) } },
       h("span", { class: "place-ico" }, p.cat ? catGlyph(p.cat, "ico sm") : icon("pin", "ico sm")),
       h("span", { class: "place-main" }, h("strong", null, p.name ? document.createTextNode(p.name) : "Without a name"), h("small", { class: "num" }, visitText(p.days.size))),
-      h("b", { class: "num" }, money(p.total, { whole: true }))))), pick];
+      h("b", { class: "num" }, money(p.total, { whole: true }))));
+    const month = span === "month" ? thisMonth() : null;
+    const show = async google => {
+      if (google) { try { await needSpots(); } catch { } if (!out.isConnected) return; }
+      const all = placeSpots(month), spots = google ? all : placeSpots(month, false);
+      const away = rows("transactions").some(x => x.kind === "expense" && x.loc && x.loc.gid && (!month || monthOf(x.occurred_on) === month) && (!google || !spotOf(x.loc)));
+      const note = away ? h("p", { class: "hint center" }, "Some places come from Google and can't show right now. They are all in the list.") : null;
+      if (!spots.length) return out.replaceChildren(note || h("p", { class: "empty" }, "No places this month."));
+      if (!google) return out.replaceChildren(...[placeMap(spots, choose), pick, note].filter(Boolean));
+      const view = googleSpotsMap(spots, choose);
+      out.replaceChildren(...[view.box, pick, note].filter(Boolean));
+      view.job.then(on => { if (!on && out.isConnected) show(false); else if (on) on.map.on("fail", () => { if (out.isConnected) show(false); }); }, () => { if (out.isConnected) show(false); });
+    };
+    setTimeout(() => chooseMap(out, "See your places on a real map", show));
+    return out;
   }
   function placesTile() {
     const list = placeStats(), blank = unnamedPlaces().length;
@@ -7856,7 +7997,7 @@
       h("button", { type: "button", class: "btn alt", on: { click: () => {
         const at = cleanLoc(p.list[0].loc), many = placeSpots().filter(o => o.key === key).length > 1;
         pickPlaceSheet({ loc: at, move: true, color: placeColor(p), glyph: p.cat ? catGlyph(p.cat, "ico sm") : null, note: many ? "This place is on more than one spot. Moving it puts all its entries together." : null, onSave: to => {
-          relabel(l => ({ ...l, lat: to.lat, lng: to.lng }));
+          relabel(l => ({ ...to, name: l.name }));
           placeSheet(key, span, view);
           toast("Place moved.");
         } });
@@ -12044,7 +12185,7 @@
             who(!fp, h("i", null, icon("user", "ico sm")), "No one", () => setFrom(null)),
             list.map(p => { const n = loanNet(p), b = who(!!fp && fp.id === p.id, withPhoto(h("i", null, pMark(p)), p), document.createTextNode(p.name), () => setFrom(p), pColor(p, all.indexOf(p))); if (n > 0.004) b.append(h("small", { class: "num" }, fmt(n, p.currency, { whole: true }))); return b; })));
       } else if (panel === "loc" && locShow()) {
-        const places = (f.loc ? nearestPlaces(f.loc).map(k => k.o) : knownPlaces()).filter(o => !f.loc || !f.loc.name || o.name.toLowerCase() !== f.loc.name.toLowerCase()).slice(0, 12);
+        const places = (spotOf(f.loc) ? [...nearestPlaces(spotOf(f.loc)).map(k => k.o), ...knownPlaces().filter(k => !spotOf(k))] : knownPlaces()).filter(o => !f.loc || !f.loc.name || o.name.toLowerCase() !== f.loc.name.toLowerCase()).slice(0, 12);
         const setLoc = l => { locJob = null; locFail = null; locAuto = false; f.loc = l; f.locOff = !l; draw(); };
         panelEl = h("div", { class: "chg for-p loc-p", style: { "--c": cat(f.category) ? cat(f.category).color : "#3b74d0" } },
           h("div", { class: "chg-head" }, h("strong", null, "Where was it?"), h("button", { type: "button", class: "tx-all-x", "aria-label": "Close", on: { click: () => open("loc") } }, icon("close", "ico sm"))),

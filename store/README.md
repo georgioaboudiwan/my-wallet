@@ -343,6 +343,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.151.0 | One expense paid in two currencies, from two accounts | Consider "pay part in dollars, part in lira" in the description; refresh the Add screenshot. No new data type, privacy policy unchanged |
 | 3.151.1 | Gio adds an expense paid in two currencies from one sentence | No listing change; no new data sent |
 | 3.151.2 | Fix: the Add currency button no longer overlaps the hours of work | No listing change |
+| 3.152.0 | Google Maps for the map and place search, up to the free limit, then the simpler map | Privacy policy and terms updated (Google receives the internet address, map area and search words). Data safety: no new data type. The website key only works on the app's web address: the store package loads the same address, so check the map there. The free limit is shared by all users: raise it or pay before a wide launch |
 
 ## Save for the native app
 
