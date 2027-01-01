@@ -38,14 +38,34 @@ const yahoo = async (path: string) => {
   catch { return await get(`https://query2.finance.yahoo.com${path}`); }
 };
 
+const lastBar = (r: any) => {
+  const ts = r?.timestamp || [], cl = r?.indicators?.quote?.[0]?.close || [];
+  for (let i = ts.length - 1; i >= 0; i--) if (Number(cl[i]) > 0) return { t: Number(ts[i]), price: Number(cl[i]) };
+  return null;
+};
+
 async function stock(sym: string): Promise<Quote | null> {
-  const d = await yahoo(`/v8/finance/chart/${encodeURIComponent(sym)}?range=5d&interval=1d`);
-  const m = d?.chart?.result?.[0]?.meta;
-  let price = Number(m?.regularMarketPrice);
-  if (!(price > 0)) return null;
-  const prev = Number(m?.chartPreviousClose ?? m?.previousClose);
+  const path = `/v8/finance/chart/${encodeURIComponent(sym)}?range=5d`;
+  const [d, x] = await Promise.all([yahoo(`${path}&interval=1d`), yahoo(`${path}&interval=15m&includePrePost=true`).catch(() => null)]);
+  const res = d?.chart?.result?.[0];
+  const m = res?.meta;
+  const close = Number(m?.regularMarketPrice);
+  if (!(close > 0)) return null;
+  const zone = String(m.exchangeTimezoneName || "America/New_York");
+  const dayOf = (sec: number) => new Date(sec * 1000).toLocaleDateString("en-CA", { timeZone: zone });
+  let price = close, at = Number(m.regularMarketTime) || 0;
+  const ext = lastBar(x?.chart?.result?.[0]);
+  if (ext && ext.t >= at && Math.abs(ext.price / close - 1) < 0.25) { price = ext.price; at = ext.t; }
+  const today = dayOf(Date.now() / 1000);
+  let chg: number | null = 0;
+  if (at && dayOf(at) === today) {
+    const ts: number[] = res.timestamp || [], cl = res.indicators?.quote?.[0]?.close || [];
+    let prev = 0;
+    for (let i = 0; i < ts.length; i++) if (Number(cl[i]) > 0 && dayOf(ts[i]) < today) prev = Number(cl[i]);
+    chg = prev > 0 ? (price - prev) / prev * 100 : null;
+  }
   let fx = 1;
-  const raw = String(m?.currency || "USD");
+  const raw = String(m.currency || "USD");
   const pence = raw === "GBp" || raw === "GBX";
   if (pence) price = price / 100;
   const base = pence ? "GBP" : raw.toUpperCase();
@@ -54,7 +74,7 @@ async function stock(sym: string): Promise<Quote | null> {
     fx = Number(r?.chart?.result?.[0]?.meta?.regularMarketPrice) || 0;
     if (!(fx > 0)) return null;
   }
-  return { usd: price * fx, chg: prev > 0 ? ((Number(m.regularMarketPrice) - prev) / prev) * 100 : null };
+  return { usd: price * fx, chg };
 }
 
 Deno.serve(async req => {

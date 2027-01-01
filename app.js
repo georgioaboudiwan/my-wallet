@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.152.0";
+  const VERSION = "3.152.1";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -4479,6 +4479,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.152.1", items: [
+      ["", "Today's change on stocks is one day, not a week", "The prices function asked Yahoo for 5 days and used chartPreviousClose, which is the close before those 5 days. It now compares with the last close before today and gives 0 when the market has not traded today. Stock prices also use the latest before-hours or after-hours trade, closer to what a broker shows."]
+    ] },
     { v: "3.152.0", items: [
       ["", "Google Maps for places, free limit only", "Google Maps runs in gmap.html inside a sandboxed frame, so Google's script can't read the app, its keys or its storage. The places edge function holds the server key, checks the user, and counts every call in google_total: 200 map opens, 200 searches and 200 place lookups a day and 5,000 of each a month, half of Google's free monthly amount. At the limit, or if Google fails, the OpenFreeMap map and the Lebanon list take over. Entries keep only Google's place id and the name the user gave; positions are kept on the server for 28 days at most (place_spots). google_setup.audience is admin until it is opened to all."]
     ] },
