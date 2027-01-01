@@ -76,11 +76,12 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.153.0";
+  const VERSION = "3.154.0";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
     home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
+    filter: "M4 7h16M7 12h10M10 17h4",
     list: "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01",
     grid: "M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z",
     chart: "M3 3v18h18M7 15l4-4 3 3 6-6",
@@ -1962,10 +1963,10 @@
       if (!stack) return;
       if (bandWatch && bandEl !== stack) { if (bandEl) bandWatch.unobserve(bandEl); bandWatch.observe(stack); bandEl = stack; }
       const acts = stack.querySelector(":scope > .aura-wrap > .aura-acts");
-      const full = acts || stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .sx-tabs, :scope > .pl-hero, :scope > .nh-hero, :scope > .ins-sum");
+      const full = acts || stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .sx-tabs, :scope > .pl-hero, :scope > .nh-hero, :scope > .ins-sum, :scope > .act-head");
       const a = stack.firstElementChild, b = a && a.nextElementSibling;
       const top = el => { let t = 0; for (let n = el; n; n = n.offsetParent) t += n.offsetTop; return t; };
-      const bottom = acts ? top(acts) + 44 : full ? top(full) + full.offsetHeight + 22 : b && b.matches(".card, section") ? top(b) + 44 : b ? top(b) + b.offsetHeight + 30 : a ? top(a) + a.offsetHeight + 30 : 0;
+      const bottom = acts ? top(acts) + 44 : full ? top(full) + full.offsetHeight + (full.matches(".act-head") ? 8 : 22) : b && b.matches(".card, section") ? top(b) + 44 : b ? top(b) + b.offsetHeight + 30 : a ? top(a) + a.offsetHeight + 30 : 0;
       document.body.style.setProperty("--band", `${Math.max(0, Math.round(bottom))}px`);
     });
   }
@@ -4401,7 +4402,7 @@
     ],
     activity: [
       [".search", "Search", "Find any entry by its note, category or amount."],
-      ["main .chips", "Filters", "Show only expenses, income or transfers."],
+      [".act-filter", "Filters", "Choose dates, categories, people or amounts. The total of what you picked shows under the search."],
       ["main .card.day", "Your entries", "Grouped by day. Tap an entry to edit it, change its category or delete it."]
     ],
     insights: [
@@ -4530,6 +4531,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.154.0", items: [
+      ["", "How the Activity filters work", "S.filter also holds when, from, to, cats, subs, person, min, max and sort. Links from other screens replace the whole object, so old filters never stay on. This month and Last month use monthStart() and monthEnd(), so they follow the paycheck periods. Totals and the amount range use txMain(), in the main currency at the rate saved with the entry. Filters stay on the phone until the app closes and are not synced. In the assistant guide, prompt.ts describes the new filters."]
+    ] },
     { v: "3.153.0", items: [
       ["", "How the week is counted", "weekInfo() runs on the phone, Monday to Sunday. Everyday spending leaves out expenses worth 75 USD or more, family support, categories in a savings group and loans. settings.weekTarget is the user's own target; without it, the target follows the spending part of the plan, minus family support. When money outside savings accounts, minus bills due, can't cover the target until the next payday, that week's target is lowered. Gio gets the same numbers in its context; the assistant function did not change."]
     ] },
@@ -5180,6 +5184,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.154.0", items: [
+      ["filter", "Filter your activity", "In Activity, tap the button next to the search to choose dates, categories, accounts, people or amounts. You see the total of what you picked, and you can put the biggest first."]
+    ] },
     { v: "3.153.0", items: [
       ["cal", "Your week at a glance", "Home now shows what you spent this week and what is left. Tap This week to compare with your other weeks, see where the money went and set your weekly target."]
     ] },
@@ -7230,46 +7237,143 @@
     }, () => document.querySelector(`.acard[data-acc="${CSS.escape(from.id)}"]`));
   }
 
-  function accountFilterSheet() {
-    const bal = balances();
-    const pick = id => { closeSheet(); S.filter.account = id; S.limit = 50; render(); window.scrollTo(0, 0); };
-    const list = h("section", { class: "card flush" },
-      h("button", { type: "button", class: "row", on: { click: () => pick(null) } }, h("span", { class: "dot neutral" }, icon("list", "ico sm")), h("span", { class: "row-main" }, h("span", { class: "row-title" }, "All accounts")), !S.filter.account ? icon("check", "ico sm") : null),
-      ...rows("accounts").filter(a => !a.archived).sort(bySort).map(a => h("button", { type: "button", class: "row", on: { click: () => pick(a.id) } },
-        h("span", { class: "dot acc-dot k-" + (KIND_ICON[a.kind] ? a.kind : "cash") }, icon(KIND_ICON[a.kind] || "cash", "ico sm")),
-        h("span", { class: "row-main" }, h("span", { class: "row-title" }, a.name), h("span", { class: "row-sub" }, KIND_LABEL[a.kind] || "")),
-        h("span", { class: "row-end num" }, fmt(bal.get(a.id) || 0, a.currency)))));
-    toneSheet("#7a5cd2", "Show entries from", list);
+  const ACT_KINDS = [["all", "All"], ["expense", "Expenses"], ["income", "Income"], ["transfer", "Transfers"], ["loan", "Loans"]];
+  const ACT_TONE = "#6f52cc";
+  const lastPeriod = () => { const p = payPeriods(); let m = shiftMonth(thisMonth(), -1); while (p && p.gap(m)) m = shiftMonth(m, -1); return m; };
+  const actWhens = () => [["", "Any time"], ["week", "This week"], ["month", "This month"], ["last", payOn() ? "Last period" : "Last month"], ["dates", "Pick dates"]];
+  function actRange(f) {
+    if (f.when === "week") return [weekKey(), addDays(weekKey(), 6)];
+    if (f.when === "month") return [monthStart(thisMonth()), monthEnd(thisMonth())];
+    if (f.when === "last") return [monthStart(lastPeriod()), monthEnd(lastPeriod())];
+    if (f.when !== "dates") return ["", ""];
+    return f.from && f.to && f.from > f.to ? [f.to, f.from] : [f.from || "", f.to || ""];
+  }
+  const actAmounts = f => { const lo = parseAmt(f.min || "") || 0, hi = parseAmt(f.max || "") || 0; return lo && hi && lo > hi ? [hi, lo] : [lo, hi]; };
+  function actClean(f) {
+    return {
+      q: f.q || "", kind: f.kind || "all", account: f.account && acc(f.account) ? f.account : null,
+      when: f.when || "", from: f.from || "", to: f.to || "",
+      cats: (f.cats || []).filter(id => S.data.categories.has(id)), subs: f.subs || [],
+      person: f.person && S.data.people.has(f.person) ? f.person : null,
+      min: f.min || "", max: f.max || "", sort: f.sort || "new"
+    };
+  }
+  function actMatches(f) {
+    const q = f.q.trim().toLowerCase(), [from, to] = actRange(f), [lo, hi] = actAmounts(f);
+    const cats = new Map(f.cats.map(id => [id, new Set(subsOf(cat(id)).map(o => o.id).filter(id2 => f.subs.includes(`${id}/${id2}`)))]));
+    const list = rows("transactions").filter(x => {
+      if (partOf(x)) return false;
+      const second = payOf(x);
+      if (f.kind !== "all" && x.kind !== f.kind && !(f.kind === "loan" && isLoanTx(x))) return false;
+      if (f.account && x.account_id !== f.account && x.to_account_id !== f.account && !(second && second.account_id === f.account)) return false;
+      if (from && x.occurred_on < from || to && x.occurred_on > to) return false;
+      if (cats.size) { const subs = cats.get(x.category_id); if (!subs || subs.size && !subs.has(x.sub)) return false; }
+      if (f.person) { const p = isLoanTx(x) && loanOf(x).p; if (!p || p.id !== f.person) return false; }
+      if (lo || hi) { const v = roundCur(txMain(x), mainCur()); if (lo && v < lo || hi && v > hi) return false; }
+      if (!q) return true;
+      const c = cat(x.category_id), a = acc(x.account_id), b = acc(x.to_account_id);
+      return [x.note, x.loc && x.loc.name, c && c.name, (subOf(x) || {}).name, a && a.name, b && b.name, String(x.amount), second && String(second.amount), second && (acc(second.account_id) || {}).name, isLoanTx(x) ? loanTitle(x) : null].some(v => v && String(v).toLowerCase().includes(q));
+    });
+    return list.sort(f.sort === "big" ? (a, b) => txMain(b) - txMain(a) || byRecent(a, b) : byRecent);
+  }
+  function actChips(f) {
+    const out = [], add = (label, patch) => out.push({ label, patch });
+    if (f.when) {
+      const [from, to] = actRange(f);
+      if (f.when !== "dates") add(tr(actWhens().find(w => w[0] === f.when)[1]), { when: "" });
+      else if (from || to) add(from && to ? `${rowDate(from)} – ${rowDate(to)}` : `${tr(from ? "From" : "Until")} ${rowDate(from || to)}`, { when: "", from: "", to: "" });
+    }
+    if (f.kind !== "all") add(tr(ACT_KINDS.find(k => k[0] === f.kind)[1]), { kind: "all" });
+    for (const id of f.cats) {
+      const c = cat(id), subs = subsOf(c).filter(o => f.subs.includes(`${id}/${o.id}`)).map(o => o.name);
+      add([tr(c.name), subs.join(", ")].filter(Boolean).join(" · "), { cats: f.cats.filter(k => k !== id), subs: f.subs.filter(k => !k.startsWith(id + "/")) });
+    }
+    if (f.account) add(acc(f.account).name, { account: null });
+    if (f.person) add(S.data.people.get(f.person).name, { person: null });
+    const [lo, hi] = actAmounts(f), M = v => money(v, { show: true });
+    if (lo || hi) add(lo && hi ? `${M(lo)} – ${M(hi)}` : lo ? `≥ ${M(lo)}` : `≤ ${M(hi)}`, { min: "", max: "" });
+    if (f.sort === "big") add(tr("Biggest first"), { sort: "new" });
+    return out;
+  }
+  const actSet = patch => { S.filter = { ...actClean(S.filter), ...patch }; S.limit = 50; render(); };
+  const actCount = n => `${n} ${tr(n === 1 ? "entry" : "entries")}`;
+
+  function actSums(list) {
+    const sum = kinds => list.filter(x => kinds.includes(x.kind)).reduce((t, x) => t + txMain(x), 0);
+    const all = [["Spent", sum(["expense"])], ["Income", sum(["income"])], ["Transfers", sum(["transfer"])], ["Invested", sum(["invest"])], ["Loans out", sum(["loan_out"])], ["Loans in", sum(["loan_in"])]].filter(k => k[1] > 0);
+    return h("div", { class: "act-sums" },
+      all.map(([label, v]) => h("span", { class: "act-sum" }, h("small", null, label), h("strong", { class: "num" }, money(v)))),
+      h("span", { class: "act-n num" }, document.createTextNode(actCount(list.length))));
+  }
+
+  function activityFilterSheet() {
+    const f = actClean(S.filter), open = new Set(), FEW = 8;
+    const used = new Map();
+    for (const x of rows("transactions")) {
+      if (partOf(x)) continue;
+      const p = isLoanTx(x) && loanOf(x).p;
+      for (const k of [x.category_id, x.account_id, x.to_account_id, p && p.id]) if (k) used.set(k, (used.get(k) || 0) + 1);
+    }
+    const byUse = (a, b) => (used.get(b.id) || 0) - (used.get(a.id) || 0) || a.name.localeCompare(b.name);
+    const btn = h("button", { type: "button", class: "btn", "aria-live": "polite", on: { click: () => { track("activity", "filter"); closeSheet(); S.filter = actClean(f); S.limit = 50; render(); toTop(); } } });
+    const count = () => { const n = actMatches(f).length; btn.textContent = n ? `${tr("Show")} ${actCount(n)}` : tr("No entries match"); };
+    const body = h("div", { class: "form act-form" });
+    const chip = (label, on, pick, lead, cls = "") => h("button", { type: "button", class: "chip " + cls, "aria-pressed": String(!!on), on: { click: () => { pick(); draw(); } } }, lead || null, label);
+    const part = (ic, title, ...kids) => h("section", { class: "act-part" }, h("h3", null, icon(ic, "ico sm"), title), ...kids);
+    const some = (key, list, isOn, make) => {
+      const shown = open.has(key) || list.length <= FEW + 1 ? list : list.filter((o, i) => i < FEW || isOn(o)), rest = list.length - shown.length;
+      return h("div", { class: "chips wrap" }, shown.map(make), rest ? h("button", { type: "button", class: "chip act-more", on: { click: () => { open.add(key); draw(); } } }, icon("plus", "ico sm"), document.createTextNode(`${rest} ${tr("more")}`)) : null);
+    };
+    const box = (id, label, input) => h("label", { class: "act-in", for: id }, h("small", null, label), input);
+    const dateIn = (id, label, key) => box(id, label, h("input", { id, type: "date", value: f[key], on: { change: e => { f[key] = DATE_RE.test(e.target.value) ? e.target.value : ""; count(); } } }));
+    const amtIn = (id, label, key) => box(id, label, h("input", { id, class: "num", inputmode: "decimal", autocomplete: "off", placeholder: tr("Any"), value: f[key], on: { input: e => { f[key] = e.target.value; count(); } } }));
+    function draw() {
+      const cats = rows("categories").filter(c => f.kind === "all" ? used.has(c.id) || f.cats.includes(c.id) : c.kind === f.kind && (used.has(c.id) || f.cats.includes(c.id))).sort(byUse);
+      const people = rows("people").filter(p => used.has(p.id)).sort(byUse);
+      const accounts = rows("accounts").filter(a => !a.archived || a.id === f.account).sort(bySort);
+      const [from, to] = actRange(f);
+      const next = h("div", { class: "form act-form" },
+        part("cal", "When",
+          h("div", { class: "chips wrap" }, actWhens().map(([k, l]) => chip(l, f.when === k, () => { f.when = k; if (k === "dates" && !f.from && !f.to) { f.from = from || monthStart(thisMonth()); f.to = to || today(); } }))),
+          f.when === "dates" ? h("div", { class: "act-two" }, dateIn("af-from", "From", "from"), dateIn("af-to", "To", "to")) : f.when ? h("p", { class: "act-note" }, `${rowDate(from)} – ${rowDate(to)}`) : null),
+        part("list", "Type", h("div", { class: "chips wrap" }, ACT_KINDS.map(([k, l]) => chip(l, f.kind === k, () => {
+          f.kind = k;
+          if (k !== "all") f.cats = f.cats.filter(id => cat(id).kind === k);
+          f.subs = f.subs.filter(s => f.cats.some(id => s.startsWith(id + "/")));
+          if (k !== "all" && k !== "loan") f.person = null;
+        })))),
+        cats.length && !["transfer", "loan"].includes(f.kind) ? part("tag", "Category",
+          some("cats", cats, c => f.cats.includes(c.id), c => chip(c.name, f.cats.includes(c.id), () => {
+            if (f.cats.includes(c.id)) { f.cats = f.cats.filter(k => k !== c.id); f.subs = f.subs.filter(k => !k.startsWith(c.id + "/")); }
+            else { f.cats = [...f.cats, c.id]; f.person = null; }
+          }, h("span", { class: "act-dot", style: { background: c.color } }, catGlyph(c, "ico sm")), "act-c")),
+          f.cats.map(cat).filter(c => subsOf(c).length).map(c => h("div", { class: "act-subs", style: { "--c": c.color } }, h("small", null, c.name),
+            h("div", { class: "chips wrap" }, subsOf(c).map(o => { const k = `${c.id}/${o.id}`; return chip(o.name, f.subs.includes(k), () => { f.subs = f.subs.includes(k) ? f.subs.filter(x => x !== k) : [...f.subs, k]; }, null, "mini"); }))))) : null,
+        accounts.length > 1 ? part("bank", "Account", some("accs", accounts, a => a.id === f.account, a => chip(a.name, f.account === a.id, () => { f.account = f.account === a.id ? null : a.id; }, icon(KIND_ICON[a.kind] || "cash", "ico sm")))) : null,
+        people.length && ["all", "loan"].includes(f.kind) ? part("people", "Person", some("people", people, p => p.id === f.person, p => chip(p.name, f.person === p.id, () => { f.person = f.person === p.id ? null : p.id; if (f.person) { f.cats = []; f.subs = []; } }))) : null,
+        part("coin", `${tr("Amount")} (${curSymbol(mainCur())})`, h("div", { class: "act-two" }, amtIn("af-min", "At least", "min"), amtIn("af-max", "At most", "max"))),
+        part("swap", "Order", h("div", { class: "chips wrap" }, [["new", "Newest first"], ["big", "Biggest first"]].map(([k, l]) => chip(l, f.sort === k, () => { f.sort = k; })))));
+      if (body.firstChild) morph(body, next); else body.replaceChildren(...next.childNodes);
+      count();
+    }
+    draw();
+    const reset = h("button", { type: "button", class: "link-btn act-reset", on: { click: () => { Object.assign(f, actClean({ q: f.q })); draw(); } } }, "Clear all");
+    toneSheet(ACT_TONE, "Filters", body, btn, { cls: "act-sheet", headBtn: reset });
   }
 
   function viewActivity() {
     const out = h("div", { class: "stack" });
     const list = h("div", { class: "stack" });
+    const f = S.filter = actClean(S.filter);
     const setQ = e => { if (e.target.value === S.filter.q) return; S.filter.q = e.target.value; S.limit = 50; render(); };
-    const search = h("input", { id: "q", type: "search", placeholder: "Search notes, categories, amounts", autocomplete: "off", enterkeyhint: "search", value: S.filter.q, "aria-label": "Search entries",
+    const search = h("input", { id: "q", type: "search", placeholder: "Search notes, categories, amounts", autocomplete: "off", enterkeyhint: "search", value: f.q, "aria-label": "Search entries",
       on: { input: setQ, search: setQ, change: setQ } });
     setTimeout(() => { const live = document.getElementById("q"); if (live && live.value !== S.filter.q) { S.filter.q = live.value; S.limit = 50; render(); } }, 400);
-    const kinds = [["all", "All"], ["expense", "Expenses"], ["income", "Income"], ["transfer", "Transfers"], ["loan", "Loans"]];
-    const picked = S.filter.account && acc(S.filter.account);
-    const chips = h("div", { class: "chips" },
-      picked
-        ? h("button", { type: "button", class: "chip acc-chip on k-" + (KIND_ICON[picked.kind] ? picked.kind : "cash"), "aria-label": `Showing ${picked.name} only. Tap to show all accounts.`, on: { click: () => { S.filter.account = null; render(); } } }, icon(KIND_ICON[picked.kind] || "cash", "ico sm"), picked.name, icon("close", "ico sm"))
-        : h("button", { type: "button", class: "chip acc-chip", on: { click: accountFilterSheet } }, icon("bank", "ico sm"), "All accounts", icon("down", "ico sm")),
-      kinds.map(([k, l]) => h("button", { type: "button", class: "chip", "aria-pressed": String(S.filter.kind === k), on: { click: () => { S.filter.kind = k; S.limit = 50; render(); } } }, l)));
+    const chips = actChips(f), q = f.q.trim(), matches = actMatches(f);
+    const narrowed = !!q || chips.length > (f.account ? 1 : 0);
 
     function fill() {
-      const q = S.filter.q.trim().toLowerCase();
-      const matches = rows("transactions").filter(x => {
-        if (partOf(x)) return false;
-        const second = payOf(x);
-        if (S.filter.kind !== "all" && x.kind !== S.filter.kind && !(S.filter.kind === "loan" && isLoanTx(x))) return false;
-        if (S.filter.account && x.account_id !== S.filter.account && x.to_account_id !== S.filter.account && !(second && second.account_id === S.filter.account)) return false;
-        if (!q) return true;
-        const c = cat(x.category_id), a = acc(x.account_id), b = acc(x.to_account_id);
-        return [x.note, x.loc && x.loc.name, c && c.name, (subOf(x) || {}).name, a && a.name, b && b.name, String(x.amount), second && String(second.amount), second && (acc(second.account_id) || {}).name, isLoanTx(x) ? loanTitle(x) : null].some(v => v && String(v).toLowerCase().includes(q));
-      }).sort(byRecent);
-      const fa = S.filter.account && !q && S.filter.kind === "all" ? acc(S.filter.account) : null;
-      const sel = S.filter.account ? acc(S.filter.account) : null;
+      const sel = f.account ? acc(f.account) : null, fa = sel && !narrowed ? sel : null;
       const head = sel ? (() => {
         const v = balances().get(sel.id) || 0;
         return h("section", { class: "acc acc-head k-" + (KIND_ICON[sel.kind] ? sel.kind : "cash") },
@@ -7287,19 +7391,19 @@
         h("span", { class: "row-main" }, h("span", { class: "row-title" }, "Starting balance"), h("span", { class: "row-sub" }, "What the account had when you added it. Tap to change")),
         h("span", { class: "row-end num" }, fmt(Number(fa.opening_balance) || 0, fa.currency)))) : null;
       if (!matches.length) {
-        list.replaceChildren(...[head, h("p", { class: "empty" }, q || S.filter.kind !== "all" ? "No entries match your search." : S.filter.account ? "No entries in this account yet." : "No entries yet. Tap + to add one."), startCard].filter(Boolean));
+        list.replaceChildren(...[head, h("p", { class: "empty" }, q ? "No entries match your search." : narrowed ? "No entries match your filters." : sel ? "No entries in this account yet." : "No entries yet. Tap + to add one."), startCard].filter(Boolean));
         return;
       }
       const shown = matches.slice(0, S.limit);
       const groups = new Map();
       for (const x of shown) { if (!groups.has(x.occurred_on)) groups.set(x.occurred_on, []); groups.get(x.occurred_on).push(x); }
-      const cards = [...groups].map(([d, xs]) => {
+      const cards = f.sort === "big" ? [h("section", { class: "card flush day" }, shown.map(txnRow))] : [...groups].map(([d, xs]) => {
         const spent = xs.filter(x => x.kind === "expense").reduce((a, x) => a + txMain(x), 0);
         const got = xs.filter(x => x.kind === "income").reduce((a, x) => a + txMain(x), 0);
         const sums = [got ? h("span", { class: "num pos-text" }, "+" + money(got)) : null, spent ? h("span", { class: "num neg-text" }, "−" + money(spent)) : null].filter(Boolean);
         return h("section", { class: "card flush day" + (d === today() ? " is-today" : "") },
           h("div", { class: "day-head" }, h("span", { class: "day-name" }, dayLabel(d)),
-            h("span", { class: "day-sums" }, sums.length ? sums : S.filter.kind === "all" && !S.filter.q.trim() ? h("span", { class: "day-zero" }, icon("check", "ico sm"), "No spending") : null)),
+            h("span", { class: "day-sums" }, sums.length ? sums : !narrowed ? h("span", { class: "day-zero" }, icon("check", "ico sm"), "No spending") : null)),
           xs.map(txnRow));
       });
       let more = null;
@@ -7313,7 +7417,13 @@
     }
     fill();
     const clearQ = h("button", { type: "button", class: "search-x", "aria-label": "Clear search", on: { pointerdown: e => e.preventDefault(), click: e => { e.preventDefault(); const live = document.getElementById("q"); if (live) { live.value = ""; live.focus(); } S.filter.q = ""; S.limit = 50; render(); } } }, icon("close", "ico sm"));
-    out.append(h("label", { class: "search" }, icon("search"), search, clearQ), chips, list);
+    const filterBtn = h("button", { type: "button", class: "act-filter" + (chips.length ? " on" : ""), "aria-label": chips.length ? `${tr("Filters")}: ${chips.length}` : "Filters", on: { click: activityFilterSheet } }, icon("filter"), chips.length ? h("b", { class: "num" }, chips.length) : null);
+    out.append(h("div", { class: "act-head" },
+      h("div", { class: "act-bar" }, h("label", { class: "search" }, icon("search"), search, clearQ), filterBtn),
+      chips.length ? h("div", { class: "chips act-on" },
+        chips.map(c => h("button", { type: "button", class: "chip on", "aria-label": `${tr("Remove filter")}: ${c.label}`, on: { click: () => actSet(c.patch) } }, document.createTextNode(c.label), icon("close", "ico sm"))),
+        chips.length > 1 ? h("button", { type: "button", class: "chip", on: { click: () => actSet(actClean({ q: S.filter.q })) } }, "Clear all") : null) : null,
+      narrowed && matches.length ? actSums(matches) : null), list);
     return out;
   }
 

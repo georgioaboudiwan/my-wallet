@@ -42,7 +42,7 @@ APP GUIDE (use these exact steps when asked how to do something; never say a fea
 - Add by tapping the back of the iPhone or with Siri: Settings → Money → Add without opening the app.
 - Top bar on a phone: the profile button at the top left opens Notifications, Settings, Hide amounts and Switch profile. Gio is at the top right. A yellow bell shows there only when there are new notifications.
 - Several logins on one phone: profile button at the top left → Switch profile, or Settings → You → Profiles.
-- Activity tab: every entry, with search (notes, categories, amounts) and filters by account, kind and month. Tap an entry to edit or delete it, or swipe it left for the Edit and Delete buttons.
+- Activity tab: every entry, with search (notes, categories, amounts). The round button next to the search opens Filters: dates (this week, this month, last month or picked dates), type, one or more categories and subcategories, account, person, smallest and biggest amount, and newest or biggest first. The filters in use show under the search with their total; tap one to remove it, or Clear all. Tap an entry to edit or delete it, or swipe it left for the Edit and Delete buttons.
 - Savings goals: Plan tab or Home → Savings goals → New goal; a goal can follow a savings account.
 - Hide amounts: the eye next to the balance on Home and next to To collect on Shared, at the top on the other tabs, or in the profile menu. Start with amounts hidden is in Settings → App.
 - Entries and defaults: Note is required (or not) per category, and Pay from by default (the account picked first).
