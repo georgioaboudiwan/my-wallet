@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.156.0";
+  const VERSION = "3.156.1";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -4389,6 +4389,7 @@
 
   const TOURS = {
     home: [
+      [".gh-hero", "What you can spend", "The amount you can spend and still reach payday, or stay on your plan. The bar shows how close payday is. Tap the amount to see why."],
       [".hero", "Total balance", "Everything you have across all your accounts, in your main currency. If you track investments, the card shows everything you own, split between your money and your investments."],
       [".eye-in, .eye-btn", "Hide amounts", "Tap the eye to hide every number, for example when someone is looking at your screen."],
       [".gear-btn", "Settings", "Tap your profile for notifications, settings and your other profiles."],
@@ -4397,6 +4398,9 @@
       [".tiles", "Your day and month", "What you spent today and this month, and how much you can still spend per day to stay on plan."],
       [".month-card", "Month plan", "How much of this month's plan is used. Tap it to change your income or your groups."],
       [".quick", "Quick add", "Your most used categories. Tap one to add an expense already filed in that category."],
+      [".gh-week", "Your weeks", "One bar for each week. Tap a bar to see what you paid that week, and tap it again to close. Tap the amount to set your weekly target."],
+      [".gh-shared", "Who owes you", "The people you share money with, biggest amount first. Tap a name to open it."],
+      [".gh-lines", "Your money", "Tap Balance to open your accounts, Investments for your portfolio, and Next bill for what is coming up."],
       [".remind-pill, .remind", "Daily reminder", "A notification every evening so no expense is forgotten."],
       [".dock .tabs", "Sections", "Home, Activity for every entry, Plan for your budgets, goals, bills and Insights, Shared for loans and shared expenses. Tap a tab or slide your finger along the bar."],
       [".help-btn", "Ask Gio anytime", "Tap Ask Gio to ask questions about your money, or to replay this tour."]
@@ -4428,6 +4432,7 @@
     if (TOUR.view && TOUR.steps.length && TOUR.steps.every(st => tourDone().has(tourKey(TOUR.view, st)))) store.set("tour:" + TOUR.view, 1);
     if (TOUR.el) TOUR.el.remove();
     TOUR.el = null; TOUR.view = null;
+    clearInterval(TOUR.watch);
     window.removeEventListener("resize", placeTour);
     window.removeEventListener("scroll", followTour);
   }
@@ -4445,7 +4450,7 @@
     const target = tourTarget(sel);
     const spot = TOUR.el.querySelector(".tour-spot"), tip = TOUR.el.querySelector(".tour-tip");
     if (!target) return;
-    const r = target.getBoundingClientRect(), pad = 6;
+    const r = tourRect(target), pad = 6;
     const x = r.left - pad, y = r.top - pad, w0 = r.width + pad * 2, h0 = r.height + pad * 2;
     Object.assign(spot.style, { top: `${y}px`, left: `${x}px`, width: `${w0}px`, height: `${h0}px` });
     const o = TOUR_BLEED, c = Math.min(20, w0 / 2, h0 / 2), n = v => Math.round(v * 10) / 10;
@@ -4461,6 +4466,34 @@
     tip.style.top = `${below >= 12 && below + th <= floor ? below : above >= 12 && above + th <= floor ? above : Math.max(12, Math.min(floor - th, below))}px`;
   }
 
+  const tourRect = el => {
+    const r = el.getBoundingClientRect();
+    if (!el.matches(".tab-add")) return r;
+    const all = [r, ...[...el.querySelectorAll("*")].map(x => x.getBoundingClientRect()).filter(x => x.width > 20 && x.height > 20 && x.width <= r.width * 1.4)];
+    const left = Math.min(...all.map(x => x.left)), top = Math.min(...all.map(x => x.top)), right = Math.max(...all.map(x => x.right)), bottom = Math.max(...all.map(x => x.bottom));
+    return { left, top, right, bottom, width: right - left, height: bottom - top };
+  };
+  const tourLimits = () => {
+    const header = document.querySelector(".top"), dock = document.querySelector(".dock");
+    return { top: (header ? header.getBoundingClientRect().bottom : 70) + 12, bottom: (!dock || innerWidth >= 900 ? innerHeight : dock.getBoundingClientRect().top) - 12 };
+  };
+  const tourOff = target => {
+    if (target.closest(".dock, .top")) return 0;
+    const r = target.getBoundingClientRect(), { top, bottom } = tourLimits();
+    return r.top >= top && r.bottom <= bottom ? 0 : Math.abs(r.top - top) > 4 && (r.top < top || r.top > top + 4) ? r.top - top : 0;
+  };
+  const tourShift = (by, smooth) => window.scrollBy({ top: by, behavior: smooth && !RM.matches ? "smooth" : "instant" });
+  function watchTour() {
+    if (!TOUR.el || TOUR.el.classList.contains("moving")) return;
+    const target = tourTarget(TOUR.steps[TOUR.i][0]);
+    if (!target) return;
+    const r = target.getBoundingClientRect(), key = [r.top, r.left, r.width, r.height].map(Math.round).join();
+    if (key === TOUR.at) return;
+    TOUR.at = key;
+    const by = tourOff(target), max = document.documentElement.scrollHeight - innerHeight - scrollY;
+    if (by < 0 || (by > 0 && max > 4)) tourShift(by, false);
+    placeTour();
+  }
   const followTour = () => { if (TOUR.el && !TOUR.el.classList.contains("moving")) placeTour(); };
 
   const tourTarget = sel => [...document.querySelectorAll(sel)].find(x => x.getClientRects().length && x.getBoundingClientRect().width > 0);
@@ -4500,14 +4533,13 @@
         h("span", { class: "tour-gap" }),
         i > 0 ? h("button", { type: "button", class: "btn alt", on: { click: () => { TOUR.i--; showTourStep(); } } }, "Back") : null,
         h("button", { type: "button", class: "btn", on: { click: () => { if (TOUR.i >= steps.length - 1) return endTour(); TOUR.i++; showTourStep(); } } }, i === steps.length - 1 ? "Got it" : "Next")));
-    if (!target.closest(".dock, .top")) {
-      const r = target.getBoundingClientRect();
-      const header = document.querySelector(".top");
-      const topGap = (header ? header.getBoundingClientRect().bottom : 70) + 16;
-      if (Math.abs(r.top - topGap) > 4) window.scrollBy({ top: r.top - topGap, behavior: "smooth" });
-    }
+    TOUR.at = "";
+    const by = tourOff(target);
+    if (by) tourShift(by, true);
     settle(target, () => {
       if (token !== TOUR.seq || !TOUR.el) return;
+      const off = tourOff(target);
+      if (off) tourShift(off, false);
       placeTour();
       TOUR.el.classList.remove("moving");
     });
@@ -4528,10 +4560,15 @@
     document.body.append(TOUR.el);
     window.addEventListener("resize", placeTour);
     window.addEventListener("scroll", followTour, { passive: true });
+    clearInterval(TOUR.watch);
+    TOUR.watch = setInterval(watchTour, 250);
     showTourStep();
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.156.1", items: [
+      ["", "The guide follows the new Home", "The tour scrolled once and never checked where it landed, so after a change in the page it pointed under the top bar. It now leaves the page still when the part is already visible, checks its position after scrolling and keeps following it while the tip is open. New steps for the new Home (what you can spend, your weeks, who owes you, your money), updated How it works texts, and an updated app guide for Gio."]
+    ] },
     { v: "3.156.0", items: [
       ["", "New Home in black and gold", "body gets data-home (new or old). The new Home has no blue band: the page is black in dark mode and cream in light mode, gold is used for what matters, and --edge-c gives the status bar color. Order: what can be spent (a week until payday when money is short, a day otherwise, or the amount over plan), four most used categories, this week, today, shared, then balance, investments and next bill. The balance chart (forecastCard) and the over plan details moved to Plan, which takes the blue that Home had. The classic Home is unchanged."]
     ] },
@@ -6110,10 +6147,10 @@
     const part = (ic, title, text) => h("div", { class: "help-row" }, h("span", { class: "dot neutral" }, icon(ic, "ico sm")), h("div", null, h("h3", null, title), h("p", null, text)));
     const cur = TOURS[S.view] ? S.view : "home";
     toneSheet("#3b74d0", "How it works", h("div", { class: "help-list" },
-      part("home", "Home", "Your total balance, today's spending, your month plan and one-tap actions."),
+      part("home", "Home", homeStyle() === "new" ? "What you can spend, quick add, your weeks, today and who owes you." : "Your total balance, today's spending, your month plan and one-tap actions."),
       part("plus", "Add", "The + adds an expense, income or transfer. Type the amount, pick a category, save."),
       part("list", "Activity", "Every entry, by day. Search, filter, and tap any entry to edit or delete it."),
-      part("plan", "Plan", "Your budgets, goals and bills, and Insights to see where your money went."),
+      part("plan", "Plan", "Your budgets, goals and bills, where your balance is heading, and Insights to see where your money went."),
       part("people", "Shared", "Loans with people and shared groups for trips, the house or any bill you split."),
       part("eye", "Eye", "Hides every amount on screen."),
       part("sync", "Sync", "Everything saves and updates by itself. This icon only shows up when you're offline or something is waiting to be saved."),
@@ -6902,7 +6939,7 @@
     const w = weekInfo(), W = v => money(v, { whole: true });
     const sel = w.weeks.find(x => x.start === S.weekOn) || null, x = sel || { start: w.start, spent: w.spent }, now = x.start === w.start;
     const pick = k => { if (sel && sel.start === k) S.weekOn = null; else { S.weekOn = k; track("plan", "week"); } S.weekCat = null; render(); };
-    return h("section", { class: "gh-sec" },
+    return h("section", { class: "gh-sec gh-week" },
       homeHead(now ? "This week" : `${dayMonth(x.start)} – ${dayMonth(addDays(x.start, 6))}`, !sel ? null : !now ? weekGap(w, x) || "A usual week" : w.goal ? `${tr(`of ${W(w.target)}`)} · ${tr(weekDaysLeft(w))}` : null, W(x.spent), () => weekSheet(x.start)),
       w.weeks.length > 1 ? weekBars(w, x.start, pick) : null,
       sel ? h("div", { class: "wk-in" }, weekLists(sel, now, S.weekCat, id => { S.weekCat = id; render(); })) : null);
@@ -6925,7 +6962,7 @@
     ].filter(x => Math.abs(x.v) > 0.5).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
     if (!who.length) return null;
     const mine = t.owed > 0.5;
-    return h("section", { class: "gh-sec" },
+    return h("section", { class: "gh-sec gh-shared" },
       homeHead("Shared", mine ? "to collect" : "to repay", W(mine ? t.owed : t.owe), () => go("people")),
       who.slice(0, 2).map(x => homeItem(x.c, x.g, document.createTextNode(x.name), x.v > 0 ? "Owes you" : "You owe", W(Math.abs(x.v)), x.fn)),
       who.length > 2 ? h("button", { type: "button", class: "gh-all", on: { click: () => go("people") } }, `See all ${who.length}`) : null);

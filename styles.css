@@ -4924,3 +4924,5 @@ html:has(body[data-view="home"][data-home="new"]) { background: #f7f4ec; }
   body[data-view="home"][data-home="new"] .top .me-btn { box-shadow: 0 0 0 3px var(--track); }
 }
 @media (min-width: 900px) { body[data-view="home"][data-home="new"]::before { display: none; } body[data-view="home"][data-home="new"] { background: none; } }
+body[data-home="new"][data-view="home"] .tour { --accent: var(--muted); }
+body[data-home="new"][data-view="home"] .tour .btn:not(.alt) { border-color: transparent !important; background: #ffc843 !important; color: #16140f !important; box-shadow: none !important; }
