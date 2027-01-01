@@ -5013,3 +5013,17 @@ div.mx-line { grid-template-columns: minmax(0, 1fr) auto; padding-right: 16px; }
 .find-sheet .find-card .row-btn { color: #8a6108; }
 :root[data-theme="dark"] .find-sheet .find-card .row-btn { color: #ffc843; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .find-sheet .find-card .row-btn { color: #ffc843; } }
+
+/* 3.159.0 Investments in the top card */
+.gh-inv { display: flex; align-items: center; gap: 12px; min-height: 58px; margin-top: 2px; padding: 9px 12px 9px 10px; border: 0; border-radius: 20px; background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08); color: #fff; text-align: start; font: inherit; cursor: pointer; transition: transform .12s; }
+.gh-inv:active { transform: scale(.98); }
+.gh-inv-ic { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 13px; background: linear-gradient(145deg, #ffd56a, #d9a021); color: #1b2450; }
+.gh-inv-ic .ico { width: 19px; height: 19px; }
+.gh-inv > span { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.gh-inv strong { font: 700 15.5px/1.25 var(--ui); }
+.gh-inv small { font: 650 12.5px var(--nums); }
+.gh-inv small.up { color: #7ee2b0; }
+.gh-inv small.down { color: #ffb3ab; }
+.gh-inv b { font: 800 19px/1.2 var(--nums); letter-spacing: -.02em; white-space: nowrap; }
+.gh-inv > .ico { flex: none; opacity: .6; }
+.gh-band .gh-inv:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }

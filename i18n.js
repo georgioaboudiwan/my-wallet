@@ -2944,3 +2944,10 @@ window.WALLET_I18N.patterns.unshift(
   ["^Ask Gio: “(.+)”$", "Demander à Gio : « $1 »", "اسأل جيو: «$1»"],
   ["^(\\d+) entries$", "$1 opérations", "$1 قيود"]
 );
+Object.assign(window.WALLET_I18N.words, {
+  "What you have in each account, with the total at the top. Swipe to see them all, and tap one for its entries. Your investments are just under them: tap to open your portfolio.": ["Ce que vous avez sur chaque compte, avec le total en haut. Faites glisser pour tous les voir, et touchez-en un pour ses opérations. Vos investissements sont juste en dessous : touchez pour ouvrir votre portefeuille.", "ما لديك في كل حساب، مع المجموع في الأعلى. اسحب لترى الكل، واضغط على حساب لعرض قيوده. استثماراتك تحتها مباشرة: اضغط لفتح محفظتك."],
+  "Your next bill and when it is due. Tap it for everything coming up.": ["Votre prochaine facture et sa date. Touchez-la pour tout ce qui arrive.", "فاتورتك القادمة وموعد استحقاقها. اضغط عليها لترى كل ما هو قادم."],
+  "Your accounts and investments, what you can spend, quick add, your weeks, today and who owes you.": ["Vos comptes et investissements, ce que vous pouvez dépenser, l'ajout rapide, vos semaines, aujourd'hui et qui vous doit de l'argent.", "حساباتك واستثماراتك، وما يمكنك صرفه، والإضافة السريعة، وأسابيعك، واليوم، ومن يدين لك."],
+  "Investments at the top": ["Les investissements en haut", "الاستثمارات في الأعلى"],
+  "Your investments now sit in the top card of Home, under your accounts, with what they changed today. Tap them to open your portfolio.": ["Vos investissements sont maintenant dans la carte du haut de l'accueil, sous vos comptes, avec leur variation du jour. Touchez-les pour ouvrir votre portefeuille.", "استثماراتك الآن في البطاقة العلوية للشاشة الرئيسية، تحت حساباتك، مع تغيّرها اليوم. اضغط عليها لفتح محفظتك."]
+});
