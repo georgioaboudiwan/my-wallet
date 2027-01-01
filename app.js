@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.156.1";
+  const VERSION = "3.157.0";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -1962,7 +1962,7 @@
       if (!stack) return;
       if (bandWatch && bandEl !== stack) { if (bandEl) bandWatch.unobserve(bandEl); bandWatch.observe(stack); bandEl = stack; }
       const acts = stack.querySelector(":scope > .aura-wrap > .aura-acts");
-      const full = acts || stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .sx-tabs, :scope > .pl-hero, :scope > .nh-hero, :scope > .ins-sum, :scope > .act-head");
+      const full = acts || stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .sx-tabs, :scope > .pl-hero, :scope > .gh-band, :scope > .ins-sum, :scope > .act-head");
       const a = stack.firstElementChild, b = a && a.nextElementSibling;
       const top = el => { let t = 0; for (let n = el; n; n = n.offsetParent) t += n.offsetTop; return t; };
       const bottom = acts ? top(acts) + 44 : full ? top(full) + full.offsetHeight + (full.matches(".act-head") ? 8 : 22) : b && b.matches(".card, section") ? top(b) + 44 : b ? top(b) + b.offsetHeight + 30 : a ? top(a) + a.offsetHeight + 30 : 0;
@@ -4389,6 +4389,7 @@
 
   const TOURS = {
     home: [
+      [".gh-accs", "Your accounts", "What you have in each account, with the total at the top. Swipe to see them all, and tap one for its entries."],
       [".gh-hero", "What you can spend", "The amount you can spend and still reach payday, or stay on your plan. The bar shows how close payday is. Tap the amount to see why."],
       [".hero", "Total balance", "Everything you have across all your accounts, in your main currency. If you track investments, the card shows everything you own, split between your money and your investments."],
       [".eye-in, .eye-btn", "Hide amounts", "Tap the eye to hide every number, for example when someone is looking at your screen."],
@@ -4400,7 +4401,7 @@
       [".quick", "Quick add", "Your most used categories. Tap one to add an expense already filed in that category."],
       [".gh-week", "Your weeks", "One bar for each week. Tap a bar to see what you paid that week, and tap it again to close. Tap the amount to set your weekly target."],
       [".gh-shared", "Who owes you", "The people you share money with, biggest amount first. Tap a name to open it."],
-      [".gh-lines", "Your money", "Tap Balance to open your accounts, Investments for your portfolio, and Next bill for what is coming up."],
+      [".gh-lines", "Your money", "Tap Investments for your portfolio, or Next bill for what is coming up."],
       [".remind-pill, .remind", "Daily reminder", "A notification every evening so no expense is forgotten."],
       [".dock .tabs", "Sections", "Home, Activity for every entry, Plan for your budgets, goals, bills and Insights, Shared for loans and shared expenses. Tap a tab or slide your finger along the bar."],
       [".help-btn", "Ask Gio anytime", "Tap Ask Gio to ask questions about your money, or to replay this tour."]
@@ -4566,6 +4567,10 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.157.0", items: [
+      ["", "New Home in midnight, like the other pages", "The new Home has a colored top again like Activity, Plan and Shared, in midnight navy with a gold light, and the same page background as they have. gh-band holds the accounts and what can be spent; the rest sits under it with no boxes. theme.js uses the same color for the status bar."],
+      ["", "Accounts first on the new Home", "A row of small cards at the top, one per account, accounts with money first, then Add account. Tapping one opens its entries; tapping Accounts opens them in Settings. The total and the eye moved there, and the Balance line at the bottom is gone. Tour, How it works and Gio's guide updated."]
+    ] },
     { v: "3.156.1", items: [
       ["", "The guide follows the new Home", "The tour scrolled once and never checked where it landed, so after a change in the page it pointed under the top bar. It now leaves the page still when the part is already visible, checks its position after scrolling and keeps following it while the tip is open. New steps for the new Home (what you can spend, your weeks, who owes you, your money), updated How it works texts, and an updated app guide for Gio."]
     ] },
@@ -5736,7 +5741,7 @@
     if (plan.base > 0) L.push(`Month plan: ${M(plan.base)}, ${M(plan.base - s.spent)} left.`);
     const safe = safeToSpend();
     if (safe) L.push(safe.left >= 0 ? `Safe to spend: ${M(safe.perDay)} a day for the next ${safe.daysLeft} days (${M(safe.left)} left in the spending part of the plan).` : `Over the spending part of the plan by ${M(-safe.left)}, with ${safe.daysLeft} days to go.`);
-    if (homeStyle() === "new") L.push("Home screen now (newer than the app guide): what the user can spend, four quick add categories, This week with a bar for each of the last weeks (tap a bar to see that week in place), Today, Shared, then Balance (tap to open the accounts), Investments and Next bill. The month forecast, goals and Insights are in the Plan tab; in Plan, tap Safe to spend when over plan to see what pushed it over.");
+    if (homeStyle() === "new") L.push("Home screen now (newer than the app guide): the accounts at the top with the total (swipe them, tap one for its entries), what the user can spend, four quick add categories, This week with a bar for each of the last weeks (tap a bar to see that week in place), Today, Shared, then Investments and Next bill. The month forecast, goals and Insights are in the Plan tab; in Plan, tap Safe to spend when over plan to see what pushed it over.");
     const spentToday = rows("transactions").filter(x => x.kind === "expense" && x.occurred_on === today()).reduce((t, x) => t + txMain(x), 0);
     L.push(`Spent today: ${M(spentToday)}.`);
     const wk = weekInfo();
@@ -6147,7 +6152,7 @@
     const part = (ic, title, text) => h("div", { class: "help-row" }, h("span", { class: "dot neutral" }, icon(ic, "ico sm")), h("div", null, h("h3", null, title), h("p", null, text)));
     const cur = TOURS[S.view] ? S.view : "home";
     toneSheet("#3b74d0", "How it works", h("div", { class: "help-list" },
-      part("home", "Home", homeStyle() === "new" ? "What you can spend, quick add, your weeks, today and who owes you." : "Your total balance, today's spending, your month plan and one-tap actions."),
+      part("home", "Home", homeStyle() === "new" ? "Your accounts, what you can spend, quick add, your weeks, today and who owes you." : "Your total balance, today's spending, your month plan and one-tap actions."),
       part("plus", "Add", "The + adds an expense, income or transfer. Type the amount, pick a category, save."),
       part("list", "Activity", "Every entry, by day. Search, filter, and tap any entry to edit or delete it."),
       part("plan", "Plan", "Your budgets, goals and bills, where your balance is heading, and Insights to see where your money went."),
@@ -6852,7 +6857,7 @@
     const bars = n => Array.from({ length: n }, () => h("i"));
     toneSheet("#3b74d0", "Which Home do you want?", h("div", { class: "form" },
       h("div", { class: "ha-pair" },
-        card("new", "New", "Starts with what you can spend, then today, your weeks and who owes you.", [h("b", null, h("u"), h("u"), icon("chart", "ico sm")), ...bars(3)]),
+        card("new", "New", "Starts with your accounts and what you can spend, then your weeks, today and who owes you.", [h("b", null, h("u"), h("u"), icon("chart", "ico sm")), ...bars(3)]),
         card("old", "Classic", "Starts with your total balance, then everything on one page.", [h("b", null, h("u", { class: "thin" }), h("em")), h("span", { class: "ha-tiles" }, bars(3)), ...bars(2)])),
       h("p", { class: "hint" }, "Your entries and settings stay the same. You can switch anytime in Settings → App.")));
   }
@@ -6917,7 +6922,19 @@
   }
   const homeHead = (title, sub, val, fn) => h("button", { type: "button", class: "gh-head", on: { click: fn } }, h("span", null, h("strong", null, title), sub ? h("small", null, sub) : null), val != null ? h("b", { class: "num" }, val) : null);
   const homeItem = (color, glyph, title, sub, val, fn) => h("button", { type: "button", class: "gh-row", style: { "--c": color }, on: { click: fn } }, h("i", { class: "gh-ic" }, glyph), h("span", null, h("strong", null, title), h("small", null, sub)), h("b", { class: "num" }, val));
-  const homeLine = (title, val, fn, open) => h("button", { type: "button", class: "gh-line" + (open ? " on" : ""), "aria-expanded": open == null ? null : String(open), on: { click: fn } }, h("span", null, title), h("b", { class: "num" }, val), icon("fwd", "ico sm"));
+  const homeLine = (title, val, fn) => h("button", { type: "button", class: "gh-line", on: { click: fn } }, h("span", null, title), h("b", { class: "num" }, val), icon("fwd", "ico sm"));
+
+  function homeAccounts(accounts, bal, total) {
+    const has = a => Math.abs(bal.get(a.id) || 0) >= 0.005, list = [...accounts.filter(has), ...accounts.filter(a => !has(a))];
+    return h("section", { class: "gh-accs" },
+      h("div", { class: "gh-acch" },
+        h("button", { type: "button", class: "gh-acct", on: { click: () => { go("settings"); settingsOpen("accounts"); } } }, h("strong", null, "Accounts"), lensed(h("b", { class: "num" }, money(total)), total, mainCur())),
+        eyeButton()),
+      h("div", { class: "gh-rail", tabindex: "0", "aria-label": tr("Your accounts") },
+        list.map(a => h("button", { type: "button", class: "gh-acc", style: { "--c": accTone(a) }, "data-acc": a.id, on: { click: e => openAccount(a.id, e.currentTarget) } },
+          h("span", null, icon(KIND_ICON[a.kind] || "cash", "ico sm"), h("span", null, document.createTextNode(a.name))), h("b", { class: "num" + ((bal.get(a.id) || 0) < 0 ? " neg" : "") }, fmt(bal.get(a.id) || 0, a.currency)))),
+        h("button", { type: "button", class: "gh-acc add", on: { click: () => accountSheet(null) } }, icon("plus", "ico sm"), h("span", null, "Add account"))));
+  }
 
   function homeHero(m, safe, total) {
     const W = v => money(v, { whole: true }), wk = weekInfo(), over = safe ? -safe.left : 0;
@@ -6928,7 +6945,7 @@
       : ["You can spend", safe.perDay, "a day", toPlan];
     const pay = nextPayday(), days = daysInMonth(m), left = pay ? dayGap(today(), pay) : days - dayNo() + 1;
     return h("section", { class: "nh-hero gh-hero" },
-      h("div", { class: "gh-top" }, h("span", null, lead), eyeButton()),
+      h("div", { class: "gh-top" }, h("span", null, lead)),
       h("button", { type: "button", class: "gh-amt", on: { click: fn } }, h("b", { class: "num" }, W(amount)), unit ? h("span", null, unit) : null),
       h("span", { class: "gh-bar", "aria-hidden": "true" }, h("i", { style: { width: Math.min(100, Math.max(3, (dayNo() - 1) / days * 100)).toFixed(1) + "%" } })),
       h("div", { class: "gh-ends" }, h("span", null, dayMonth(monthStart(m))), h("span", null, pay ? left === 1 ? "1 day to payday" : `${left} days to payday` : left === 1 ? "Last day" : `${left} days left`)),
@@ -6967,12 +6984,11 @@
       who.slice(0, 2).map(x => homeItem(x.c, x.g, document.createTextNode(x.name), x.v > 0 ? "Owes you" : "You owe", W(Math.abs(x.v)), x.fn)),
       who.length > 2 ? h("button", { type: "button", class: "gh-all", on: { click: () => go("people") } }, `See all ${who.length}`) : null);
   }
-  function homeLines(total, pf, accCard) {
-    const open = store.get("homeAcc", false), next = upcomingRules(30).find(x => x.kind !== "income");
+  function homeLines(pf) {
+    const next = upcomingRules(30).find(x => x.kind !== "income");
     const paid = holdings().reduce((t, x) => t + (holdMain(x) == null ? costMain(x) || 0 : 0), 0);
+    if (!pf && !next) return null;
     return h("section", { class: "gh-lines" },
-      homeLine("Balance", money(total), () => { store.set("homeAcc", !open); render(); }, open),
-      open ? accCard : null,
       pf ? homeLine("Investments", money(pf.value + paid, { whole: true }), () => portfolioSheet()) : null,
       next ? homeLine(`${tr("Next bill")}, ${dayMonth(next.next_on)}`, fmt(Number(next.amount), next.currency, { compact: true }), upcomingAll) : null);
   }
@@ -7263,8 +7279,8 @@
     if (homeStyle() === "new") {
       out.classList.add("nh");
       out.append(...[
-        homeHero(m, safe, total), favs.length && accounts.length ? homeQuick(favs) : null, start, pay, mEnd, needsCat,
-        weekHome(), homeToday(txns, spentToday), homeShared(), homeLines(total, pf, accCard), news, recap
+        h("div", { class: "gh-band" }, homeAccounts(accounts, bal, total), homeHero(m, safe, total)), favs.length && accounts.length ? homeQuick(favs) : null, start, pay, mEnd, needsCat,
+        weekHome(), homeToday(txns, spentToday), homeShared(), homeLines(pf), news, recap
       ].filter(Boolean));
       return out;
     }
@@ -8994,7 +9010,7 @@
     if (innerWidth < 900 && window.scrollY === 0) requestAnimationFrame(() => { window.scrollTo(0, 1); requestAnimationFrame(() => window.scrollTo(0, 0)); });
   }
   function paintBar() {
-    const band = innerWidth >= 900 ? "" : document.querySelector(".start") ? "#11182e" : document.body.dataset.view ? (getComputedStyle(document.body).getPropertyValue("--edge-c") || getComputedStyle(document.body).getPropertyValue("--h1")).trim() : "";
+    const band = innerWidth >= 900 ? "" : document.querySelector(".start") ? "#11182e" : document.body.dataset.view ? getComputedStyle(document.body).getPropertyValue("--h1").trim() : "";
     const edge = band || "#11182e";
     const root = document.documentElement;
     const first = !paintBar.done;
