@@ -349,6 +349,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.154.0 | Filters in Activity: dates, categories, account, person, amount and order, with the total of what is shown | Consider "filter any entry and see the total" in the description; refresh the Activity screenshot if the listing uses one. No new data type, privacy policy unchanged |
 | 3.155.0 | Home without the four boxes: this week and the last weeks on the blue area; tap a week to see its payments | Refresh the Home screenshot. No new data type, privacy policy unchanged |
 | 3.155.1 | Home: what can be spent a week until payday, when money is short | No listing change; no new data collected |
+| 3.155.2 | Tapping a week on Home shows its payments in place | No listing change; no new data collected |
 
 ## Save for the native app
 

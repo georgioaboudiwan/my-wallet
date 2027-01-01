@@ -4854,6 +4854,17 @@ iframe.map-stage { width: 100%; height: 100%; border: 0; color-scheme: normal; }
 .wk-list .wk-pay strong { font-weight: 600; font-size: 15px; }
 .wk-list .wk-pay > i { width: 7px; height: 7px; justify-self: center; }
 .wk-list .wk-pay b { font-weight: 700; font-size: 15px; }
+.wk-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding-bottom: 10px; animation: wkIn .28s var(--ease); }
+.wk-in .ov-row { padding: 9px 0; min-height: 54px; color: #fff; }
+.wk-in .ov-row.tap:active { background: rgb(255 255 255 / .1); }
+.wk-in .wk-list > div + div, .wk-in .ov-row + .ov-row { border-top-color: rgb(255 255 255 / .15); }
+.wk-in .ov-row > i { box-shadow: 0 0 0 2px rgb(255 255 255 / .85); }
+.wk-in .ov-row small, .wk-in .hlabel, .wk-in .empty { color: rgb(255 255 255 / .82); }
+.wk-in .hlabel { margin: 4px 0 2px; }
+.wk-in .wk-pay { padding-left: 24px; }
+.wk-home:has(.wk-in) + .nh-row { border-top: 1px solid rgb(255 255 255 / .15); }
+@keyframes wkIn { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .wk-in { animation: none; } }
 @media (min-width: 900px) { .nh-deep { grid-column: 1 / -1; margin: 0; padding: 22px 28px; border-radius: 30px; background: linear-gradient(180deg, #1d3f8f, #142a63); } }
 .act-head { display: grid; gap: 12px; min-width: 0; }
 .act-head > * { min-width: 0; }

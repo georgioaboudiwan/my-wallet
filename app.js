@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.155.1";
+  const VERSION = "3.155.2";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -4530,6 +4530,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.155.2", items: [
+      ["", "Weeks open on Home", "Tapping a week's bar on the new Home now shows that week in place: its total, its categories and, one tap further, its payments. Tap the bar again to close it. Tapping the amount still opens Your weeks, with the weekly target."]
+    ] },
     { v: "3.155.1", items: [
       ["", "Until payday instead of Nothing left to spend", "On the new Home, when the money in the accounts can't cover the weekly target until the next payday, the first line shows what can be spent a week until then, and opens the week. Otherwise it still shows safe to spend from the plan."]
     ] },
@@ -6887,13 +6890,40 @@
     return h("div", { class: "wk-bars" }, w.weeks.map(x => h("button", { type: "button", class: "wk-col" + (x.start === on ? " on" : ""), "aria-pressed": String(x.start === on), "aria-label": `${dayMonth(x.start)} – ${dayMonth(addDays(x.start, 6))}: ${money(x.spent, { whole: true })}`, on: { click: () => pick(x.start) } },
       h("span", { class: "num" }, weekAmt(x.spent)), h("i", { style: { height: Math.max(4, x.spent / top * 64).toFixed(1) + "px" } }), h("small", null, `${Number(x.start.slice(8))}/${Number(x.start.slice(5, 7))}`))));
   }
+  const weekGap = (w, x) => {
+    const gap = w.usual == null ? 0 : x.spent - w.usual;
+    return Math.abs(gap) >= 1 ? `${money(Math.abs(gap), { whole: true })} ${gap < 0 ? "less than usual" : "more than usual"}` : null;
+  };
+  function weekLists(x, now, open, pick) {
+    const W = v => money(v, { whole: true }), byCat = new Map();
+    const payment = (t, apart) => {
+      const c = cat(t.category_id);
+      return h("button", { type: "button", class: "ov-row tap" + (apart ? "" : " wk-pay"), style: { "--c": c ? c.color : "#5b7083" }, on: { click: () => txnSheet(t) } },
+        h("i"), h("span", null, h("strong", null, t.note ? document.createTextNode(t.note) : c ? c.name : "Uncategorized"), h("small", null, dayLabel(t.occurred_on))), h("b", { class: "num" }, fmt(Number(t.amount), t.currency)));
+    };
+    for (const t of x.items) byCat.set(t.category_id, [...(byCat.get(t.category_id) || []), t]);
+    const cats = [...byCat].map(([id, list]) => [id, list, list.reduce((v, t) => v + txMain(t), 0)]).sort((a, b) => b[2] - a[2]);
+    return [
+      cats.length ? h("div", { class: "wk-list" }, cats.map(([id, list, v]) => {
+        const c = cat(id);
+        return h("div", null, h("button", { type: "button", class: "ov-row tap", "aria-expanded": String(open === id), style: { "--c": c ? c.color : "#5b7083" }, on: { click: () => pick(open === id ? null : id) } },
+          h("i"), h("span", null, h("strong", null, c ? c.name : "Uncategorized"), h("small", null, list.length === 1 ? "1 payment" : `${list.length} payments`)), h("b", { class: "num" }, W(v))),
+        open === id ? list.sort(byRecent).map(t => payment(t)) : null);
+      })) : h("p", { class: "empty" }, now ? "No everyday spending yet this week." : "No everyday spending that week."),
+      x.apart.length ? h("div", { class: "wk-list" }, h("span", { class: "hlabel" }, "Not counted in the week"), x.apart.sort((a, b) => txMain(b) - txMain(a)).map(t => payment(t, true))) : null
+    ];
+  }
   function weekHome() {
     const w = weekInfo(), W = v => money(v, { whole: true });
+    const sel = w.weeks.find(x => x.start === S.weekOn) || null, x = sel || { start: w.start, spent: w.spent }, now = x.start === w.start;
+    const pick = k => { if (sel && sel.start === k) S.weekOn = null; else { S.weekOn = k; track("plan", "week"); } S.weekCat = null; render(); };
     return h("div", { class: "wk-home" },
-      h("button", { type: "button", class: "wk-open", on: { click: () => weekSheet() } },
-        h("span", null, h("strong", null, "This week"), h("b", { class: "num" }, W(w.spent)), h("small", null, w.goal ? `${tr(`of ${W(w.target)}`)} · ${tr(weekDaysLeft(w))}` : "Set a weekly target")),
-        w.goal ? h("em", { class: "num" }, weekLeft(w)) : null),
-      w.weeks.length > 1 ? weekBars(w, w.start, weekSheet) : null);
+      h("button", { type: "button", class: "wk-open", on: { click: () => weekSheet(x.start) } },
+        h("span", null, h("strong", null, now ? "This week" : `${dayMonth(x.start)} – ${dayMonth(addDays(x.start, 6))}`), h("b", { class: "num", "aria-live": "polite" }, W(x.spent)),
+          h("small", null, !now ? weekGap(w, x) || "A usual week" : w.goal ? `${tr(`of ${W(w.target)}`)} · ${tr(weekDaysLeft(w))}` : "Set a weekly target")),
+        now && w.goal ? h("em", { class: "num" }, weekLeft(w)) : null),
+      w.weeks.length > 1 ? weekBars(w, x.start, pick) : null,
+      sel ? h("div", { class: "wk-in" }, weekLists(sel, now, S.weekCat, id => { S.weekCat = id; render(); })) : null);
   }
 
   function weekSheet(at) {
@@ -6901,31 +6931,16 @@
     let on = w.weeks.some(x => x.start === at) ? at : w.start, open = null;
     track("plan", "week");
     const body = h("div", { class: "form hold-form" });
-    const payment = (x, apart) => {
-      const c = cat(x.category_id);
-      return h("button", { type: "button", class: "ov-row tap" + (apart ? "" : " wk-pay"), style: { "--c": c ? c.color : "#5b7083" }, on: { click: () => txnSheet(x) } },
-        h("i"), h("span", null, h("strong", null, x.note ? document.createTextNode(x.note) : c ? c.name : "Uncategorized"), h("small", null, dayLabel(x.occurred_on))), h("b", { class: "num" }, fmt(Number(x.amount), x.currency)));
-    };
     const draw = () => {
-      const x = w.weeks.find(k => k.start === on) || { start: w.start, spent: 0, items: [], apart: [] }, now = on === w.start, gap = w.usual == null ? 0 : x.spent - w.usual;
-      const byCat = new Map();
-      for (const t of x.items) byCat.set(t.category_id, [...(byCat.get(t.category_id) || []), t]);
-      const sum = list => list.reduce((t, y) => t + txMain(y), 0);
-      const cats = [...byCat].map(([id, list]) => [id, list, sum(list)]).sort((a, b) => b[2] - a[2]);
+      const x = w.weeks.find(k => k.start === on) || { start: w.start, spent: 0, items: [], apart: [] }, now = on === w.start;
       body.replaceChildren(...[
         h("div", { class: "hhead" }, h("div", { class: "hhero wk-hero" },
           h("span", { class: "hhero-sub" }, `${dayMonth(x.start)} – ${dayMonth(addDays(x.start, 6))}`),
           h("strong", { class: "hhero-big num", "aria-live": "polite" }, W(x.spent)),
-          now && w.goal ? h("span", { class: "wk-sum num" }, h("span", null, `of ${W(w.target)}`), h("b", null, weekLeft(w))) : !now && Math.abs(gap) >= 1 ? h("span", { class: "wk-sum num" }, h("span", null, `${W(Math.abs(gap))} ${gap < 0 ? "less than usual" : "more than usual"}`)) : null,
+          now && w.goal ? h("span", { class: "wk-sum num" }, h("span", null, `of ${W(w.target)}`), h("b", null, weekLeft(w))) : !now && weekGap(w, x) ? h("span", { class: "wk-sum num" }, h("span", null, weekGap(w, x))) : null,
           now && w.low ? h("span", { class: "wk-low num" }, `${W(w.cash.free)} left until payday on ${dayMonth(w.cash.pay)}, about ${W(w.cash.perWeek)} a week`) : null,
           w.weeks.length > 1 ? weekBars(w, on, k => { on = k; open = null; draw(); }) : null)),
-        cats.length ? h("div", { class: "wk-list" }, cats.map(([id, list, v]) => {
-          const c = cat(id);
-          return h("div", null, h("button", { type: "button", class: "ov-row tap", "aria-expanded": String(open === id), style: { "--c": c ? c.color : "#5b7083" }, on: { click: () => { open = open === id ? null : id; draw(); } } },
-            h("i"), h("span", null, h("strong", null, c ? c.name : "Uncategorized"), h("small", null, list.length === 1 ? "1 payment" : `${list.length} payments`)), h("b", { class: "num" }, W(v))),
-          open === id ? list.sort(byRecent).map(t => payment(t)) : null);
-        })) : h("p", { class: "empty" }, now ? "No everyday spending yet this week." : "No everyday spending that week."),
-        x.apart.length ? h("div", { class: "wk-list" }, h("span", { class: "hlabel" }, "Not counted in the week"), x.apart.sort((a, b) => txMain(b) - txMain(a)).map(t => payment(t, true))) : null,
+        ...weekLists(x, now, open, id => { open = id; draw(); }),
         h("p", { class: "hint hcard-note" }, `Purchases of ${money(convert(WEEK_BIG_USD, "USD", mainCur()), { whole: true, show: true })} or more, family support and loans are kept out of your week.`)
       ].filter(Boolean));
     };

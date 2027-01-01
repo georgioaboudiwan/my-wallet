@@ -1,5 +1,6 @@
 window.WALLET_I18N = {
   words: {
+  "A usual week": ["Une semaine habituelle", "أسبوع معتاد"],
   "Until payday": ["Jusqu'à la paie", "حتى يوم الراتب"],
   "Your weeks": ["Vos semaines", "أسابيعك"],
   "No everyday spending that week.": ["Pas de dépenses courantes cette semaine-là.", "لا مصاريف يومية في ذلك الأسبوع."],
