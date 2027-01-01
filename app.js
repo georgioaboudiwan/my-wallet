@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.155.2";
+  const VERSION = "3.156.0";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -1403,7 +1403,7 @@
       toast(on ? "Your months now start on payday." : "Your months start on the 1st again.");
     };
     draw();
-    toneSheet("#d39a1c", "When your month starts", body, h("button", { type: "button", class: "btn", on: { click: save } }, "Save"));
+    toneSheet("#3b74d0", "When your month starts", body, h("button", { type: "button", class: "btn", on: { click: save } }, "Save"));
   }
 
   const checkMonth = () => {
@@ -1962,7 +1962,7 @@
       if (!stack) return;
       if (bandWatch && bandEl !== stack) { if (bandEl) bandWatch.unobserve(bandEl); bandWatch.observe(stack); bandEl = stack; }
       const acts = stack.querySelector(":scope > .aura-wrap > .aura-acts");
-      const full = acts || stack.querySelector(":scope > .nh-deep") || stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .sx-tabs, :scope > .pl-hero, :scope > .nh-hero, :scope > .ins-sum, :scope > .act-head");
+      const full = acts || stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .sx-tabs, :scope > .pl-hero, :scope > .nh-hero, :scope > .ins-sum, :scope > .act-head");
       const a = stack.firstElementChild, b = a && a.nextElementSibling;
       const top = el => { let t = 0; for (let n = el; n; n = n.offsetParent) t += n.offsetTop; return t; };
       const bottom = acts ? top(acts) + 44 : full ? top(full) + full.offsetHeight + (full.matches(".act-head") ? 8 : 22) : b && b.matches(".card, section") ? top(b) + 44 : b ? top(b) + b.offsetHeight + 30 : a ? top(a) + a.offsetHeight + 30 : 0;
@@ -1981,6 +1981,8 @@
     maybeOnboard();
     const v = VIEWS[S.view] || VIEWS.home;
     document.body.dataset.view = VIEWS[S.view] ? S.view : "home";
+    document.body.dataset.home = homeStyle();
+    try { localStorage.setItem("wallet:home", homeStyle()); } catch { }
     if (v.title === "BudgetSplit") shell.title.replaceChildren(...brandMark());
     else shell.title.textContent = tr(v.title);
     { const t = topLine(); if (shell.sub.textContent !== t) shell.sub.textContent = t; }
@@ -2038,7 +2040,7 @@
       const [amt, safe] = shell.dockBal.children;
       shell.dockTexts = [money(S.homeTotal), money(S.homeTotal, { whole: true }), money(S.homeTotal, { whole: true, compact: true })];
       if (!shell.dockTexts.includes(amt.textContent)) amt.textContent = shell.dockTexts[0];
-      const sf = S.homeSafe ? `${money(S.homeSafe.perDay, { whole: true })} ${tr("a day")}` : tr("Total balance");
+      const sf = S.homeWeek != null ? `${money(S.homeWeek, { whole: true })} ${tr("a week")}` : S.homeSafe ? `${money(S.homeSafe.perDay, { whole: true })} ${tr("a day")}` : tr("Total balance");
       if (safe.textContent !== sf) safe.textContent = sf;
     }
     shell.top.classList.toggle("has-bal", on);
@@ -4530,6 +4532,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.156.0", items: [
+      ["", "New Home in black and gold", "body gets data-home (new or old). The new Home has no blue band: the page is black in dark mode and cream in light mode, gold is used for what matters, and --edge-c gives the status bar color. Order: what can be spent (a week until payday when money is short, a day otherwise, or the amount over plan), four most used categories, this week, today, shared, then balance, investments and next bill. The balance chart (forecastCard) and the over plan details moved to Plan, which takes the blue that Home had. The classic Home is unchanged."]
+    ] },
     { v: "3.155.2", items: [
       ["", "Weeks open on Home", "Tapping a week's bar on the new Home now shows that week in place: its total, its categories and, one tap further, its payments. Tap the bar again to close it. Tapping the amount still opens Your weeks, with the weekly target."]
     ] },
@@ -5192,6 +5197,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.156.0", items: [
+      ["home", "A lighter Home", "Home now answers three questions: what you can spend, what you spent and who owes you. Tap a category to add an expense, or a bar to open that week. Your balance chart moved to Plan."]
+    ] },
     { v: "3.154.0", items: [
       ["filter", "Filter your activity", "In Activity, tap the button next to the search to choose dates, categories, accounts, people or amounts. You see the total of what you picked, and you can put the biggest first."]
     ] },
@@ -5691,6 +5699,7 @@
     if (plan.base > 0) L.push(`Month plan: ${M(plan.base)}, ${M(plan.base - s.spent)} left.`);
     const safe = safeToSpend();
     if (safe) L.push(safe.left >= 0 ? `Safe to spend: ${M(safe.perDay)} a day for the next ${safe.daysLeft} days (${M(safe.left)} left in the spending part of the plan).` : `Over the spending part of the plan by ${M(-safe.left)}, with ${safe.daysLeft} days to go.`);
+    if (homeStyle() === "new") L.push("Home screen now (newer than the app guide): what the user can spend, four quick add categories, This week with a bar for each of the last weeks (tap a bar to see that week in place), Today, Shared, then Balance (tap to open the accounts), Investments and Next bill. The month forecast, goals and Insights are in the Plan tab; in Plan, tap Safe to spend when over plan to see what pushed it over.");
     const spentToday = rows("transactions").filter(x => x.kind === "expense" && x.occurred_on === today()).reduce((t, x) => t + txMain(x), 0);
     L.push(`Spent today: ${M(spentToday)}.`);
     const wk = weekInfo();
@@ -6806,53 +6815,9 @@
     const bars = n => Array.from({ length: n }, () => h("i"));
     toneSheet("#3b74d0", "Which Home do you want?", h("div", { class: "form" },
       h("div", { class: "ha-pair" },
-        card("new", "New", "Starts with an answer: how your month is going and how it will end.", [h("b", null, h("u"), h("u"), icon("chart", "ico sm")), ...bars(3)]),
+        card("new", "New", "Starts with what you can spend, then today, your weeks and who owes you.", [h("b", null, h("u"), h("u"), icon("chart", "ico sm")), ...bars(3)]),
         card("old", "Classic", "Starts with your total balance, then everything on one page.", [h("b", null, h("u", { class: "thin" }), h("em")), h("span", { class: "ha-tiles" }, bars(3)), ...bars(2)])),
       h("p", { class: "hint" }, "Your entries and settings stay the same. You can switch anytime in Settings → App.")));
-  }
-
-  function homeChart(f) {
-    const W = innerWidth >= 900 ? 860 : 340, H = innerWidth >= 900 ? 130 : 84, P = 7, n = f.pts.length, vals = f.pts.map(p => p.v), hi = Math.max(...vals), lo = Math.min(...vals), span = hi - lo || 1;
-    const X = i => P + i * (W - 2 * P) / (n - 1), Y = v => P + (hi - v) / span * (H - 2 * P);
-    const el = (tag, at) => { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); return e; };
-    const ti = Math.max(0, f.pts.findIndex(p => p.d === f.t));
-    const path = (a, b) => f.pts.slice(a, b).map((p, i) => `${i ? "L" : "M"}${X(a + i).toFixed(1)},${Y(p.v).toFixed(1)}`).join(" ");
-    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "nh-chart", "aria-hidden": "true" });
-    svg.append(el("path", { d: path(0, ti + 1), class: "nh-past" }), el("path", { d: path(ti, n), class: "nh-next" }), el("circle", { cx: X(n - 1).toFixed(1), cy: Y(f.last.v).toFixed(1), r: "5.5", class: "nh-end" }));
-    const day = d => dfmt({ day: "numeric", month: "short" }).format(new Date(d + "T12:00:00"));
-    const x = X(ti) / W * 100;
-    return h("div", { class: "nh-fc" }, svg, h("div", { class: "nh-days" }, x > 20 ? h("span", null, day(monthStart(thisMonth()))) : null, h("span", { class: "nh-today", style: { left: `${Math.max(7, Math.min(innerWidth < 360 ? 68 : 74, x)).toFixed(1)}%` } }, "Today"), h("span", { class: "nh-last" }, day(f.end))));
-  }
-
-  function homeWorth(total, pf) {
-    const n = rows("accounts").filter(a => !a.archived).length;
-    const paid = holdings().reduce((t, x) => t + (holdMain(x) == null ? costMain(x) || 0 : 0), 0);
-    const pct = pf.cost ? pf.gain / pf.cost * 100 : null;
-    const sub = pf.missing ? (pf.missing === holdings().length ? "What you paid" : "Some at what you paid") : pct == null ? `${holdings().length} ${tr(holdings().length === 1 ? "asset" : "assets")}` : `${pct >= 0 ? "+" : "−"}${Math.abs(pct).toFixed(1)}% ${tr("all time")}`;
-    return h("div", { class: "nh-own" },
-      h("div", { class: "nh-box" },
-        h("button", { type: "button", on: { click: () => { store.set("homeOpen", "acc"); render(); const el = document.querySelector(".nh-more"); if (el) el.scrollIntoView({ behavior: RM.matches ? "auto" : "smooth", block: "center" }); } } },
-          h("span", null, "Balance"), lensed(h("b", { class: "num" }, money(total)), total, mainCur()), h("small", null, `${n} ${tr(n === 1 ? "account" : "accounts")}`)),
-        eyeButton()),
-      h("div", { class: "nh-box" },
-        h("button", { type: "button", on: { click: () => portfolioSheet() } },
-          h("span", null, "Investments"), lensed(h("b", { class: "num" }, money(pf.value + paid, { whole: true })), pf.value + paid, mainCur()), h("small", { class: "num" + (pf.missing || pct == null ? "" : pct >= 0 ? " up" : " down") }, sub))));
-  }
-
-  function homeHero(m, safe, total, pf) {
-    const p = planFor(m), over = safe ? -safe.left : 0, { mood } = spendState(), f = forecastData();
-    const W = v => money(v, { whole: true });
-    const bad = !!safe && safe.left < 0.5, tone = bad ? "over" : mood === "fast" ? "fast" : "calm";
-    const title = !(p.base > 0) ? `You have ${W(total)}` : over > 0.5 ? `You're ${W(over)} over plan` : bad ? `Your spending money for ${monthName(m)} is used up` : mood === "fast" ? `You're spending fast. ${W(safe.perDay)} a day is left` : `You're on track. You can spend ${W(safe.perDay)} a day`;
-    const line = !f ? "Add a few more entries to see where your month is heading." : f.firstNeg ? `At this pace, you'll go below zero on ${dayLabel(f.firstNeg.d)}.` : payOn() ? `At this pace, you'll have ${W(f.last.v)} on ${dayMonth(f.end)}.` : `At this pace, you'll end ${monthName(monthOf(f.end))} with ${W(f.last.v)}.`;
-    const toPlan = () => { S.month = m; go("plan"); };
-    return h("section", { class: "nh-hero" },
-      p.base > 0 ? h("span", { class: "nh-tag " + tone }, h("i"), monthName(m)) : null,
-      h("h2", null, title),
-      h("p", { class: "nh-line" }, line),
-      f && f.pts.length > 2 ? homeChart(f) : null,
-      h("button", { type: "button", class: "nh-go", on: { click: !(p.base > 0) || !bad ? toPlan : () => overSheet(m) } }, !(p.base > 0) ? "Set up your monthly plan" : bad ? "See what pushed you over" : "See your plan"),
-      pf ? homeWorth(total, pf) : h("div", { class: "nh-bal" }, h("span", null, "Balance"), lensed(h("b", { class: "num" }, money(total)), total, mainCur()), eyeButton()));
   }
 
   function overSheet(m) {
@@ -6913,17 +6878,66 @@
       x.apart.length ? h("div", { class: "wk-list" }, h("span", { class: "hlabel" }, "Not counted in the week"), x.apart.sort((a, b) => txMain(b) - txMain(a)).map(t => payment(t, true))) : null
     ];
   }
+  const homeHead = (title, sub, val, fn) => h("button", { type: "button", class: "gh-head", on: { click: fn } }, h("span", null, h("strong", null, title), sub ? h("small", null, sub) : null), val != null ? h("b", { class: "num" }, val) : null);
+  const homeItem = (color, glyph, title, sub, val, fn) => h("button", { type: "button", class: "gh-row", style: { "--c": color }, on: { click: fn } }, h("i", { class: "gh-ic" }, glyph), h("span", null, h("strong", null, title), h("small", null, sub)), h("b", { class: "num" }, val));
+  const homeLine = (title, val, fn, open) => h("button", { type: "button", class: "gh-line" + (open ? " on" : ""), "aria-expanded": open == null ? null : String(open), on: { click: fn } }, h("span", null, title), h("b", { class: "num" }, val), icon("fwd", "ico sm"));
+
+  function homeHero(m, safe, total) {
+    const W = v => money(v, { whole: true }), wk = weekInfo(), over = safe ? -safe.left : 0;
+    const toPlan = () => { S.month = m; go("plan"); };
+    const [lead, amount, unit, fn] = wk.low ? ["You can spend", wk.cash.perWeek, "a week", () => weekSheet()]
+      : !safe ? ["You have", total, "", toPlan]
+      : over > 0.5 ? ["You're over plan by", over, "", () => overSheet(m)]
+      : ["You can spend", safe.perDay, "a day", toPlan];
+    const pay = nextPayday(), days = daysInMonth(m), left = pay ? dayGap(today(), pay) : days - dayNo() + 1;
+    return h("section", { class: "nh-hero gh-hero" },
+      h("div", { class: "gh-top" }, h("span", null, lead), eyeButton()),
+      h("button", { type: "button", class: "gh-amt", on: { click: fn } }, h("b", { class: "num" }, W(amount)), unit ? h("span", null, unit) : null),
+      h("span", { class: "gh-bar", "aria-hidden": "true" }, h("i", { style: { width: Math.min(100, Math.max(3, (dayNo() - 1) / days * 100)).toFixed(1) + "%" } })),
+      h("div", { class: "gh-ends" }, h("span", null, dayMonth(monthStart(m))), h("span", null, pay ? left === 1 ? "1 day to payday" : `${left} days to payday` : left === 1 ? "Last day" : `${left} days left`)),
+      safe || wk.low ? null : h("button", { type: "button", class: "gh-plan", on: { click: toPlan } }, "Set up your monthly plan"));
+  }
+  const homeQuick = favs => h("section", { class: "gh-quick quick" }, favs.slice(0, 4).map(c => h("button", { type: "button", style: { "--c": c.color }, "aria-label": `${tr("Quick add")}: ${tr(c.name)}`, on: { click: () => txnSheet(null, { kind: "expense", category: c.id }) } }, h("i", null, catGlyph(c, "ico")), h("span", null, c.name))));
   function weekHome() {
     const w = weekInfo(), W = v => money(v, { whole: true });
     const sel = w.weeks.find(x => x.start === S.weekOn) || null, x = sel || { start: w.start, spent: w.spent }, now = x.start === w.start;
     const pick = k => { if (sel && sel.start === k) S.weekOn = null; else { S.weekOn = k; track("plan", "week"); } S.weekCat = null; render(); };
-    return h("div", { class: "wk-home" },
-      h("button", { type: "button", class: "wk-open", on: { click: () => weekSheet(x.start) } },
-        h("span", null, h("strong", null, now ? "This week" : `${dayMonth(x.start)} – ${dayMonth(addDays(x.start, 6))}`), h("b", { class: "num", "aria-live": "polite" }, W(x.spent)),
-          h("small", null, !now ? weekGap(w, x) || "A usual week" : w.goal ? `${tr(`of ${W(w.target)}`)} · ${tr(weekDaysLeft(w))}` : "Set a weekly target")),
-        now && w.goal ? h("em", { class: "num" }, weekLeft(w)) : null),
+    return h("section", { class: "gh-sec" },
+      homeHead(now ? "This week" : `${dayMonth(x.start)} – ${dayMonth(addDays(x.start, 6))}`, !sel ? null : !now ? weekGap(w, x) || "A usual week" : w.goal ? `${tr(`of ${W(w.target)}`)} · ${tr(weekDaysLeft(w))}` : null, W(x.spent), () => weekSheet(x.start)),
       w.weeks.length > 1 ? weekBars(w, x.start, pick) : null,
       sel ? h("div", { class: "wk-in" }, weekLists(sel, now, S.weekCat, id => { S.weekCat = id; render(); })) : null);
+  }
+  function homeToday(txns, spent) {
+    const list = txns.filter(x => x.kind === "expense" && x.occurred_on === today()), all = () => { S.filter = { q: "", kind: "all", account: null }; go("activity"); };
+    return h("section", { class: "gh-sec" },
+      homeHead("Today", null, money(spent, { whole: true }), all),
+      list.length ? list.slice(0, 3).map(x => {
+        const c = cat(x.category_id);
+        return homeItem(c ? c.color : "#5b7083", c ? catGlyph(c, "ico sm") : "?", x.note ? document.createTextNode(x.note) : c ? c.name : "Uncategorized", x.note && c ? c.name : payText(x) || (acc(x.account_id) || {}).name || "", fmt(Number(x.amount), x.currency), () => txnSheet(x));
+      }) : h("p", { class: "gh-none" }, "Nothing spent yet today."),
+      list.length > 3 ? h("button", { type: "button", class: "gh-all", on: { click: all } }, `See all ${list.length}`) : null);
+  }
+  function homeShared() {
+    const lb = loanBalances(), t = owedTotals(), W = v => money(v, { whole: true }), people = rows("people").sort(bySort);
+    const who = [
+      ...people.map((p, i) => ({ name: p.name, v: toMain(netMine(p, lb.get(p.id) || 0), p.currency), c: pColor(p, i), g: pMark(p), fn: () => personSheet(p) })),
+      ...[...GROUPS.list.values()].filter(g => g.joined).map(g => ({ name: g.meta.name, v: toMain(myGroupBalance(g), g.meta.currency), c: "#7a5cd6", g: icon("people", "ico sm"), fn: () => groupSheet(g.id) }))
+    ].filter(x => Math.abs(x.v) > 0.5).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+    if (!who.length) return null;
+    const mine = t.owed > 0.5;
+    return h("section", { class: "gh-sec" },
+      homeHead("Shared", mine ? "to collect" : "to repay", W(mine ? t.owed : t.owe), () => go("people")),
+      who.slice(0, 2).map(x => homeItem(x.c, x.g, document.createTextNode(x.name), x.v > 0 ? "Owes you" : "You owe", W(Math.abs(x.v)), x.fn)),
+      who.length > 2 ? h("button", { type: "button", class: "gh-all", on: { click: () => go("people") } }, `See all ${who.length}`) : null);
+  }
+  function homeLines(total, pf, accCard) {
+    const open = store.get("homeAcc", false), next = upcomingRules(30).find(x => x.kind !== "income");
+    const paid = holdings().reduce((t, x) => t + (holdMain(x) == null ? costMain(x) || 0 : 0), 0);
+    return h("section", { class: "gh-lines" },
+      homeLine("Balance", money(total), () => { store.set("homeAcc", !open); render(); }, open),
+      open ? accCard : null,
+      pf ? homeLine("Investments", money(pf.value + paid, { whole: true }), () => portfolioSheet()) : null,
+      next ? homeLine(`${tr("Next bill")}, ${dayMonth(next.next_on)}`, fmt(Number(next.amount), next.currency, { compact: true }), upcomingAll) : null);
   }
 
   function weekSheet(at) {
@@ -6967,29 +6981,6 @@
     toneSheet(WEEK_TONE, "Weekly target", body, h("button", { type: "button", class: "btn", on: { click: save } }, "Save"), { cls: "wk-sheet" });
   }
 
-  function homeRows(m, safe, spentToday) {
-    const W = v => money(v, { whole: true });
-    const row = (ic, c, title, sub, val, fn) => h("button", { type: "button", class: "nh-row", on: { click: fn } }, h("span", { class: "nh-ic", style: { "--c": c } }, icon(ic, "ico")), h("strong", null, title), h("small", null, sub), h("b", { class: "num" }, val));
-    const out = [], wk = weekInfo();
-    out.push(wk.low
-      ? row("coin", "#0e8257", "Until payday", `${tr("Spent today")}: ${W(spentToday)}`, `${W(wk.cash.perWeek).length > 8 ? weekAmt(wk.cash.perWeek) : W(wk.cash.perWeek)} a week`, () => weekSheet())
-      : safe
-      ? row("coin", safe.left < 0 ? "#c23a3a" : "#0e8257", safe.left > 0 ? "Safe to spend a day" : "Nothing left to spend", `${tr("Spent today")}: ${W(spentToday)}`, W(safe.perDay), () => { S.month = m; go("plan"); })
-      : row("coin", "#0e8257", "Spent today", `${tr("This month")}: ${W(monthStats(m).spent)}`, W(spentToday), () => { S.filter = { q: "", kind: "all", account: null }; go("activity"); }));
-    const next = upcomingRules(30).find(x => x.kind !== "income");
-    if (next) { const c = cat(next.category_id), a = acc(next.account_id); out.push(row("cal", "#d97a1c", next.note || (c ? c.name : "Bill"), [dayLabel(next.next_on), a ? a.name : null].filter(Boolean).join(" · "), fmt(Number(next.amount), next.currency, { compact: true }), upcomingAll)); }
-    const lb = loanBalances(), t = owedTotals();
-    const who = [...rows("people").map(p => [p.name, toMain(netMine(p, lb.get(p.id) || 0), p.currency)]), ...[...GROUPS.list.values()].filter(g => g.joined).map(g => [g.meta.name, toMain(myGroupBalance(g), g.meta.currency)])];
-    const mine = t.owed > 0.5, list = who.filter(x => mine ? x[1] > 0.5 : x[1] < -0.5).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
-    if (list.length) out.push(row("people", "#a82f60", mine ? "To collect" : "To repay", document.createTextNode(list.slice(0, 2).map(x => x[0]).join(", ") + (list.length > 2 ? ` +${list.length - 2}` : "")), W(mine ? t.owed : t.owe), () => go("people")));
-    return out;
-  }
-
-  function homeMore(open) {
-    const tile = (k, ic, label, fn) => h("button", { type: "button", class: "nh-tile" + (open === k ? " on" : ""), "aria-expanded": fn ? null : String(open === k), on: { click: fn || (() => { store.set("homeOpen", open === k ? null : k); render(); }) } }, icon(ic, "ico"), h("span", null, label));
-    return h("section", { class: "nh-more" }, h("h2", null, "More"), h("div", { class: "nh-tiles" }, tile("acc", "bank", "Accounts"), tile("fc", "chart", "Forecast"), tile("goals", "piggy", "Goals"), tile("ins", "grid", "Insights", () => { S.month = thisMonth(); go("insights"); })));
-  }
-
   function viewHome() {
     const st = settings();
     const bal = balances();
@@ -7007,6 +6998,7 @@
     const accounts = rows("accounts").filter(a => !a.archived).sort(bySort);
     const out = h("div", { class: "stack home-grid" });
     S.homeTotal = total; S.homeSafe = safe;
+    { const wk = homeStyle() === "new" ? weekInfo() : null; S.homeWeek = wk && wk.low ? wk.cash.perWeek : null; }
 
     const trend = balanceTrend(total);
     const tDelta = total - trend.vals[0];
@@ -7233,11 +7225,9 @@
 
     if (homeStyle() === "new") {
       out.classList.add("nh");
-      const open = store.get("homeOpen", null);
       out.append(...[
-        homeHero(m, safe, total, pf), h("section", { class: "nh-deep" }, weekHome(), homeRows(m, safe, spentToday)), start, pay, mEnd, needsCat, news, recap,
-        homeMore(open),
-        open === "acc" ? accCard : open === "fc" ? forecastCard() || h("section", { class: "card" }, h("p", { class: "empty" }, "Add a few more entries to see where your month is heading.")) : open === "goals" ? goalsCard(true) : null
+        homeHero(m, safe, total), favs.length && accounts.length ? homeQuick(favs) : null, start, pay, mEnd, needsCat,
+        weekHome(), homeToday(txns, spentToday), homeShared(), homeLines(total, pf, accCard), news, recap
       ].filter(Boolean));
       return out;
     }
@@ -8429,12 +8419,14 @@
     const safe = m === thisMonth() ? safeToSpend() : null;
     const steps = Object.entries(settings().incomeSteps).sort();
     out.append(h("section", { class: "card flush pl-nav" },
-      safe ? h("div", { class: "row" }, setIco("coin", safe.left >= 0 ? "#0e8257" : "#c23a3a"),
+      safe ? h(safe.left < -0.5 ? "button" : "div", { type: safe.left < -0.5 ? "button" : null, class: "row", on: safe.left < -0.5 ? { click: () => overSheet(m) } : {} }, setIco("coin", safe.left >= 0 ? "#0e8257" : "#c23a3a"),
         setText("Safe to spend", safe.left >= 0 ? `${money(safe.left, { whole: true })} left for the next ${safe.daysLeft} days` : `You're ${money(-safe.left, { whole: true })} over plan this month`),
         h("span", { class: "sx-val pl-safe" + (safe.left >= 0 ? "" : " bad") }, `${money(safe.perDay, { whole: true })} a day`)) : null,
       steps.length ? setNav("chart", "#8a640f", "Income history", steps.length > 1 ? `${steps.slice(-3).map(x => money(x[1], { whole: true })).join(" → ")}` : `From ${monthLabel(steps[0][0])}`, () => incomeSheet(m, "fixed")) : null,
       setNav("plan", "#5a3fb8", "Change the split", groups.map(g => `${g.name} ${g.pct}%`).join(" · "), planSplitSheet)));
 
+    const heading = m === thisMonth() && homeStyle() === "new" ? forecastCard() : null;
+    if (heading) out.append(heading);
     out.append(goalsCard(true), billsCard());
 
     const budgets = h("section", { class: "card flush" }, h("div", { class: "card-head" }, h("h2", null, "Category budgets")));
@@ -8965,7 +8957,7 @@
     if (innerWidth < 900 && window.scrollY === 0) requestAnimationFrame(() => { window.scrollTo(0, 1); requestAnimationFrame(() => window.scrollTo(0, 0)); });
   }
   function paintBar() {
-    const band = innerWidth >= 900 ? "" : document.querySelector(".start") ? "#11182e" : document.body.dataset.view ? getComputedStyle(document.body).getPropertyValue("--h1").trim() : "";
+    const band = innerWidth >= 900 ? "" : document.querySelector(".start") ? "#11182e" : document.body.dataset.view ? (getComputedStyle(document.body).getPropertyValue("--edge-c") || getComputedStyle(document.body).getPropertyValue("--h1")).trim() : "";
     const edge = band || "#11182e";
     const root = document.documentElement;
     const first = !paintBar.done;

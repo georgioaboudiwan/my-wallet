@@ -1,5 +1,15 @@
 window.WALLET_I18N = {
   words: {
+  "A lighter Home": ["Un accueil plus léger", "شاشة رئيسية أخف"],
+  "Home now answers three questions: what you can spend, what you spent and who owes you. Tap a category to add an expense, or a bar to open that week. Your balance chart moved to Plan.": ["L'accueil répond à trois questions : ce que vous pouvez dépenser, ce que vous avez dépensé et qui vous doit de l'argent. Touchez une catégorie pour ajouter une dépense, ou une barre pour ouvrir la semaine. Le graphique du solde est maintenant dans Plan.", "تجيب الشاشة الرئيسية على ثلاثة أسئلة: كم يمكنك أن تصرف، وكم صرفت، ومن يدين لك. اضغط على فئة لإضافة مصروف، أو على عمود لفتح ذلك الأسبوع. انتقل رسم الرصيد إلى الخطة."],
+  "You can spend": ["Vous pouvez dépenser", "يمكنك أن تصرف"],
+  "You have": ["Vous avez", "لديك"],
+  "You're over plan by": ["Vous dépassez le plan de", "تجاوزت الخطة بـ"],
+  "a week": ["par semaine", "في الأسبوع"],
+  "1 day to payday": ["1 jour avant la paie", "يوم واحد حتى الراتب"],
+  "Nothing spent yet today.": ["Rien dépensé aujourd'hui.", "لم تصرف شيئًا اليوم."],
+  "Next bill": ["Prochaine facture", "الفاتورة القادمة"],
+  "Starts with what you can spend, then today, your weeks and who owes you.": ["Commence par ce que vous pouvez dépenser, puis aujourd'hui, vos semaines et qui vous doit de l'argent.", "تبدأ بما يمكنك صرفه، ثم اليوم وأسابيعك ومن يدين لك."],
   "A usual week": ["Une semaine habituelle", "أسبوع معتاد"],
   "Until payday": ["Jusqu'à la paie", "حتى يوم الراتب"],
   "Your weeks": ["Vos semaines", "أسابيعك"],
@@ -2874,3 +2884,4 @@ window.WALLET_I18N.patterns.unshift(
   ["^(\\d+) payments$", "$1 paiements", "$1 دفعات"]
 );
 window.WALLET_I18N.patterns.unshift(["^(\\S+(?: [\\d.,]+)?) a week$", "$1/sem.", "$1 في الأسبوع"]);
+window.WALLET_I18N.patterns.unshift(["^(\\d+) days to payday$", "$1 jours avant la paie", "$1 يومًا حتى الراتب"]);
