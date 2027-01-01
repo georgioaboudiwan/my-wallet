@@ -345,6 +345,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.151.2 | Fix: the Add currency button no longer overlaps the hours of work | No listing change |
 | 3.152.0 | Google Maps for the map and place search, up to the free limit, then the simpler map | Privacy policy and terms updated (Google receives the internet address, map area and search words). Data safety: no new data type. The website key only works on the app's web address: the store package loads the same address, so check the map there. The free limit is shared by all users: raise it or pay before a wide launch |
 | 3.152.1 | Fix: today's change on stocks is one day, and prices include after-hours trading | No listing change; no new data collected |
+| 3.153.0 | This week on Home: weekly spending, a target you can set, the last weeks and where the money went | Consider "see what you can spend this week" in the description; refresh the Home screenshot. No new data type, privacy policy unchanged |
 
 ## Save for the native app
 

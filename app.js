@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.152.1";
+  const VERSION = "3.153.0";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -676,6 +676,7 @@
       incomeSteps: d.incomeSteps && typeof d.incomeSteps === "object" ? Object.fromEntries(Object.entries(d.incomeSteps).filter(([k, v]) => /^\d{4}-\d{2}$/.test(k) && Number(v) > 0).map(([k, v]) => [k, Number(v)])) : {},
       incomeByMonth: d.incomeByMonth && typeof d.incomeByMonth === "object" ? Object.fromEntries(Object.entries(d.incomeByMonth).filter(([k, v]) => /^\d{4}-\d{2}$/.test(k) && Number(v) > 0).map(([k, v]) => [k, Number(v)])) : {},
       pay: (p => ({ on: p.on === true, day: Number(p.day) >= 1 && Number(p.day) <= 28 ? Math.round(Number(p.day)) : 1, ids: idList(p.ids), skip: idList(p.skip) }))(d.pay && typeof d.pay === "object" ? d.pay : {}),
+      weekTarget: Number(d.weekTarget) > 0 ? Number(d.weekTarget) : 0,
       seeded: !!d.seeded,
       name: typeof d.name === "string" ? d.name : ""
     };
@@ -1610,6 +1611,56 @@
     const left = p.buckets.filter(b => !b.g.save).reduce((a, b) => a + b.planned - b.actual, 0);
     const daysLeft = daysInMonth(m) - dayNo() + 1;
     return { perDay: Math.max(0, left) / daysLeft, left, daysLeft };
+  }
+
+  const WEEK_BIG_USD = 75;
+  const WEEK_TONE = "#5a3fb8";
+  const keptOut = c => !!c && (groupInfo(groupOf(c)).save || /family support|remittance/i.test(c.name));
+  const roundNice = v => {
+    if (!(v > 0)) return 0;
+    const mag = 10 ** Math.floor(Math.log10(v)), lead = v / mag, step = lead < 2 ? mag / 10 : lead < 5 ? mag / 4 : mag / 2;
+    return roundCur(Math.round(v / step) * step, mainCur());
+  };
+  function weekSuggested() {
+    const m = thisMonth(), p = planFor(m);
+    if (!(p.base > 0)) return 0;
+    const planned = p.buckets.filter(b => !b.g.save).reduce((t, b) => t + b.planned, 0);
+    const family = k => [...monthStats(k).byCat].reduce((t, [id, v]) => { const c = cat(id); return c && !c.virtual && keptOut(c) && !groupInfo(groupOf(c)).save ? t + v : t; }, 0);
+    return roundNice((planned - Math.max(family(m), family(shiftMonth(m, -1)))) * 7 / 30.4);
+  }
+  function nextPayday() {
+    if (payOn()) return addDays(monthEnd(thisMonth()), 1);
+    return rows("rules").filter(r => r.active && isSalaryRule(r) && DATE_RE.test(r.next_on) && r.next_on > today()).map(r => r.next_on).sort()[0] || null;
+  }
+  function weekCash(start, end, spent) {
+    const t = today(), pay = nextPayday();
+    if (!pay || pay <= end || dayGap(t, pay) > 45) return null;
+    const bal = balances();
+    const cash = rows("accounts").filter(a => !a.archived && a.kind !== "savings").reduce((v, a) => v + toMain(bal.get(a.id) || 0, a.currency), 0);
+    if (!(cash > 0)) return null;
+    const bills = upcomingRules(dayGap(t, pay)).filter(r => r.kind === "expense" && r.next_on < pay).reduce((v, r) => v + toMain(Number(r.amount) || 0, r.currency), 0);
+    const free = Math.max(0, cash - bills);
+    return { pay, free, cap: (free + spent) / dayGap(start, pay) * 7, perWeek: Math.min(free, free / dayGap(t, pay) * 7) };
+  }
+  function weekInfo() {
+    const start = weekKey(), end = addDays(start, 6), from = addDays(start, -42), bigAt = convert(WEEK_BIG_USD, "USD", mainCur());
+    const weeks = Array.from({ length: 7 }, (_, i) => ({ start: addDays(from, i * 7), spent: 0 }));
+    const byCat = new Map(), apart = [];
+    let first = "";
+    for (const x of rows("transactions")) {
+      if (x.kind !== "expense" || !DATE_RE.test(x.occurred_on)) continue;
+      if (!first || x.occurred_on < first) first = x.occurred_on;
+      if (x.occurred_on < from || x.occurred_on > end) continue;
+      const u = txMain(x), now = x.occurred_on >= start;
+      if (u >= bigAt || keptOut(cat(x.category_id))) { if (now) apart.push(x); continue; }
+      weeks[Math.floor(dayGap(from, x.occurred_on) / 7)].spent += u;
+      if (now) byCat.set(x.category_id, (byCat.get(x.category_id) || 0) + u);
+    }
+    const spent = weeks[6].spent, done = weeks.slice(0, 6).filter(w => first && w.start >= first);
+    const own = settings().weekTarget, goal = own || weekSuggested(), cash = goal ? weekCash(start, end, spent) : null;
+    const low = !!cash && cash.cap < goal;
+    const target = low ? cash.cap : goal;
+    return { start, end, spent, weeks: weeks.filter(w => first && addDays(w.start, 6) >= first), usual: done.length ? done.reduce((t, w) => t + w.spent, 0) / done.length : null, byCat, apart: apart.sort((a, b) => txMain(b) - txMain(a)), own, goal, target, low, cash, left: target - spent, daysLeft: dayGap(today(), end) + 1 };
   }
 
   function shake(el) {
@@ -4479,6 +4530,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.153.0", items: [
+      ["", "How the week is counted", "weekInfo() runs on the phone, Monday to Sunday. Everyday spending leaves out expenses worth 75 USD or more, family support, categories in a savings group and loans. settings.weekTarget is the user's own target; without it, the target follows the spending part of the plan, minus family support. When money outside savings accounts, minus bills due, can't cover the target until the next payday, that week's target is lowered. Gio gets the same numbers in its context; the assistant function did not change."]
+    ] },
     { v: "3.152.1", items: [
       ["", "Today's change on stocks is one day, not a week", "The prices function asked Yahoo for 5 days and used chartPreviousClose, which is the close before those 5 days. It now compares with the last close before today and gives 0 when the market has not traded today. Stock prices also use the latest before-hours or after-hours trade, closer to what a broker shows."]
     ] },
@@ -5126,6 +5180,9 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.153.0", items: [
+      ["cal", "Your week at a glance", "Home now shows what you spent this week and what is left. Tap This week to compare with your other weeks, see where the money went and set your weekly target."]
+    ] },
     { v: "3.151.0", items: [
       ["coin", "Pay in two currencies", "Paid part in dollars and part in lira? Type the first amount, tap Add under it and type the second. It's saved as one expense, and each account goes down by what you paid from it."]
     ] },
@@ -5621,6 +5678,8 @@
     if (safe) L.push(safe.left >= 0 ? `Safe to spend: ${M(safe.perDay)} a day for the next ${safe.daysLeft} days (${M(safe.left)} left in the spending part of the plan).` : `Over the spending part of the plan by ${M(-safe.left)}, with ${safe.daysLeft} days to go.`);
     const spentToday = rows("transactions").filter(x => x.kind === "expense" && x.occurred_on === today()).reduce((t, x) => t + txMain(x), 0);
     L.push(`Spent today: ${M(spentToday)}.`);
+    const wk = weekInfo();
+    L.push(`This week (${wk.start} to ${wk.end}): ${M(wk.spent)} everyday spending${wk.goal ? `, weekly target ${M(wk.target)}, ${M(Math.abs(wk.left))} ${wk.left >= 0 ? "left" : "over"}` : ", no weekly target set"}${wk.low ? ` (usual target ${M(wk.goal)}, lowered because ${M(wk.cash.free)} has to last until payday on ${wk.cash.pay}; from today that is about ${M(wk.cash.perWeek)} a week)` : ""}${wk.usual != null ? `. A usual week is ${M(wk.usual)}` : ""}. Big purchases, family support and loans are not counted in the week. In the app: Home, This week; change the target there with Change weekly target.`);
     const fc = forecastData();
     if (fc && fc.last) L.push(`Month-end forecast (from usual daily spending of about ${M(fc.daily)}, bills, repeating entries, salary and loans with a due date): balance now ${M(fc.now)}, about ${M(fc.last.v)} on ${fc.end}; lowest ${M(fc.low.v)} on ${fc.low.d}${fc.firstNeg ? `; goes below zero on ${fc.firstNeg.d}` : "; never below zero"}.`);
     const gone = Math.round(Math.min(1, dayNo() / daysInMonth(m)) * 100);
@@ -6796,6 +6855,65 @@
       s.loanOut > 0.5 ? h("p", { class: "hint hcard-note" }, `The ${W(s.loanOut)} you gave to people isn't counted in your plan.`) : null), h("button", { type: "button", class: "btn", on: { click: () => { closeSheet(); S.month = m; go("plan"); } } }, "Open my plan"), { cls: "hold-sheet ov-sheet" });
   }
 
+  const weekDaysLeft = w => w.daysLeft === 1 ? "Last day" : `${w.daysLeft} days left`;
+  const weekLeft = w => `${money(Math.abs(w.left), { whole: true })} ${w.left >= -0.5 ? "left" : "over"}`;
+  function weekRow() {
+    const w = weekInfo(), W = v => money(v, { whole: true });
+    return h("button", { type: "button", class: "nh-row wk-row", on: { click: weekSheet } },
+      h("span", { class: "nh-ic", style: { "--c": WEEK_TONE } }, icon("cal", "ico")), h("strong", null, "This week"),
+      h("small", null, w.goal ? `${tr(`${W(w.spent)} of ${W(w.target)}`)} · ${tr(weekDaysLeft(w))}` : "Set a weekly target"),
+      h("b", { class: "num" + (w.goal && w.left < -0.5 ? " neg" : "") }, w.goal ? weekLeft(w) : W(w.spent)));
+  }
+
+  function weekSheet() {
+    const w = weekInfo(), W = v => money(v, { whole: true }), over = w.goal && w.left < -0.5;
+    track("plan", "week");
+    const cats = [...w.byCat].filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]), topCat = cats.length ? cats[0][1] : 1;
+    const top = Math.max(1, ...w.weeks.map(x => x.spent));
+    const toActivity = q => { closeSheet(); S.filter = { q, kind: "expense", account: null }; go("activity"); };
+    const body = h("div", { class: "form hold-form" },
+      h("div", { class: "hhead" }, h("div", { class: "hhero wk-hero" },
+        h("span", { class: "hhero-sub" }, `${dayMonth(w.start)} – ${dayMonth(w.end)}`),
+        h("strong", { class: "hhero-big num" }, W(w.spent)),
+        w.goal ? h("span", { class: "pl-bar wk-bar" + (over ? " over" : ""), "aria-hidden": "true" }, h("i", { style: { width: Math.min(100, w.target > 0 ? w.spent / w.target * 100 : 100).toFixed(1) + "%" } })) : null,
+        w.goal ? h("span", { class: "wk-sum num" }, h("span", null, `of ${W(w.target)}`), h("b", null, weekLeft(w))) : null)),
+      w.low ? h("section", { class: "hcard pl-say" }, icon("coin", "ico"), h("p", null, `Lower than your usual ${W(w.goal)}, because you have ${W(w.cash.free)} until payday on ${dayMonth(w.cash.pay)}. From today, that's about ${W(w.cash.perWeek)} a week.`)) : null,
+      w.weeks.length > 1 ? h("section", { class: "hcard wk-card" },
+        h("div", { class: "wk-head" }, h("strong", null, "Week by week"), w.usual != null ? h("small", { class: "num" }, `Usual week: ${W(w.usual)}`) : null),
+        h("div", { class: "wk-bars" }, w.weeks.map((x, i) => h("div", { class: "wk-col" + (i === w.weeks.length - 1 ? " on" : "") },
+          h("span", { class: "num" }, W(x.spent)), h("i", { style: { height: Math.max(3, x.spent / top * 96).toFixed(1) + "px" } }), h("small", null, `${Number(x.start.slice(8))}/${Number(x.start.slice(5, 7))}`))))) : null,
+      cats.length ? h("div", null, h("span", { class: "hlabel" }, "Where it went"), h("section", { class: "hcard" }, cats.map(([id, v]) => {
+        const c = cat(id);
+        return h("button", { type: "button", class: "ov-row tap", style: { "--c": c ? c.color : "#5b7083" }, on: { click: () => toActivity(c ? c.name : "") } },
+          h("i"), h("span", null, h("strong", null, c ? c.name : "Uncategorized"), h("span", { class: "ov-bar" }, h("i", { style: { width: (v / topCat * 100).toFixed(1) + "%" } }))), h("b", { class: "num" }, W(v)));
+      }))) : h("section", { class: "hcard" }, h("p", { class: "empty" }, "No everyday spending yet this week.")),
+      w.apart.length ? h("div", null, h("span", { class: "hlabel" }, "Not counted in your week"), h("section", { class: "hcard" }, w.apart.map(x => {
+        const c = cat(x.category_id);
+        return h("div", { class: "ov-row", style: { "--c": c ? c.color : "#5b7083" } }, h("i"), h("span", null, x.note ? h("strong", null, document.createTextNode(x.note)) : h("strong", null, c ? c.name : "Uncategorized"), h("small", null, dayLabel(x.occurred_on))), h("b", { class: "num" }, W(txMain(x))));
+      }))) : null,
+      h("p", { class: "hint hcard-note" }, `Purchases of ${money(convert(WEEK_BIG_USD, "USD", mainCur()), { whole: true, show: true })} or more, family support and loans are kept out of your week.`));
+    toneSheet(WEEK_TONE, "This week", body, h("button", { type: "button", class: "btn", on: { click: weekTargetSheet } }, w.goal ? "Change weekly target" : "Set a weekly target"), { cls: "wk-sheet" });
+  }
+
+  function weekTargetSheet() {
+    const cur = mainCur(), own = settings().weekTarget, hint = weekSuggested();
+    const err = h("p", { class: "form-err", role: "alert" });
+    const input = h("input", { id: "wk-target", class: "pl-in num", inputmode: "decimal", autocomplete: "off", placeholder: "0", "aria-label": `${tr("Weekly target")} (${curSymbol(cur)})`, value: own || hint ? String(own || hint) : "" });
+    const done = (v, msg) => { saveSettings({ weekTarget: v }); track("plan", "week_target"); toast(msg); weekSheet(); };
+    const save = () => {
+      const v = parseAmt(input.value);
+      if (!v) return fail(err, "Enter an amount above zero.", input);
+      done(v, "Weekly target saved.");
+    };
+    const body = h("form", { class: "form hold-form pl-form", novalidate: true, on: { submit: e => { e.preventDefault(); save(); } } },
+      h("div", { class: "hhead" }, h("div", { class: "hhero" }, h("span", { class: "hhero-sub" }, "To spend each week"),
+        h("label", { class: "pl-inwrap" }, h("span", { class: "num" }, curSymbol(cur)), input),
+        hint ? h("button", { type: "button", class: "hhero-pill pl-use num", on: { click: () => done(0, "Your weekly target now follows your plan.") } }, `Follow my plan: ${money(hint, { whole: true, show: true })}`) : null)),
+      h("section", { class: "hcard pl-say" }, icon("cal", "ico"), h("p", null, "Weeks run from Monday to Sunday. If your accounts can't cover the target until payday, that week's target goes down by itself.")),
+      err);
+    toneSheet(WEEK_TONE, "Weekly target", body, h("button", { type: "button", class: "btn", on: { click: save } }, "Save"), { cls: "wk-sheet" });
+  }
+
   function homeRows(m, safe, spentToday) {
     const W = v => money(v, { whole: true });
     const row = (ic, c, title, sub, val, fn) => h("button", { type: "button", class: "nh-row", on: { click: fn } }, h("span", { class: "nh-ic", style: { "--c": c } }, icon(ic, "ico")), h("strong", null, title), h("small", null, sub), h("b", { class: "num" }, val));
@@ -6803,6 +6921,7 @@
     out.push(safe
       ? row("coin", safe.left < 0 ? "#c23a3a" : "#0e8257", safe.left > 0 ? "Safe to spend a day" : "Nothing left to spend", `${tr("Spent today")}: ${W(spentToday)}`, W(safe.perDay), () => { S.month = m; go("plan"); })
       : row("coin", "#0e8257", "Spent today", `${tr("This month")}: ${W(monthStats(m).spent)}`, W(spentToday), () => { S.filter = { q: "", kind: "all", account: null }; go("activity"); }));
+    out.push(weekRow());
     const next = upcomingRules(30).find(x => x.kind !== "income");
     if (next) { const c = cat(next.category_id), a = acc(next.account_id); out.push(row("cal", "#d97a1c", next.note || (c ? c.name : "Bill"), [dayLabel(next.next_on), a ? a.name : null].filter(Boolean).join(" · "), fmt(Number(next.amount), next.currency, { compact: true }), upcomingAll)); }
     const lb = loanBalances(), t = owedTotals();
@@ -7069,7 +7188,7 @@
       return out;
     }
     out.append(...[
-      wallet, start, tiles,
+      wallet, start, tiles, weekRow(),
       budgets, pay, mEnd, needsCat, news, recap,
       accCard, tank, forecastCard(), bills, quick, recent,
       loans, goals, inv,
@@ -12964,7 +13083,7 @@
     const factor = rateOf(next) / rateOf(old);
     const items = rows("categories").filter(c => Number(c.budget) > 0).map(c => ({ t: "categories", r: { ...c, budget: roundCur(Number(c.budget) * factor, next) } }));
     const st = settings();
-    items.push({ t: "settings", r: { id: settingsId(), data: { ...storedSettings(), main: next, rates: st.rates, income: st.income ? roundCur(st.income * factor, next) : 0, incomeByMonth: Object.fromEntries(Object.entries(st.incomeByMonth).map(([k, v]) => [k, roundCur(v * factor, next)])), incomeSteps: Object.fromEntries(Object.entries(st.incomeSteps).map(([k, v]) => [k, roundCur(v * factor, next)])) } } });
+    items.push({ t: "settings", r: { id: settingsId(), data: { ...storedSettings(), main: next, rates: st.rates, income: st.income ? roundCur(st.income * factor, next) : 0, weekTarget: st.weekTarget ? roundCur(st.weekTarget * factor, next) : 0, incomeByMonth: Object.fromEntries(Object.entries(st.incomeByMonth).map(([k, v]) => [k, roundCur(v * factor, next)])), incomeSteps: Object.fromEntries(Object.entries(st.incomeSteps).map(([k, v]) => [k, roundCur(v * factor, next)])) } } });
     putMany(items);
     toast(`Totals are now shown in ${next}. Budgets and income were converted.`);
   }
