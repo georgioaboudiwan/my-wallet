@@ -2895,3 +2895,52 @@ window.WALLET_I18N.patterns.unshift(
 );
 window.WALLET_I18N.patterns.unshift(["^(\\S+(?: [\\d.,]+)?) a week$", "$1/sem.", "$1 في الأسبوع"]);
 window.WALLET_I18N.patterns.unshift(["^(\\d+) days to payday$", "$1 jours avant la paie", "$1 يومًا حتى الراتب"]);
+Object.assign(window.WALLET_I18N.words, {
+  "Tap a line to see what's behind it": ["Touchez une ligne pour voir le détail", "اضغط على سطر لترى ما وراءه"],
+  "In your accounts": ["Sur vos comptes", "في حساباتك"],
+  "Bills before payday": ["Factures avant la paie", "فواتير قبل الراتب"],
+  "Free until payday": ["Libre jusqu'à la paie", "المتاح حتى الراتب"],
+  "Less than a week to payday": ["Moins d'une semaine avant la paie", "أقل من أسبوع حتى الراتب"],
+  "Savings accounts aren't counted. What you can spend is spread evenly until payday.": ["Les comptes d'épargne ne sont pas comptés. Ce que vous pouvez dépenser est réparti de façon égale jusqu'à la paie.", "حسابات التوفير غير محسوبة. ما يمكنك صرفه موزّع بالتساوي حتى يوم الراتب."],
+  "See this week": ["Voir cette semaine", "عرض هذا الأسبوع"],
+  "Set in your plan": ["Fixé dans votre plan", "محدد في خطتك"],
+  "Set aside to save": ["Mis de côté pour épargner", "مخصص للتوفير"],
+  "Spent so far": ["Dépensé jusqu'ici", "المصروف حتى الآن"],
+  "Left this month": ["Reste ce mois-ci", "المتبقي هذا الشهر"],
+  "Open investments": ["Ouvrir les investissements", "فتح الاستثمارات"],
+  "Add again today": ["Ajouter à nouveau aujourd'hui", "أضفه مجددًا اليوم"],
+  "Move to another account": ["Déplacer vers un autre compte", "انقله إلى حساب آخر"],
+  "See how it repeats": ["Voir la répétition", "عرض التكرار"],
+  "Find similar": ["Trouver des semblables", "ابحث عن المشابه"],
+  "Actions": ["Actions", "إجراءات"],
+  "Search everything": ["Tout rechercher", "ابحث في كل شيء"],
+  "Clear": ["Effacer", "مسح"],
+  "Search your entries, categories, people, places, goals, bills and settings. Type an amount to find it.": ["Recherchez vos opérations, catégories, personnes, lieux, objectifs, factures et réglages. Tapez un montant pour le trouver.", "ابحث في قيودك وفئاتك والأشخاص والأماكن والأهداف والفواتير والإعدادات. اكتب مبلغًا للعثور عليه."],
+  "Recent searches": ["Recherches récentes", "عمليات البحث الأخيرة"],
+  "1 entry": ["1 opération", "قيد واحد"],
+  "Open in Activity": ["Ouvrir dans Activité", "افتح في النشاط"],
+  "Group": ["Groupe", "مجموعة"],
+  "Nothing found for this search.": ["Aucun résultat pour cette recherche.", "لا نتائج لهذا البحث."],
+  "Pull to search": ["Tirez pour rechercher", "اسحب للبحث"],
+  "Release to search": ["Relâchez pour rechercher", "اترك للبحث"],
+  "Release to refresh": ["Relâchez pour actualiser", "اترك للتحديث"],
+  "Taps you can feel": ["Touchers que l'on sent", "لمسات تشعر بها"],
+  "A light tap when you pick, save or confirm, on phones that support it": ["Une légère vibration quand vous choisissez, enregistrez ou confirmez, sur les téléphones compatibles", "نقرة خفيفة عند الاختيار أو الحفظ أو التأكيد، على الهواتف التي تدعمها"],
+  "Pull down on any screen to search your entries, categories, people, places, goals, bills and settings.": ["Tirez vers le bas sur n'importe quel écran pour rechercher vos opérations, catégories, personnes, lieux, objectifs, factures et réglages.", "اسحب للأسفل في أي شاشة للبحث في قيودك وفئاتك والأشخاص والأماكن والأهداف والفواتير والإعدادات."],
+  "Grouped by day. Tap an entry to edit it, or press and hold it for quick actions: add it again, move it, repeat it, find similar ones or delete it.": ["Par jour. Touchez une opération pour la modifier, ou maintenez-la pour des actions rapides : l'ajouter à nouveau, la déplacer, la répéter, trouver des semblables ou la supprimer.", "مرتبة حسب اليوم. اضغط على قيد لتعديله، أو اضغط عليه مطولًا لإجراءات سريعة: إضافته مجددًا أو نقله أو تكراره أو إيجاد المشابه أو حذفه."],
+  "Every entry, by day. Search, filter, tap an entry to edit it, or hold it for quick actions.": ["Toutes les opérations, par jour. Recherchez, filtrez, touchez une opération pour la modifier, ou maintenez-la pour des actions rapides.", "كل القيود حسب اليوم. ابحث وصفِّ، واضغط على قيد لتعديله أو اضغط عليه مطولًا لإجراءات سريعة."],
+  "Pull down on any screen to find entries, categories, people, places, goals, bills and settings. On a computer, press /.": ["Tirez vers le bas sur n'importe quel écran pour trouver opérations, catégories, personnes, lieux, objectifs, factures et réglages. Sur ordinateur, appuyez sur /.", "اسحب للأسفل في أي شاشة للعثور على القيود والفئات والأشخاص والأماكن والأهداف والفواتير والإعدادات. على الكمبيوتر، اضغط /."],
+  "See how it's worked out": ["Voir comment c'est calculé", "اعرف كيف يُحسب"],
+  "Tap what you can spend on Home to see how it's worked out: your money, bills, savings and what you spent, line by line. Tap a line to see what's behind it.": ["Touchez ce que vous pouvez dépenser sur l'accueil pour voir le calcul : votre argent, vos factures, votre épargne et vos dépenses, ligne par ligne. Touchez une ligne pour voir le détail.", "اضغط على ما يمكنك صرفه في الشاشة الرئيسية لترى كيف يُحسب: مالك وفواتيرك وتوفيرك وما صرفته، سطرًا بسطر. اضغط على سطر لترى ما وراءه."],
+  "Hold an entry": ["Maintenez une opération", "اضغط مطولًا على قيد"],
+  "Press and hold any entry for quick actions: edit, add it again today, move it to another account, repeat it every month, find similar ones or delete it.": ["Maintenez une opération pour des actions rapides : la modifier, l'ajouter à nouveau aujourd'hui, la déplacer vers un autre compte, la répéter chaque mois, trouver des semblables ou la supprimer.", "اضغط مطولًا على أي قيد لإجراءات سريعة: تعديله أو إضافته مجددًا اليوم أو نقله إلى حساب آخر أو تكراره كل شهر أو إيجاد المشابه أو حذفه."],
+  "Pull down on any screen to search your entries, categories, people, places, goals, bills and settings at once. On a computer, press /.": ["Tirez vers le bas sur n'importe quel écran pour rechercher en une fois vos opérations, catégories, personnes, lieux, objectifs, factures et réglages. Sur ordinateur, appuyez sur /.", "اسحب للأسفل في أي شاشة للبحث دفعة واحدة في قيودك وفئاتك والأشخاص والأماكن والأهداف والفواتير والإعدادات. على الكمبيوتر، اضغط /."],
+  "A light tap when you pick, save or confirm, now on iPhone too. Turn it off in Settings, App.": ["Une légère vibration quand vous choisissez, enregistrez ou confirmez, maintenant aussi sur iPhone. Désactivez-la dans Réglages, App.", "نقرة خفيفة عند الاختيار أو الحفظ أو التأكيد، الآن على iPhone أيضًا. أوقفها من الإعدادات، التطبيق."]
+});
+window.WALLET_I18N.patterns.unshift(
+  ["^How we got (.+)$", "Comment on arrive à $1", "كيف وصلنا إلى $1"],
+  ["^Repeats every month, next on (.+)$", "Se répète chaque mois, prochaine fois le $1", "يتكرر كل شهر، المرة القادمة في $1"],
+  ["^Moved to (.+)$", "Déplacé vers $1", "نُقل إلى $1"],
+  ["^Ask Gio: “(.+)”$", "Demander à Gio : « $1 »", "اسأل جيو: «$1»"],
+  ["^(\\d+) entries$", "$1 opérations", "$1 قيود"]
+);

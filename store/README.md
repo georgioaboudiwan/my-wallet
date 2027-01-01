@@ -353,6 +353,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.156.0 | New Home in black and gold (cream in light mode): what you can spend, quick add, weeks, today, shared | Refresh the Home and Plan screenshots and the feature graphic if it shows Home. No new data type, privacy policy unchanged |
 | 3.156.1 | The guided tour, How it works and Gio's guide follow the new Home | No listing change; no new data collected |
 | 3.157.0 | New Home in midnight navy like the other pages, accounts first as small cards to swipe | Refresh the Home screenshot. No new data type, privacy policy unchanged |
+| 3.158.0 | See how what you can spend is worked out, hold an entry for quick actions, search everything by pulling down, taps you can feel on iPhone | No listing change; no new data collected (recent searches stay on the device) |
 
 ## Save for the native app
 

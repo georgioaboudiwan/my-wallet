@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.157.0";
+  const VERSION = "3.158.0";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -744,7 +744,7 @@
     src.classList.add("lens-on");
     LENS.el = box; LENS.src = src;
     requestAnimationFrame(() => box.classList.add("in"));
-    if (navigator.vibrate) navigator.vibrate(5);
+    buzz("tick");
   }
   document.addEventListener("click", e => {
     const t = e.target;
@@ -1641,7 +1641,7 @@
     if (!(cash > 0)) return null;
     const bills = upcomingRules(dayGap(t, pay)).filter(r => r.kind === "expense" && r.next_on < pay).reduce((v, r) => v + toMain(Number(r.amount) || 0, r.currency), 0);
     const free = Math.max(0, cash - bills);
-    return { pay, free, cap: (free + spent) / dayGap(start, pay) * 7, perWeek: Math.min(free, free / dayGap(t, pay) * 7) };
+    return { pay, cash, bills, free, cap: (free + spent) / dayGap(start, pay) * 7, perWeek: Math.min(free, free / dayGap(t, pay) * 7) };
   }
   function weekInfo() {
     const start = weekKey(), end = addDays(start, 6), from = addDays(start, -42), bigAt = convert(WEEK_BIG_USD, "USD", mainCur());
@@ -1843,18 +1843,18 @@
     const help = h("button", { type: "button", class: "help-btn ask-pill", "aria-label": "Ask Gio", on: { click: assistantSheet } }, gioMark("gio ask-gio"), gioStar(), h("span", { class: "ask-tx" }, "Ask Gio"), h("span", { class: "ask-short" }, "Gio"));
     let pressT = 0, pressed = false;
     const gear = h("button", { type: "button", class: "key gear-btn me-btn", "aria-label": "Profile and settings", on: {
-      pointerdown: () => { pressed = false; clearTimeout(pressT); pressT = setTimeout(() => { pressed = true; if (navigator.vibrate) navigator.vibrate(10); profilesSheet(); }, 450); },
+      pointerdown: () => { pressed = false; clearTimeout(pressT); pressT = setTimeout(() => { pressed = true; buzz("lift"); profilesSheet(); }, 450); },
       pointerup: () => clearTimeout(pressT), pointerleave: () => clearTimeout(pressT), pointercancel: () => clearTimeout(pressT),
       contextmenu: e => e.preventDefault(),
       click: e => { if (pressed) { pressed = false; e.preventDefault(); return; } meSheet(); } } }, h("span", { class: "me-init" }));
     const sub = h("small", { class: "top-sub" });
     const main = h("main", { class: "view" });
-    const tab = (view, label, ic) => h("button", { type: "button", class: "tab", "data-view": view, on: { click: () => go(view) } }, icon(ic), h("span", null, label));
+    const tab = (view, label, ic) => h("button", { type: "button", class: "tab", "data-view": view, on: { click: () => { if (S.view !== view) buzz("tick"); go(view); } } }, icon(ic), h("span", null, label));
     const tabs = [tab("home", "Home", "home"), tab("activity", "Activity", "list"), tab("plan", "Plan", "plan"), tab("people", "Shared", "people")];
     tabs[3].append(h("span", { class: "tab-badge", "aria-hidden": "true" }));
     let holdT = null, held = false;
     const add = h("button", { type: "button", class: "tab-add", "aria-label": "Add. Press and hold for more choices", on: {
-      pointerdown: () => { held = false; clearTimeout(holdT); holdT = setTimeout(() => { held = true; if (navigator.vibrate) navigator.vibrate(10); addFan(); }, 420); },
+      pointerdown: () => { held = false; clearTimeout(holdT); holdT = setTimeout(() => { held = true; buzz("lift"); addFan(); }, 420); },
       pointerup: () => clearTimeout(holdT), pointerleave: () => clearTimeout(holdT), pointercancel: () => clearTimeout(holdT),
       contextmenu: e => e.preventDefault(),
       click: () => { if (held) { held = false; return; } if (document.querySelector(".add-fan")) return closeFan(); txnSheet(null); }
@@ -1863,6 +1863,7 @@
     const brand = h("div", { class: "side-brand" }, h("img", { src: "icons/icon-192-r.png", alt: "" }), h("span", null, ...brandMark()));
     const sideAdd = h("button", { type: "button", class: "side-add", on: { click: () => txnSheet(null) } }, icon("plus", "ico"), "New entry");
     const sideSettings = h("button", { type: "button", class: "tab side-only", "data-view": "settings", on: { click: () => go("settings") } }, icon("gear"), h("span", null, "Settings"));
+    const sideFind = h("button", { type: "button", class: "side-find", "aria-keyshortcuts": "/ Control+K Meta+K", on: { click: () => findSheet() } }, icon("search", "ico"), h("span", null, "Search"), h("kbd", null, "/"));
     const tabsEl = h("div", { class: "tabs glass" }, lens, tabs[0], tabs[1], add, tabs[2], tabs[3], sideSettings);
     const ORDER = ["home", "activity", null, "plan", "people"];
     let drag = null, dragEnd = 0;
@@ -1895,10 +1896,10 @@
     tabsEl.addEventListener("pointerup", dragDone);
     tabsEl.addEventListener("pointercancel", dragDone);
     tabsEl.addEventListener("click", e => { if (Date.now() - dragEnd < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
-    const nav = h("nav", { class: "dock", "aria-label": "Sections" }, brand, sideAdd, tabsEl);
+    const nav = h("nav", { class: "dock", "aria-label": "Sections" }, brand, sideAdd, sideFind, tabsEl);
     const dockBal = h("button", { type: "button", class: "top-bal", tabindex: "-1", "aria-hidden": "true", on: { click: () => window.scrollTo({ top: 0, behavior: RM.matches ? "auto" : "smooth" }) } }, h("span", { class: "top-bal-amt num" }), h("span", { class: "top-bal-safe num" }));
     const top = h("header", { class: "top" }, gear, h("div", { class: "top-title" }, title, sub, dockBal), h("div", { class: "tool keys" }, status, eye, bell, help));
-    const ptr = h("div", { class: "ptr", "aria-hidden": "true" }, icon("sync"));
+    const ptr = h("div", { class: "ptr", "aria-hidden": "true", "data-stage": "0" }, icon("search", "ico p-find"), icon("sync", "ico p-sync"), h("span", { class: "ptr-t" }));
     root.replaceChildren(h("div", { class: "shell" }, top, ptr, main, nav));
     shell = { title, sub, status, eye, bell, gear, main, tabs: [...tabs, sideSettings], top, ptr, lens, dockBal, lastView: null };
   }
@@ -2434,7 +2435,7 @@
       el.classList.remove("sw-drag");
       const W = SW.w, v = SW.dx, f = el.querySelector(".sw-front"), fast = Date.now() - SW.t0 < 260;
       const moved = v - SW.base;
-      if (!(fast && moved > 40) && (v < -W * 0.5 || (fast && moved < -40))) { el.classList.add("sw-l"); el.style.setProperty("--sw", W + "px"); el.style.setProperty("--swk", "1"); f.style.transform = `translateX(${-W * rtl()}px)`; SW.open = el; if (navigator.vibrate) navigator.vibrate(6); return; }
+      if (!(fast && moved > 40) && (v < -W * 0.5 || (fast && moved < -40))) { el.classList.add("sw-l"); el.style.setProperty("--sw", W + "px"); el.style.setProperty("--swk", "1"); f.style.transform = `translateX(${-W * rtl()}px)`; SW.open = el; buzz("tick"); return; }
       swShut(el);
     };
     const cancel = () => { if (SW.el && SW.on) end(); else SW.el = null; };
@@ -2457,6 +2458,245 @@
       if (!x) return;
       if (act.classList.contains("sw-del")) confirmDelete(x); else if (x.kind === "invest") portfolioSheet(); else txnSheet(x);
     }, true);
+  }
+
+  const IOS_TOUCH = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const BUZZ = { tick: 5, lift: 10, firm: [10, 40, 14], knock: 16, warn: [12, 60, 12] };
+  const BUZZ_AT = { t: 0 };
+  function buzzIos() {
+    const box = h("input", { type: "checkbox", switch: true, tabindex: "-1" });
+    const label = h("label", { "aria-hidden": "true", style: { display: "none" } }, box);
+    label.addEventListener("click", e => e.stopPropagation());
+    document.head.append(label);
+    try { label.click(); } catch { }
+    label.remove();
+  }
+  function buzz(kind = "tick") {
+    if (S.uid && storedSettings().hapticsOff) return;
+    const pat = BUZZ[kind] || BUZZ.tick, now = Date.now();
+    if (navigator.vibrate) { if (!navigator.userActivation || navigator.userActivation.hasBeenActive) try { navigator.vibrate(pat); } catch { } return; }
+    if (!IOS_TOUCH || now - BUZZ_AT.t < 45) return;
+    BUZZ_AT.t = now;
+    buzzIos();
+    if (Array.isArray(pat) && pat.length > 2) setTimeout(buzzIos, pat[1] + 50);
+  }
+
+  const PEEK = { el: null, src: null, eat: 0, holding: false, over: null };
+  const PEEK_SEL = ".swipe[data-sw], [data-tx]";
+  const peekOf = k => { const x = S.data.transactions.get(k.dataset.sw || k.dataset.tx); return x && !isLoanTx(x) && !partOf(x) ? x : null; };
+  const similarQ = x => String(x.note || "").trim() || (x.kind === "transfer" ? (acc(x.to_account_id) || acc(x.account_id) || {}).name || "" : tr((cat(x.category_id) || {}).name || ""));
+  function repeatFrom(x) {
+    const day = Math.min(28, Number(x.occurred_on.slice(8)) || 1);
+    let next = nextMonthDay(x.occurred_on, day);
+    for (let i = 0; next <= today() && i < 60; i++) next = nextMonthDay(next, day);
+    const id = newId();
+    putMany([
+      { t: "rules", r: { id, kind: x.kind, amount: Number(x.amount), currency: x.currency, account_id: x.account_id, category_id: x.category_id, sub: x.sub || null, note: x.note || null, day, next_on: next, active: true } },
+      { t: "transactions", r: { ...x, rule_id: id } }]);
+    buzz("firm");
+    toast(`Repeats every month, next on ${dayMonth(next)}`);
+  }
+  function moveSheet(x, list) {
+    const bal = balances(), c = cat(x.category_id);
+    toneSheet(["#3b74d0", { sub: c ? withSub(tr(c.name), x) : tr(x.kind === "income" ? "Income" : "Uncategorized"), big: fmt(Number(x.amount), x.currency), pill: [rowDate(x.occurred_on), (acc(x.account_id) || {}).name].filter(Boolean).join(" · ") }], "Move to another account", h("div", { class: "form hold-form" },
+      h("span", { class: "hlabel" }, "Pick an account"),
+      h("section", { class: "hcard" }, list.map(a => h("button", { type: "button", class: "ov-row tap", style: { "--c": accTone(a) }, on: { click: () => { put("transactions", { ...x, account_id: a.id }); closeSheet(); buzz("firm"); toast(`Moved to ${a.name}`); } } },
+        h("i"), h("span", null, h("strong", null, document.createTextNode(a.name)), h("small", null, KIND_LABEL[a.kind] || "Account")), h("b", { class: "num" }, fmt(bal.get(a.id) || 0, a.currency)))))), null, { cls: "hold-sheet" });
+  }
+  function peekActs(x) {
+    const out = [], add = (ic, label, fn, cls) => out.push({ ic, label, fn, cls });
+    const plain = (x.kind === "expense" || x.kind === "income") && !String(x.id).includes("~") && !String(x.id).includes("@");
+    add("pencil", x.kind === "invest" ? "Open investments" : "Edit", () => x.kind === "invest" ? portfolioSheet() : txnSheet(x));
+    if (plain) add("plus", "Add again today", () => { const a = acc(x.account_id); txnSheet(null, { kind: x.kind, amount: String(Number(x.amount)), account: a && !a.archived ? a.id : null, category: x.category_id, sub: x.sub || null, note: x.note || "" }); });
+    const others = plain && !payOf(x) && !S.data.transactions.has(x.id + "~chg") ? rows("accounts").filter(a => !a.archived && a.id !== x.account_id && a.currency === x.currency).sort(bySort) : [];
+    if (others.length) add("swap", "Move to another account", () => moveSheet(x, others));
+    const rule = x.rule_id ? S.data.rules.get(x.rule_id) : null;
+    if (rule) add("repeat", "See how it repeats", () => isBill(rule) ? billSheet(rule) : ruleSheet(rule));
+    else if (plain) add("repeat", "Repeat every month", () => repeatFrom(x));
+    if (similarQ(x)) add("search", "Find similar", () => findSheet(similarQ(x)));
+    if (x.kind !== "invest") add("trash", "Delete", () => confirmDelete(x), "del");
+    return out;
+  }
+  const peekKey = e => {
+    if (!PEEK.el) return;
+    const items = [...PEEK.el.querySelectorAll(".peek-item")], at = items.indexOf(document.activeElement);
+    if (e.key === "Escape") closePeek();
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") items[(at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+    else if (e.key === "Tab") { (items[(at + (e.shiftKey ? -1 : 1) + items.length) % items.length] || items[0]).focus(); }
+    else return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  };
+  function closePeek(now) {
+    const el = PEEK.el;
+    if (!el) return;
+    PEEK.el = null; PEEK.over = null;
+    document.removeEventListener("keydown", peekKey, true);
+    if (PEEK.src) { PEEK.src.classList.remove("peek-src"); const back = PEEK.src.querySelector(".sw-front") || PEEK.src; if (!now && PEEK.kb) try { back.focus({ preventScroll: true }); } catch { } }
+    PEEK.src = null;
+    if (now || RM.matches) { el.remove(); return; }
+    el.classList.remove("in"); el.classList.add("out");
+    setTimeout(() => el.remove(), 240);
+  }
+  function openPeek(src, x, kb) {
+    closePeek(true);
+    const front = src.matches(".swipe") ? src.querySelector(".sw-front") : src;
+    const r = front.getBoundingClientRect();
+    const ghost = front.cloneNode(true);
+    ghost.removeAttribute("id");
+    ghost.classList.add("peek-row");
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.setAttribute("tabindex", "-1");
+    const pad = front === src && !src.matches(".row") ? 6 : 0, cs = getComputedStyle(front);
+    Object.assign(ghost.style, { left: r.left - pad + "px", top: r.top + "px", width: r.width + pad * 2 + "px", height: r.height + "px", transform: "" });
+    if (pad) { ghost.style.paddingLeft = parseFloat(cs.paddingLeft) + pad + "px"; ghost.style.paddingRight = parseFloat(cs.paddingRight) + pad + "px"; }
+    const menu = h("div", { class: "peek-menu", role: "menu", "aria-label": "Actions" }, peekActs(x).map(a => h("button", { type: "button", role: "menuitem", class: "peek-item" + (a.cls ? " " + a.cls : ""), on: { click: () => { closePeek(true); a.fn(); } } }, h("span", null, a.label), icon(a.ic, "ico sm"))));
+    const el = h("div", { class: "peek" }, h("div", { class: "peek-dim" }), ghost, menu);
+    el.addEventListener("click", e => { if (!e.target.closest(".peek-menu")) closePeek(); });
+    el.addEventListener("touchmove", e => { if (!PEEK.holding) e.preventDefault(); }, { passive: false });
+    el.addEventListener("contextmenu", e => e.preventDefault());
+    document.body.append(el);
+    PEEK.el = el; PEEK.src = src; PEEK.kb = !!kb;
+    src.classList.add("peek-src");
+    const vw = document.documentElement.clientWidth, vh = innerHeight, gap = 10, edge = 14;
+    const mw = Math.min(290, vw - edge * 2), mh = menu.offsetHeight;
+    const topMin = edge + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sat")) || 0) + 30;
+    let gt = r.top, mt;
+    if (r.bottom + gap + mh <= vh - edge) mt = r.bottom + gap;
+    else if (r.top - gap - mh >= topMin) mt = r.top - gap - mh;
+    else { gt = Math.max(topMin, vh - edge - mh - gap - r.height); mt = gt + r.height + gap; }
+    gt = Math.max(topMin - 20, gt);
+    menu.style.width = mw + "px";
+    menu.style.left = Math.max(edge, Math.min(r.left + 6, vw - edge - mw)) + "px";
+    menu.style.top = mt + "px";
+    menu.style.transformOrigin = mt > gt ? "top left" : "bottom left";
+    ghost.style.setProperty("--dy", (gt - r.top).toFixed(1) + "px");
+    document.addEventListener("keydown", peekKey, true);
+    requestAnimationFrame(() => el.classList.add("in"));
+    if (kb) menu.querySelector(".peek-item").focus({ preventScroll: true });
+    buzz("lift");
+    track("peek", x.kind);
+  }
+  function initPeek() {
+    let t = 0, at = null, x0 = 0, y0 = 0;
+    const stop = () => { clearTimeout(t); t = 0; if (at) at.classList.remove("peek-press"); at = null; };
+    const hover = (cx, cy) => {
+      const el = document.elementFromPoint(cx, cy), it = el && el.closest && el.closest(".peek-item");
+      if (it === PEEK.over) return;
+      if (PEEK.over) PEEK.over.classList.remove("hot");
+      PEEK.over = it || null;
+      if (it) { it.classList.add("hot"); buzz("tick"); }
+    };
+    document.addEventListener("touchstart", e => {
+      stop();
+      if (e.touches.length !== 1 || PEEK.el) return;
+      const k = e.target.closest && e.target.closest(PEEK_SEL);
+      if (!k || e.target.closest(".sw-act") || !peekOf(k)) return;
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; at = k;
+      k.classList.add("peek-press");
+      t = setTimeout(() => {
+        t = 0;
+        const k2 = at, x = k2 && peekOf(k2);
+        stop();
+        if (!x || SW.on || !k2.isConnected) return;
+        SW.el = null;
+        PEEK.holding = true;
+        openPeek(k2, x);
+      }, 460);
+    }, { capture: true, passive: true });
+    document.addEventListener("touchmove", e => {
+      const p = e.touches[0];
+      if (PEEK.holding && PEEK.el) { if (Math.abs(p.clientX - x0) > 12 || Math.abs(p.clientY - y0) > 12) hover(p.clientX, p.clientY); return; }
+      if (t && (Math.abs(p.clientX - x0) > 9 || Math.abs(p.clientY - y0) > 9)) stop();
+    }, { capture: true, passive: true });
+    document.addEventListener("touchend", () => {
+      if (t) stop();
+      if (!PEEK.holding) return;
+      PEEK.holding = false;
+      PEEK.eat = Date.now() + 450;
+      const it = PEEK.over;
+      if (it) { it.classList.remove("hot"); it.click(); }
+    }, true);
+    document.addEventListener("touchcancel", () => { stop(); PEEK.holding = false; }, true);
+    document.addEventListener("contextmenu", e => {
+      const k = e.target.closest && e.target.closest(PEEK_SEL), x = k && !PEEK.el && peekOf(k);
+      if (!x) return;
+      e.preventDefault();
+      stop();
+      openPeek(k, x, e.button !== 2);
+    });
+    document.addEventListener("click", e => {
+      if (!(PEEK.holding || PEEK.eat > Date.now()) || (e.target.closest && e.target.closest(".peek-menu") && !PEEK.holding)) return;
+      PEEK.eat = 0;
+      e.preventDefault(); e.stopPropagation();
+    }, true);
+  }
+
+  function findRecent() { const v = store.get("findRecent", []); return Array.isArray(v) ? v.filter(q => typeof q === "string" && q).slice(0, 6) : []; }
+  function rememberFind(q) { q = String(q || "").trim().slice(0, 40); if (q.length < 2) return; store.set("findRecent", [q, ...findRecent().filter(k => k.toLowerCase() !== q.toLowerCase())].slice(0, 6)); }
+  function hl(text, q) {
+    const s = String(text || ""), i = q ? s.toLowerCase().indexOf(q.toLowerCase()) : -1;
+    if (i < 0) return document.createTextNode(s);
+    return [document.createTextNode(s.slice(0, i)), h("mark", null, document.createTextNode(s.slice(i, i + q.length))), document.createTextNode(s.slice(i + q.length))];
+  }
+  function findResults(q, setQ) {
+    const W = v => money(v, { whole: true }), low = q.toLowerCase(), has = v => v != null && String(v).toLowerCase().includes(low);
+    if (!q) {
+      const recent = findRecent();
+      return [h("p", { class: "find-tip" }, "Search your entries, categories, people, places, goals, bills and settings. Type an amount to find it."),
+        recent.length ? h("div", { class: "find-sec" }, h("div", { class: "find-h" }, h("span", null, "Recent searches")), h("div", { class: "find-chips" }, recent.map(k => h("button", { type: "button", class: "chip-btn", on: { click: () => setQ(k) } }, icon("search", "ico sm"), document.createTextNode(k))))) : null];
+    }
+    const leave = fn => () => { rememberFind(q); closeSheet(); fn(); };
+    const toAct = patch => leave(() => { S.filter = actClean(patch); S.limit = 50; go("activity"); });
+    const item = (dot, title, sub, end, fn) => h("button", { type: "button", class: "row find-row", on: { click: fn } }, dot, h("span", { class: "row-main" }, h("span", { class: "row-title" }, hl(title, q)), sub ? h("span", { class: "row-sub" }, sub) : null), end != null ? h("span", { class: "row-end num" }, end) : icon("fwd", "ico sm"));
+    const sec = (title, note, kids, more) => kids.length ? h("section", { class: "find-sec" }, h("div", { class: "find-h" }, h("span", null, title), note ? h("small", { class: "num" }, note) : null), h("div", { class: "card flush find-card" }, kids, more || null)) : null;
+    const dot = (color, glyph) => h("span", { class: "dot", style: { background: color } }, glyph);
+    let ents = actMatches(actClean({ q }));
+    if (LANG !== "en") {
+      const ids = new Set(ents.map(x => x.id)), cs = new Set(rows("categories").filter(c => has(tr(c.name))).map(c => c.id));
+      if (cs.size) ents = ents.concat(rows("transactions").filter(x => !ids.has(x.id) && cs.has(x.category_id) && !partOf(x))).sort(byRecent);
+    }
+    const spent = ents.filter(x => x.kind === "expense").reduce((t, x) => t + txMain(x), 0);
+    const mStats = monthStats(thisMonth()), lb = loanBalances();
+    const cats = rows("categories").filter(c => has(c.name) || has(tr(c.name)) || subsOf(c).some(o => has(o.name))).sort(bySort).slice(0, 4);
+    const people = rows("people").filter(p => has(p.name)).sort(bySort).slice(0, 4);
+    const groups = [...GROUPS.list.values()].filter(g => g.joined && has(g.meta.name)).slice(0, 3);
+    const places = placeStats().filter(p => has(p.name)).slice(0, 3);
+    const goals = (settings().goals || []).filter(g => has(g.name)).slice(0, 3);
+    const rules = rows("rules").filter(r => r.active && (has(r.note) || has(tr((cat(r.category_id) || {}).name || "")))).slice(0, 3);
+    const accs = rows("accounts").filter(a => !a.archived && has(a.name)).sort(bySort).slice(0, 3);
+    const sets = low.length >= 2 ? settingsHits(low).filter(k => !Object.values(SET_PAGES).some(pg => tr(pg[0]) === k.where || pg[0] === k.where)).slice(0, 4) : [];
+    const bal = balances();
+    const parts = [
+      sec("Entries", [ents.length === 1 ? "1 entry" : `${ents.length} entries`, spent > 0.5 ? " · " : null, spent > 0.5 ? "Spent" : null, spent > 0.5 ? ` ${W(spent)}` : null], ents.slice(0, 4).map(x => txnRow(x)),
+        ents.length ? h("button", { type: "button", class: "row-btn", on: { click: toAct({ q }) } }, ents.length > 4 ? `See all ${ents.length}` : "Open in Activity") : null),
+      sec("Categories", null, cats.map(c => item(dot(c.color, catGlyph(c, "ico sm")), tr(c.name), c.kind === "income" ? "Income" : `${W(mStats.byCat.get(c.id) || 0)} spent this month`, null, toAct({ cats: [c.id] })))),
+      sec("People", null, [
+        ...people.map((p, i) => { const v = toMain(netMine(p, lb.get(p.id) || 0), p.currency); return item(dot(pColor(p, i), pMark(p)), p.name, Math.abs(v) < 0.5 ? "All square" : v > 0 ? "Owes you" : "You owe", Math.abs(v) < 0.5 ? null : W(Math.abs(v)), leave(() => personSheet(p))); }),
+        ...groups.map(g => item(dot("#7a5cd6", icon("people", "ico sm")), g.meta.name, "Group", null, leave(() => groupSheet(g.id))))]),
+      sec("Places", null, places.map(p => item(dot(placeColor(p), icon("pin", "ico sm")), p.name, visitText(p.visits), W(p.total), leave(() => placeSheet(p.key, "all", "list"))))),
+      sec("Goals", null, goals.map(g => item(dot(g.color, icon("piggy", "ico sm")), g.name, `of ${W(g.target)}`, W(goalSaved(g)), leave(() => goalSheet(g))))),
+      sec("Bills and repeating", null, rules.map(r => { const c = cat(r.category_id); return item(dot(c ? c.color : "#5b7083", icon("repeat", "ico sm")), r.note || tr(c ? c.name : "Entry"), `Next on ${dayLabel(r.next_on)}`, fmt(Number(r.amount), r.currency), leave(() => isBill(r) ? billSheet(r) : ruleSheet(r))); })),
+      sec("Accounts", null, accs.map(a => item(dot(accTone(a), icon(KIND_ICON[a.kind] || "cash", "ico sm")), a.name, KIND_LABEL[a.kind] || "Account", fmt(bal.get(a.id) || 0, a.currency), toAct({ account: a.id })))),
+      sec("Settings", null, sets.map(s2 => item(setIco("gear", "#5b7083"), s2.title, s2.where, null, leave(() => { go("settings"); s2.go(); }))))
+    ].filter(Boolean);
+    return [...(parts.length ? parts : [h("p", { class: "empty" }, "Nothing found for this search.")]),
+      h("button", { type: "button", class: "find-gio", on: { click: leave(() => setTimeout(() => assistantSheet(q), 320)) } }, gioStar(), h("span", null, `Ask Gio: “${q}”`), icon("fwd", "ico sm"))];
+  }
+  function findSheet(q0) {
+    closePeek(true);
+    track("find", typeof q0 === "string" ? "similar" : "open");
+    const start = typeof q0 === "string" ? q0 : "";
+    const input = h("input", { id: "find-q", class: "find-in", type: "search", placeholder: "Search everything", autocomplete: "off", autocapitalize: "off", spellcheck: "false", enterkeyhint: "search", "aria-label": "Search everything", value: start });
+    const clear = h("button", { type: "button", class: "find-x", "aria-label": "Clear", hidden: !start, on: { click: () => setQ("", true) } }, icon("close", "ico sm"));
+    const out = h("div", { class: "find-out", "aria-live": "polite" });
+    let timer = 0;
+    const paint = () => { const q = input.value.trim(); clear.hidden = !input.value; out.replaceChildren(...findResults(q, k => setQ(k))); };
+    const setQ = (k, focus) => { input.value = k; paint(); if (focus) input.focus(); };
+    input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(paint, 120); });
+    input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); rememberFind(input.value); input.blur(); } });
+    toneSheet("#1b2450", "Search", h("div", { class: "form find-form" }, h("label", { class: "find-bar", for: "find-q" }, icon("search", "ico sm"), input, clear), out), null, { fill: true, cls: "find-sheet" });
+    paint();
+    if (!start) input.focus({ preventScroll: true });
   }
 
   function budgetState(catId) {
@@ -4404,12 +4644,13 @@
       [".gh-lines", "Your money", "Tap Investments for your portfolio, or Next bill for what is coming up."],
       [".remind-pill, .remind", "Daily reminder", "A notification every evening so no expense is forgotten."],
       [".dock .tabs", "Sections", "Home, Activity for every entry, Plan for your budgets, goals, bills and Insights, Shared for loans and shared expenses. Tap a tab or slide your finger along the bar."],
+      [".top-title", "Search everything", "Pull down on any screen to search your entries, categories, people, places, goals, bills and settings."],
       [".help-btn", "Ask Gio anytime", "Tap Ask Gio to ask questions about your money, or to replay this tour."]
     ],
     activity: [
       [".search", "Search", "Find any entry by its note, category or amount."],
       [".act-filter", "Filters", "Choose dates, categories, people or amounts. The total of what you picked shows under the search."],
-      ["main .card.day", "Your entries", "Grouped by day. Tap an entry to edit it, change its category or delete it."]
+      ["main .card.day", "Your entries", "Grouped by day. Tap an entry to edit it, or press and hold it for quick actions: add it again, move it, repeat it, find similar ones or delete it."]
     ],
     insights: [
       [".month", "Pick a month", "Use the arrows to look at another month."],
@@ -4567,6 +4808,12 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.158.0", items: [
+      ["", "Show the math", "Tapping the amount on the new Home opens mathSheet: for the weekly until-payday case, accounts (not savings) − bills before payday = free ÷ days × 7 (weekCash now returns cash and bills); for the plan case, money to divide − set aside to save − spent per spending group = left ÷ days left. Each line opens its source (accounts, bills, Plan, planGroupSheet). The over-plan case keeps overSheet."],
+      ["", "Hold to peek", "initPeek: a 460 ms hold (touch) or right-click/context-menu key on .swipe[data-sw] or [data-tx] rows (Activity, Home Today, week lists, search) lifts a copy of the row over a blurred page with a glass menu: Edit, Add again today (txnSheet preset), Move to another account (same currency, not two-currency or change-back entries), Repeat every month (new rule from the entry, next date after today) or See how it repeats, Find similar, Delete (confirmDelete). Sliding the finger to an item and lifting picks it. The click after the hold is swallowed."],
+      ["", "Find anything", "findSheet: pull down at the top of any tab (46 pt = search, 92 pt = refresh, the pill says which), / or Cmd/Ctrl+K, or Search in the desktop sidebar. Sections: entries (actMatches plus translated category names, count and total spent, first 4 as normal rows), categories, people and groups, places, goals, bills and repeating, accounts, settings (settingsHits, without the pages that have their own section), and Ask Gio with the search as the question (assistantSheet now takes a question). Last 6 searches kept per device (findRecent)."],
+      ["", "Taps you can feel", "buzz(kind) replaces every navigator.vibrate call. Android keeps vibrate (only after the first tap); iPhone Safari, which has no vibrate, clicks a hidden <input type=checkbox switch> label for a system haptic. Added on tab changes, quick add, week bars, segmented controls and the pull stages. Settings → App → Taps you can feel (hapticsOff)."]
+    ] },
     { v: "3.157.0", items: [
       ["", "New Home in midnight, like the other pages", "The new Home has a colored top again like Activity, Plan and Shared, in midnight navy with a gold light, and the same page background as they have. gh-band holds the accounts and what can be spent; the rest sits under it with no boxes. theme.js uses the same color for the status bar."],
       ["", "Accounts first on the new Home", "A row of small cards at the top, one per account, accounts with money first, then Add account. Tapping one opens its entries; tapping Accounts opens them in Settings. The total and the eye moved there, and the Balance line at the bottom is gone. Tour, How it works and Gio's guide updated."]
@@ -5239,6 +5486,12 @@
     ] }
   ];
   const CHANGES = [
+    { v: "3.158.0", items: [
+      ["coin", "See how it's worked out", "Tap what you can spend on Home to see how it's worked out: your money, bills, savings and what you spent, line by line. Tap a line to see what's behind it."],
+      ["list", "Hold an entry", "Press and hold any entry for quick actions: edit, add it again today, move it to another account, repeat it every month, find similar ones or delete it."],
+      ["search", "Search everything", "Pull down on any screen to search your entries, categories, people, places, goals, bills and settings at once. On a computer, press /."],
+      ["phone", "Taps you can feel", "A light tap when you pick, save or confirm, now on iPhone too. Turn it off in Settings, App."]
+    ] },
     { v: "3.156.0", items: [
       ["home", "A lighter Home", "Home now answers three questions: what you can spend, what you spent and who owes you. Tap a category to add an expense, or a bar to open that week. Your balance chart moved to Plan."]
     ] },
@@ -6046,7 +6299,7 @@
     return out.slice(0, 4);
   }
 
-  function assistantSheet() {
+  function assistantSheet(q0) {
     track("assistant");
     const list = h("div", { class: "ai-list", "aria-live": "polite" });
     const state = h("small", { class: "gio-state" });
@@ -6145,6 +6398,7 @@
     sheet.dataset.gv = view;
     sheet.querySelector(".sheet-head h2").replaceChildren(gioStar(), h("span", null, h("span", null, "Gio"), state));
     paint();
+    if (typeof q0 === "string" && q0.trim()) { if (store.get("aiOk", false)) ask(q0); else input.value = q0; }
   }
 
   function helpSheet() {
@@ -6154,7 +6408,8 @@
     toneSheet("#3b74d0", "How it works", h("div", { class: "help-list" },
       part("home", "Home", homeStyle() === "new" ? "Your accounts, what you can spend, quick add, your weeks, today and who owes you." : "Your total balance, today's spending, your month plan and one-tap actions."),
       part("plus", "Add", "The + adds an expense, income or transfer. Type the amount, pick a category, save."),
-      part("list", "Activity", "Every entry, by day. Search, filter, and tap any entry to edit or delete it."),
+      part("list", "Activity", "Every entry, by day. Search, filter, tap an entry to edit it, or hold it for quick actions."),
+      part("search", "Search", "Pull down on any screen to find entries, categories, people, places, goals, bills and settings. On a computer, press /."),
       part("plan", "Plan", "Your budgets, goals and bills, where your balance is heading, and Insights to see where your money went."),
       part("people", "Shared", "Loans with people and shared groups for trips, the house or any bill you split."),
       part("eye", "Eye", "Hides every amount on screen."),
@@ -6603,7 +6858,7 @@
       }
       paint();
       if (drag || vel || pos !== target()) raf = requestAnimationFrame(tick);
-      else if (S.accFocus !== target()) { S.accFocus = target(); if (navigator.vibrate) navigator.vibrate(5); }
+      else if (S.accFocus !== target()) { S.accFocus = target(); buzz("tick"); }
     };
     const run = () => { if (!raf) { last = 0; raf = requestAnimationFrame(tick); } };
     const go2 = i => { pos = RM.matches ? i : pos; vel = 0; S.accFocus = i; if (RM.matches) { paint(); return; } const from = pos; pos = from; drag = null; f.__to = i; const t0 = performance.now(); const ease = now => { const k = Math.min(1, (now - t0) / 320), e = 1 - Math.pow(1 - k, 3); pos = from + (i - from) * e; paint(); if (k < 1) requestAnimationFrame(ease); }; requestAnimationFrame(ease); };
@@ -6877,6 +7132,42 @@
       s.loanOut > 0.5 ? h("p", { class: "hint hcard-note" }, `The ${W(s.loanOut)} you gave to people isn't counted in your plan.`) : null), h("button", { type: "button", class: "btn", on: { click: () => { closeSheet(); S.month = m; go("plan"); } } }, "Open my plan"), { cls: "hold-sheet ov-sheet" });
   }
 
+  function mathSheet() {
+    const m = thisMonth(), wk = weekInfo(), safe = safeToSpend(), W = v => money(v, { whole: true });
+    const toPlan = () => { closeSheet(); S.month = m; go("plan"); };
+    const line = (title, sub, val, fn, cls) => h(fn ? "button" : "div", { type: fn ? "button" : null, class: "mx-line" + (fn ? " tap" : "") + (cls ? " " + cls : ""), on: fn ? { click: fn } : null },
+      h("span", { class: "mx-t" }, h("strong", null, title), sub ? h("small", null, sub) : null), h("b", { class: "num" }, val), fn ? icon("fwd", "ico sm") : null);
+    const list = (names, more) => [...names.slice(0, 3), more > 3 ? `+${more - 3}` : null].filter(Boolean).join(", ");
+    let rows2, total, foot, big, unit, lead;
+    if (wk.low && wk.cash) {
+      const c = wk.cash, days = dayGap(today(), c.pay);
+      const bills = upcomingRules(days).filter(r => r.kind === "expense" && r.next_on < c.pay);
+      const accs = rows("accounts").filter(a => !a.archived && a.kind !== "savings");
+      [big, unit, lead] = [c.perWeek, "a week", `${W(c.perWeek)} ${tr("a week")}`];
+      rows2 = [
+        line("In your accounts", list(accs.map(a => a.name), accs.length), W(c.cash), () => { closeSheet(); store.set("homeAcc", true); go("home"); }),
+        c.bills > 0.5 ? line("Bills before payday", list(bills.map(r => r.note || tr((cat(r.category_id) || {}).name || "Bill")), bills.length), `− ${W(c.bills)}`, () => { closeSheet(); upcomingAll(); }, "neg") : null,
+        line("Free until payday", dayMonth(c.pay), W(c.free), null, "sum")];
+      total = h("div", { class: "mx-total" }, h("span", null, days >= 7 ? `${days} days to payday` : "Less than a week to payday"), h("b", { class: "num" }, W(c.perWeek), h("small", null, "a week")));
+      foot = [h("p", { class: "hint hcard-note" }, "Savings accounts aren't counted. What you can spend is spread evenly until payday."), h("button", { type: "button", class: "btn", on: { click: () => { closeSheet(); weekSheet(); } } }, "See this week")];
+    } else if (safe) {
+      const p = planFor(m), spend = p.buckets.filter(b => !b.g.save), planned = spend.reduce((t, b) => t + b.planned, 0), kept = p.base - planned;
+      const saves = p.buckets.filter(b => b.g.save).map(b => tr(b.g.name));
+      [big, unit, lead] = [safe.perDay, "a day", `${W(safe.perDay)} ${tr("a day")}`];
+      rows2 = [
+        line("Money to divide", p.source === "actual" ? "From the income you logged" : p.source === "estimate" ? "Average of your last 3 months" : "Set in your plan", W(p.base), toPlan),
+        kept > 0.5 ? line("Set aside to save", saves.join(", ") || null, `− ${W(kept)}`, toPlan, "neg") : null,
+        ...spend.filter(b => b.actual > 0.5).map(b => line(b.g.name, "Spent so far", `− ${W(b.actual)}`, () => { closeSheet(); planGroupSheet(b.k, m); }, "neg")),
+        line("Left this month", null, W(Math.max(0, safe.left)), null, "sum")];
+      total = h("div", { class: "mx-total" }, h("span", null, safe.daysLeft === 1 ? "Last day" : `${safe.daysLeft} days left`), h("b", { class: "num" }, W(safe.perDay), h("small", null, "a day")));
+      foot = [p.s.loanOut > 0.5 ? h("p", { class: "hint hcard-note" }, `The ${W(p.s.loanOut)} you gave to people isn't counted in your plan.`) : null, h("button", { type: "button", class: "btn", on: { click: toPlan } }, "Open my plan")];
+    } else return toPlan();
+    track("home", "math");
+    toneSheet("#1b2450", `How we got ${lead}`, h("div", { class: "form hold-form" },
+      h("div", { class: "hhead" }, h("div", { class: "hhero mx-hero" }, h("span", { class: "hhero-sub" }, "You can spend"), h("strong", { class: "hhero-big num" }, W(big), h("small", null, unit)), h("span", { class: "hhero-pill" }, "Tap a line to see what's behind it"))),
+      h("section", { class: "hcard mx-card" }, rows2, total), foot[0]), foot[1], { cls: "hold-sheet mx-sheet" });
+  }
+
   const weekDaysLeft = w => w.daysLeft === 1 ? "Last day" : `${w.daysLeft} days left`;
   const weekLeft = w => `${money(Math.abs(w.left), { whole: true })} ${w.left >= -0.5 ? "left" : "over"}`;
   function weekRow() {
@@ -6905,7 +7196,7 @@
     const W = v => money(v, { whole: true }), byCat = new Map();
     const payment = (t, apart) => {
       const c = cat(t.category_id);
-      return h("button", { type: "button", class: "ov-row tap" + (apart ? "" : " wk-pay"), style: { "--c": c ? c.color : "#5b7083" }, on: { click: () => txnSheet(t) } },
+      return h("button", { type: "button", class: "ov-row tap" + (apart ? "" : " wk-pay"), "data-tx": t.id, style: { "--c": c ? c.color : "#5b7083" }, on: { click: () => txnSheet(t) } },
         h("i"), h("span", null, h("strong", null, t.note ? document.createTextNode(t.note) : c ? c.name : "Uncategorized"), h("small", null, dayLabel(t.occurred_on))), h("b", { class: "num" }, fmt(Number(t.amount), t.currency)));
     };
     for (const t of x.items) byCat.set(t.category_id, [...(byCat.get(t.category_id) || []), t]);
@@ -6920,6 +7211,7 @@
       x.apart.length ? h("div", { class: "wk-list" }, h("span", { class: "hlabel" }, "Not counted in the week"), x.apart.sort((a, b) => txMain(b) - txMain(a)).map(t => payment(t, true))) : null
     ];
   }
+  const txTag = (x, el) => { el.dataset.tx = x.id; return el; };
   const homeHead = (title, sub, val, fn) => h("button", { type: "button", class: "gh-head", on: { click: fn } }, h("span", null, h("strong", null, title), sub ? h("small", null, sub) : null), val != null ? h("b", { class: "num" }, val) : null);
   const homeItem = (color, glyph, title, sub, val, fn) => h("button", { type: "button", class: "gh-row", style: { "--c": color }, on: { click: fn } }, h("i", { class: "gh-ic" }, glyph), h("span", null, h("strong", null, title), h("small", null, sub)), h("b", { class: "num" }, val));
   const homeLine = (title, val, fn) => h("button", { type: "button", class: "gh-line", on: { click: fn } }, h("span", null, title), h("b", { class: "num" }, val), icon("fwd", "ico sm"));
@@ -6939,10 +7231,10 @@
   function homeHero(m, safe, total) {
     const W = v => money(v, { whole: true }), wk = weekInfo(), over = safe ? -safe.left : 0;
     const toPlan = () => { S.month = m; go("plan"); };
-    const [lead, amount, unit, fn] = wk.low ? ["You can spend", wk.cash.perWeek, "a week", () => weekSheet()]
+    const [lead, amount, unit, fn] = wk.low ? ["You can spend", wk.cash.perWeek, "a week", () => mathSheet()]
       : !safe ? ["You have", total, "", toPlan]
       : over > 0.5 ? ["You're over plan by", over, "", () => overSheet(m)]
-      : ["You can spend", safe.perDay, "a day", toPlan];
+      : ["You can spend", safe.perDay, "a day", () => mathSheet()];
     const pay = nextPayday(), days = daysInMonth(m), left = pay ? dayGap(today(), pay) : days - dayNo() + 1;
     return h("section", { class: "nh-hero gh-hero" },
       h("div", { class: "gh-top" }, h("span", null, lead)),
@@ -6951,11 +7243,11 @@
       h("div", { class: "gh-ends" }, h("span", null, dayMonth(monthStart(m))), h("span", null, pay ? left === 1 ? "1 day to payday" : `${left} days to payday` : left === 1 ? "Last day" : `${left} days left`)),
       safe || wk.low ? null : h("button", { type: "button", class: "gh-plan", on: { click: toPlan } }, "Set up your monthly plan"));
   }
-  const homeQuick = favs => h("section", { class: "gh-quick quick" }, favs.slice(0, 4).map(c => h("button", { type: "button", style: { "--c": c.color }, "aria-label": `${tr("Quick add")}: ${tr(c.name)}`, on: { click: () => txnSheet(null, { kind: "expense", category: c.id }) } }, h("i", null, catGlyph(c, "ico")), h("span", null, c.name))));
+  const homeQuick = favs => h("section", { class: "gh-quick quick" }, favs.slice(0, 4).map(c => h("button", { type: "button", style: { "--c": c.color }, "aria-label": `${tr("Quick add")}: ${tr(c.name)}`, on: { click: () => { buzz("tick"); txnSheet(null, { kind: "expense", category: c.id }); } } }, h("i", null, catGlyph(c, "ico")), h("span", null, c.name))));
   function weekHome() {
     const w = weekInfo(), W = v => money(v, { whole: true });
     const sel = w.weeks.find(x => x.start === S.weekOn) || null, x = sel || { start: w.start, spent: w.spent }, now = x.start === w.start;
-    const pick = k => { if (sel && sel.start === k) S.weekOn = null; else { S.weekOn = k; track("plan", "week"); } S.weekCat = null; render(); };
+    const pick = k => { buzz("tick"); if (sel && sel.start === k) S.weekOn = null; else { S.weekOn = k; track("plan", "week"); } S.weekCat = null; render(); };
     return h("section", { class: "gh-sec gh-week" },
       homeHead(now ? "This week" : `${dayMonth(x.start)} – ${dayMonth(addDays(x.start, 6))}`, !sel ? null : !now ? weekGap(w, x) || "A usual week" : w.goal ? `${tr(`of ${W(w.target)}`)} · ${tr(weekDaysLeft(w))}` : null, W(x.spent), () => weekSheet(x.start)),
       w.weeks.length > 1 ? weekBars(w, x.start, pick) : null,
@@ -6967,7 +7259,7 @@
       homeHead("Today", null, money(spent, { whole: true }), all),
       list.length ? list.slice(0, 3).map(x => {
         const c = cat(x.category_id);
-        return homeItem(c ? c.color : "#5b7083", c ? catGlyph(c, "ico sm") : "?", x.note ? document.createTextNode(x.note) : c ? c.name : "Uncategorized", x.note && c ? c.name : payText(x) || (acc(x.account_id) || {}).name || "", fmt(Number(x.amount), x.currency), () => txnSheet(x));
+        return txTag(x, homeItem(c ? c.color : "#5b7083", c ? catGlyph(c, "ico sm") : "?", x.note ? document.createTextNode(x.note) : c ? c.name : "Uncategorized", x.note && c ? c.name : payText(x) || (acc(x.account_id) || {}).name || "", fmt(Number(x.amount), x.currency), () => txnSheet(x)));
       }) : h("p", { class: "gh-none" }, "Nothing spent yet today."),
       list.length > 3 ? h("button", { type: "button", class: "gh-all", on: { click: all } }, `See all ${list.length}`) : null);
   }
@@ -8804,7 +9096,8 @@
           setChoice("sun", "#7a5cd6", "Theme", [["system", "Automatic", "phone"], ["light", "Light", "sun"], ["dark", "Dark", "moon"]], themePref(), setTheme),
           setChoice("globe", "#0d7a59", "Language", Object.entries(LANGS), LANG, setLang),
           setChoice("home", "#3b74d0", "Home screen", [["new", "New", "chart"], ["old", "Classic", "list"]], homeStyle(), k => { saveSettings({ homeStyle: k }); render(); }),
-          setSwitch("eyeOff", "#5b7083", "Start with amounts hidden", "Handy in public. Tap the eye at the top to show them.", ss.hideOnStart, flip("hideOnStart"))),
+          setSwitch("eyeOff", "#5b7083", "Start with amounts hidden", "Handy in public. Tap the eye at the top to show them.", ss.hideOnStart, flip("hideOnStart")),
+          setSwitch("phone", "#b8892a", "Taps you can feel", "A light tap when you pick, save or confirm, on phones that support it", !ss.hapticsOff, () => { saveSettings({ hapticsOff: !storedSettings().hapticsOff }); buzz("firm"); })),
         reminderGroup(setGroup),
         setGroup("Checks and alerts",
           setSwitch("bell", "#c03e2d", "Budget alerts", "Tell me when a category reaches 80% and 100% of its budget", !ss.budgetAlertsOff, flip("budgetAlertsOff")),
@@ -10745,7 +11038,7 @@
         });
         if (a) store.set("loanAcc:" + p.id, a.id);
         loans.forEach((entry, i) => saveLoan(p, entry, i ? [] : items));
-        if (navigator.vibrate) navigator.vibrate(12);
+        buzz("firm");
         const next = balance + total * sign, nn = netMine(p, next);
         S.shared = Math.abs(next) < 0.005 ? "even" : "p:" + p.id;
         personSheet(S.data.people.get(p.id) || p, { title: Math.abs(next) < 0.005 ? "Saved. All settled." : nn > 0 ? `Saved. ${p.name} owes you ${fmt(nn, cur, { show: true })}.` : `Saved. You owe ${p.name} ${fmt(-nn, cur, { show: true })}.`, message: loanMessage(p, total * sign, next, note) });
@@ -10866,7 +11159,7 @@
           store.set("loanAcc:" + p.id, a.id);
         }
         saveLoan(p, entry, items);
-        if (navigator.vibrate) navigator.vibrate(12);
+        buzz("firm");
         toast(v >= open - 0.004 ? "Marked as paid back." : "Part payment recorded.");
         personSheet(S.data.people.get(p.id) || p);
       }
@@ -11842,6 +12135,7 @@
     const el = h("div", { class: "seg", role: "group", "aria-label": label }, thumb,
       options.map(([k, l, disabled], i) => h("button", { type: "button", "aria-pressed": String(value === k), disabled: !!disabled, on: { click: e => {
         if (k === value) return;
+        buzz("tick");
         const live = e.currentTarget.parentElement || el;
         const liveThumb = live.querySelector(".seg-thumb") || thumb;
         liveThumb.style.transform = `translateX(${i * 100}%)`;
@@ -12027,7 +12321,7 @@
     if (warn) el.classList.add("warn");
     void el.offsetWidth;
     el.classList.add("show");
-    if (navigator.vibrate) navigator.vibrate(warn ? [12, 60, 12] : 8);
+    buzz(warn ? "warn" : "firm");
     islandArm(warn ? 6000 : 4200);
   }
 
@@ -12045,11 +12339,11 @@
       if (t || e.button > 0 || !sync()) return;
       btn.classList.remove("nudge", "held");
       btn.classList.add("holding");
-      if (navigator.vibrate) navigator.vibrate(5);
+      buzz("tick");
       t = setTimeout(() => {
         t = 0;
         btn.classList.remove("holding"); btn.classList.add("held");
-        if (navigator.vibrate) navigator.vibrate([8, 50, 16]);
+        buzz("knock");
         go = true; btn.click(); go = false;
         setTimeout(() => btn.classList.remove("held"), 900);
       }, HOLD_MS);
@@ -12357,7 +12651,7 @@
             h("div", { class: "look-main" }, h("strong", null, h("span", { class: "num" }, `${r.n}× `), h("span", null, "your usual")), h("small", { class: "num" }, h("span", null, r.c ? r.c.name : ""), " · ", h("span", null, "usually"), ` ${money(r.usual, { show: true })}`)),
             h("div", { class: "look-btns" }, btn("It's right", () => { f.okBig = r.key; paintLook(); }, true)));
         }
-        if (f.lookSeen !== key) { f.lookSeen = key; look.classList.add("in"); if (navigator.vibrate) navigator.vibrate([6, 40, 6]); }
+        if (f.lookSeen !== key) { f.lookSeen = key; look.classList.add("in"); buzz("warn"); }
       };
       const refresh = () => {
         display.set(f.amount);
@@ -13977,28 +14271,40 @@
   let dockRaf = 0;
   window.addEventListener("scroll", () => { if (!shell) return; shell.top.classList.toggle("scrolled", window.scrollY > 4); if (!dockRaf) dockRaf = requestAnimationFrame(() => { dockRaf = 0; dockCheck(); }); }, { passive: true });
   (() => {
-    let y0 = null, dy = 0;
+    let y0 = null, dy = 0, stage = 0;
+    const PULL_SAYS = ["Pull to search", "Release to search", "Release to refresh"];
+    const paintPull = n => { stage = n; shell.ptr.dataset.stage = String(n); shell.ptr.classList.toggle("ready", n > 0); shell.ptr.querySelector(".ptr-t").textContent = tr(PULL_SAYS[n]); };
     window.addEventListener("touchstart", e => {
       y0 = null;
-      if (!shell || !S.session || window.scrollY > 0 || document.querySelector(".overlay") || e.touches.length !== 1) return;
+      if (!shell || !(S.session || S.offline) || window.scrollY > 0 || document.querySelector(".overlay, .peek") || e.touches.length !== 1) return;
       y0 = e.touches[0].clientY; dy = 0;
+      paintPull(0);
     }, { passive: true });
     window.addEventListener("touchmove", e => {
       if (y0 == null) return;
+      if (PEEK.el || window.scrollY > 2) { dy = 0; shell.ptr.style.opacity = ""; return; }
       dy = Math.max(0, e.touches[0].clientY - y0);
-      const d = Math.min(80, dy * 0.45);
-      shell.ptr.style.transform = `translate(-50%, ${d}px) rotate(${d * 4}deg)`;
-      shell.ptr.style.opacity = String(Math.min(1, d / 55));
-      shell.ptr.classList.toggle("ready", d >= 55);
+      const d = Math.min(112, dy * 0.45), n = d >= 92 ? 2 : d >= 46 ? 1 : 0;
+      shell.ptr.style.transform = `translate(-50%, ${d}px)`;
+      shell.ptr.style.opacity = String(Math.min(1, d / 46));
+      if (n !== stage) { paintPull(n); if (n) buzz("tick"); }
     }, { passive: true });
     window.addEventListener("touchend", () => {
       if (y0 == null) return;
-      if (dy * 0.45 >= 55) sync();
+      const n = dy ? stage : 0;
       shell.ptr.style.transform = ""; shell.ptr.style.opacity = ""; shell.ptr.classList.remove("ready");
       y0 = null;
+      if (n === 2) sync(); else if (n === 1) findSheet();
     });
   })();
+  document.addEventListener("keydown", e => {
+    if (!shell || !(S.session || S.offline) || e.repeat || PEEK.el || document.querySelector(".find-sheet")) return;
+    const typing = e.target.closest && e.target.closest("input, textarea, select, [contenteditable]");
+    const k = String(e.key || "").toLowerCase();
+    if (((e.metaKey || e.ctrlKey) && !e.altKey && k === "k") || (k === "/" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !document.querySelector(".overlay"))) { e.preventDefault(); findSheet(); }
+  });
   initSwipe();
+  initPeek();
   initSettingsSwipe();
   start();
 })();
