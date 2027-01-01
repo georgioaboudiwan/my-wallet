@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.154.0";
+  const VERSION = "3.155.0";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -1645,23 +1645,22 @@
   }
   function weekInfo() {
     const start = weekKey(), end = addDays(start, 6), from = addDays(start, -42), bigAt = convert(WEEK_BIG_USD, "USD", mainCur());
-    const weeks = Array.from({ length: 7 }, (_, i) => ({ start: addDays(from, i * 7), spent: 0 }));
-    const byCat = new Map(), apart = [];
+    const weeks = Array.from({ length: 7 }, (_, i) => ({ start: addDays(from, i * 7), spent: 0, items: [], apart: [] }));
     let first = "";
     for (const x of rows("transactions")) {
       if (x.kind !== "expense" || !DATE_RE.test(x.occurred_on)) continue;
       if (!first || x.occurred_on < first) first = x.occurred_on;
       if (x.occurred_on < from || x.occurred_on > end) continue;
-      const u = txMain(x), now = x.occurred_on >= start;
-      if (u >= bigAt || keptOut(cat(x.category_id))) { if (now) apart.push(x); continue; }
-      weeks[Math.floor(dayGap(from, x.occurred_on) / 7)].spent += u;
-      if (now) byCat.set(x.category_id, (byCat.get(x.category_id) || 0) + u);
+      const u = txMain(x), w = weeks[Math.floor(dayGap(from, x.occurred_on) / 7)];
+      if (u >= bigAt || keptOut(cat(x.category_id))) { w.apart.push(x); continue; }
+      w.spent += u;
+      w.items.push(x);
     }
     const spent = weeks[6].spent, done = weeks.slice(0, 6).filter(w => first && w.start >= first);
     const own = settings().weekTarget, goal = own || weekSuggested(), cash = goal ? weekCash(start, end, spent) : null;
     const low = !!cash && cash.cap < goal;
     const target = low ? cash.cap : goal;
-    return { start, end, spent, weeks: weeks.filter(w => first && addDays(w.start, 6) >= first), usual: done.length ? done.reduce((t, w) => t + w.spent, 0) / done.length : null, byCat, apart: apart.sort((a, b) => txMain(b) - txMain(a)), own, goal, target, low, cash, left: target - spent, daysLeft: dayGap(today(), end) + 1 };
+    return { start, end, spent, weeks: weeks.filter(w => first && addDays(w.start, 6) >= first), usual: done.length ? done.reduce((t, w) => t + w.spent, 0) / done.length : null, own, goal, target, low, cash, left: target - spent, daysLeft: dayGap(today(), end) + 1 };
   }
 
   function shake(el) {
@@ -1963,7 +1962,7 @@
       if (!stack) return;
       if (bandWatch && bandEl !== stack) { if (bandEl) bandWatch.unobserve(bandEl); bandWatch.observe(stack); bandEl = stack; }
       const acts = stack.querySelector(":scope > .aura-wrap > .aura-acts");
-      const full = acts || stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .sx-tabs, :scope > .pl-hero, :scope > .nh-hero, :scope > .ins-sum, :scope > .act-head");
+      const full = acts || stack.querySelector(":scope > .nh-deep") || stack.querySelector(":scope > .wallet .hero, :scope > .split-hero, :scope > .sx-tabs, :scope > .pl-hero, :scope > .nh-hero, :scope > .ins-sum, :scope > .act-head");
       const a = stack.firstElementChild, b = a && a.nextElementSibling;
       const top = el => { let t = 0; for (let n = el; n; n = n.offsetParent) t += n.offsetTop; return t; };
       const bottom = acts ? top(acts) + 44 : full ? top(full) + full.offsetHeight + (full.matches(".act-head") ? 8 : 22) : b && b.matches(".card, section") ? top(b) + 44 : b ? top(b) + b.offsetHeight + 30 : a ? top(a) + a.offsetHeight + 30 : 0;
@@ -4531,6 +4530,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.155.0", items: [
+      ["", "Home without the four boxes, and weeks you can tap", "On the new Home, the blue area now goes down over this week, the last weeks as bars and the three rows (left to spend, next bill, to collect), with no separate cards. Tapping a bar opens that week: categories, each opens into its payments, and the big purchases that are not counted. weekInfo() keeps the entries of each week. The classic Home keeps its This week row."]
+    ] },
     { v: "3.154.0", items: [
       ["", "How the Activity filters work", "S.filter also holds when, from, to, cats, subs, person, min, max and sort. Links from other screens replace the whole object, so old filters never stay on. This month and Last month use monthStart() and monthEnd(), so they follow the paycheck periods. Totals and the amount range use txMain(), in the main currency at the rate saved with the entry. Filters stay on the phone until the app closes and are not synced. In the assistant guide, prompt.ts describes the new filters."]
     ] },
@@ -6866,40 +6868,66 @@
   const weekLeft = w => `${money(Math.abs(w.left), { whole: true })} ${w.left >= -0.5 ? "left" : "over"}`;
   function weekRow() {
     const w = weekInfo(), W = v => money(v, { whole: true });
-    return h("button", { type: "button", class: "nh-row wk-row", on: { click: weekSheet } },
+    return h("button", { type: "button", class: "nh-row wk-row", on: { click: () => weekSheet() } },
       h("span", { class: "nh-ic", style: { "--c": WEEK_TONE } }, icon("cal", "ico")), h("strong", null, "This week"),
       h("small", null, w.goal ? `${tr(`${W(w.spent)} of ${W(w.target)}`)} · ${tr(weekDaysLeft(w))}` : "Set a weekly target"),
       h("b", { class: "num" + (w.goal && w.left < -0.5 ? " neg" : "") }, w.goal ? weekLeft(w) : W(w.spent)));
   }
 
-  function weekSheet() {
-    const w = weekInfo(), W = v => money(v, { whole: true }), over = w.goal && w.left < -0.5;
-    track("plan", "week");
-    const cats = [...w.byCat].filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]), topCat = cats.length ? cats[0][1] : 1;
+  const weekAmt = v => {
+    if (S.hidden || v < 1000) return money(v, { whole: true });
+    const sym = curSymbol(mainCur());
+    return (sym.length === 1 ? sym : "") + nfmt({ notation: "compact", maximumFractionDigits: 1 }).format(v);
+  };
+  function weekBars(w, on, pick) {
     const top = Math.max(1, ...w.weeks.map(x => x.spent));
-    const toActivity = q => { closeSheet(); S.filter = { q, kind: "expense", account: null }; go("activity"); };
-    const body = h("div", { class: "form hold-form" },
-      h("div", { class: "hhead" }, h("div", { class: "hhero wk-hero" },
-        h("span", { class: "hhero-sub" }, `${dayMonth(w.start)} – ${dayMonth(w.end)}`),
-        h("strong", { class: "hhero-big num" }, W(w.spent)),
-        w.goal ? h("span", { class: "pl-bar wk-bar" + (over ? " over" : ""), "aria-hidden": "true" }, h("i", { style: { width: Math.min(100, w.target > 0 ? w.spent / w.target * 100 : 100).toFixed(1) + "%" } })) : null,
-        w.goal ? h("span", { class: "wk-sum num" }, h("span", null, `of ${W(w.target)}`), h("b", null, weekLeft(w))) : null)),
-      w.low ? h("section", { class: "hcard pl-say" }, icon("coin", "ico"), h("p", null, `Lower than your usual ${W(w.goal)}, because you have ${W(w.cash.free)} until payday on ${dayMonth(w.cash.pay)}. From today, that's about ${W(w.cash.perWeek)} a week.`)) : null,
-      w.weeks.length > 1 ? h("section", { class: "hcard wk-card" },
-        h("div", { class: "wk-head" }, h("strong", null, "Week by week"), w.usual != null ? h("small", { class: "num" }, `Usual week: ${W(w.usual)}`) : null),
-        h("div", { class: "wk-bars" }, w.weeks.map((x, i) => h("div", { class: "wk-col" + (i === w.weeks.length - 1 ? " on" : "") },
-          h("span", { class: "num" }, W(x.spent)), h("i", { style: { height: Math.max(3, x.spent / top * 96).toFixed(1) + "px" } }), h("small", null, `${Number(x.start.slice(8))}/${Number(x.start.slice(5, 7))}`))))) : null,
-      cats.length ? h("div", null, h("span", { class: "hlabel" }, "Where it went"), h("section", { class: "hcard" }, cats.map(([id, v]) => {
-        const c = cat(id);
-        return h("button", { type: "button", class: "ov-row tap", style: { "--c": c ? c.color : "#5b7083" }, on: { click: () => toActivity(c ? c.name : "") } },
-          h("i"), h("span", null, h("strong", null, c ? c.name : "Uncategorized"), h("span", { class: "ov-bar" }, h("i", { style: { width: (v / topCat * 100).toFixed(1) + "%" } }))), h("b", { class: "num" }, W(v)));
-      }))) : h("section", { class: "hcard" }, h("p", { class: "empty" }, "No everyday spending yet this week.")),
-      w.apart.length ? h("div", null, h("span", { class: "hlabel" }, "Not counted in your week"), h("section", { class: "hcard" }, w.apart.map(x => {
-        const c = cat(x.category_id);
-        return h("div", { class: "ov-row", style: { "--c": c ? c.color : "#5b7083" } }, h("i"), h("span", null, x.note ? h("strong", null, document.createTextNode(x.note)) : h("strong", null, c ? c.name : "Uncategorized"), h("small", null, dayLabel(x.occurred_on))), h("b", { class: "num" }, W(txMain(x))));
-      }))) : null,
-      h("p", { class: "hint hcard-note" }, `Purchases of ${money(convert(WEEK_BIG_USD, "USD", mainCur()), { whole: true, show: true })} or more, family support and loans are kept out of your week.`));
-    toneSheet(WEEK_TONE, "This week", body, h("button", { type: "button", class: "btn", on: { click: weekTargetSheet } }, w.goal ? "Change weekly target" : "Set a weekly target"), { cls: "wk-sheet" });
+    return h("div", { class: "wk-bars" }, w.weeks.map(x => h("button", { type: "button", class: "wk-col" + (x.start === on ? " on" : ""), "aria-pressed": String(x.start === on), "aria-label": `${dayMonth(x.start)} – ${dayMonth(addDays(x.start, 6))}: ${money(x.spent, { whole: true })}`, on: { click: () => pick(x.start) } },
+      h("span", { class: "num" }, weekAmt(x.spent)), h("i", { style: { height: Math.max(4, x.spent / top * 64).toFixed(1) + "px" } }), h("small", null, `${Number(x.start.slice(8))}/${Number(x.start.slice(5, 7))}`))));
+  }
+  function weekHome() {
+    const w = weekInfo(), W = v => money(v, { whole: true });
+    return h("div", { class: "wk-home" },
+      h("button", { type: "button", class: "wk-open", on: { click: () => weekSheet() } },
+        h("span", null, h("strong", null, "This week"), h("b", { class: "num" }, W(w.spent)), h("small", null, w.goal ? `${tr(`of ${W(w.target)}`)} · ${tr(weekDaysLeft(w))}` : "Set a weekly target")),
+        w.goal ? h("em", { class: "num" }, weekLeft(w)) : null),
+      w.weeks.length > 1 ? weekBars(w, w.start, weekSheet) : null);
+  }
+
+  function weekSheet(at) {
+    const w = weekInfo(), W = v => money(v, { whole: true });
+    let on = w.weeks.some(x => x.start === at) ? at : w.start, open = null;
+    track("plan", "week");
+    const body = h("div", { class: "form hold-form" });
+    const payment = (x, apart) => {
+      const c = cat(x.category_id);
+      return h("button", { type: "button", class: "ov-row tap" + (apart ? "" : " wk-pay"), style: { "--c": c ? c.color : "#5b7083" }, on: { click: () => txnSheet(x) } },
+        h("i"), h("span", null, h("strong", null, x.note ? document.createTextNode(x.note) : c ? c.name : "Uncategorized"), h("small", null, dayLabel(x.occurred_on))), h("b", { class: "num" }, fmt(Number(x.amount), x.currency)));
+    };
+    const draw = () => {
+      const x = w.weeks.find(k => k.start === on) || { start: w.start, spent: 0, items: [], apart: [] }, now = on === w.start, gap = w.usual == null ? 0 : x.spent - w.usual;
+      const byCat = new Map();
+      for (const t of x.items) byCat.set(t.category_id, [...(byCat.get(t.category_id) || []), t]);
+      const sum = list => list.reduce((t, y) => t + txMain(y), 0);
+      const cats = [...byCat].map(([id, list]) => [id, list, sum(list)]).sort((a, b) => b[2] - a[2]);
+      body.replaceChildren(...[
+        h("div", { class: "hhead" }, h("div", { class: "hhero wk-hero" },
+          h("span", { class: "hhero-sub" }, `${dayMonth(x.start)} – ${dayMonth(addDays(x.start, 6))}`),
+          h("strong", { class: "hhero-big num", "aria-live": "polite" }, W(x.spent)),
+          now && w.goal ? h("span", { class: "wk-sum num" }, h("span", null, `of ${W(w.target)}`), h("b", null, weekLeft(w))) : !now && Math.abs(gap) >= 1 ? h("span", { class: "wk-sum num" }, h("span", null, `${W(Math.abs(gap))} ${gap < 0 ? "less than usual" : "more than usual"}`)) : null,
+          now && w.low ? h("span", { class: "wk-low num" }, `${W(w.cash.free)} left until payday on ${dayMonth(w.cash.pay)}, about ${W(w.cash.perWeek)} a week`) : null,
+          w.weeks.length > 1 ? weekBars(w, on, k => { on = k; open = null; draw(); }) : null)),
+        cats.length ? h("div", { class: "wk-list" }, cats.map(([id, list, v]) => {
+          const c = cat(id);
+          return h("div", null, h("button", { type: "button", class: "ov-row tap", "aria-expanded": String(open === id), style: { "--c": c ? c.color : "#5b7083" }, on: { click: () => { open = open === id ? null : id; draw(); } } },
+            h("i"), h("span", null, h("strong", null, c ? c.name : "Uncategorized"), h("small", null, list.length === 1 ? "1 payment" : `${list.length} payments`)), h("b", { class: "num" }, W(v))),
+          open === id ? list.sort(byRecent).map(t => payment(t)) : null);
+        })) : h("p", { class: "empty" }, now ? "No everyday spending yet this week." : "No everyday spending that week."),
+        x.apart.length ? h("div", { class: "wk-list" }, h("span", { class: "hlabel" }, "Not counted in the week"), x.apart.sort((a, b) => txMain(b) - txMain(a)).map(t => payment(t, true))) : null,
+        h("p", { class: "hint hcard-note" }, `Purchases of ${money(convert(WEEK_BIG_USD, "USD", mainCur()), { whole: true, show: true })} or more, family support and loans are kept out of your week.`)
+      ].filter(Boolean));
+    };
+    draw();
+    toneSheet(WEEK_TONE, "Your weeks", body, h("button", { type: "button", class: "btn", on: { click: weekTargetSheet } }, w.goal ? "Change weekly target" : "Set a weekly target"), { cls: "wk-sheet" });
   }
 
   function weekTargetSheet() {
@@ -6928,7 +6956,6 @@
     out.push(safe
       ? row("coin", safe.left < 0 ? "#c23a3a" : "#0e8257", safe.left > 0 ? "Safe to spend a day" : "Nothing left to spend", `${tr("Spent today")}: ${W(spentToday)}`, W(safe.perDay), () => { S.month = m; go("plan"); })
       : row("coin", "#0e8257", "Spent today", `${tr("This month")}: ${W(monthStats(m).spent)}`, W(spentToday), () => { S.filter = { q: "", kind: "all", account: null }; go("activity"); }));
-    out.push(weekRow());
     const next = upcomingRules(30).find(x => x.kind !== "income");
     if (next) { const c = cat(next.category_id), a = acc(next.account_id); out.push(row("cal", "#d97a1c", next.note || (c ? c.name : "Bill"), [dayLabel(next.next_on), a ? a.name : null].filter(Boolean).join(" · "), fmt(Number(next.amount), next.currency, { compact: true }), upcomingAll)); }
     const lb = loanBalances(), t = owedTotals();
@@ -7188,8 +7215,8 @@
       out.classList.add("nh");
       const open = store.get("homeOpen", null);
       out.append(...[
-        homeHero(m, safe, total, pf), start, pay, mEnd, needsCat, news, recap,
-        ...homeRows(m, safe, spentToday), homeMore(open),
+        homeHero(m, safe, total, pf), h("section", { class: "nh-deep" }, weekHome(), homeRows(m, safe, spentToday)), start, pay, mEnd, needsCat, news, recap,
+        homeMore(open),
         open === "acc" ? accCard : open === "fc" ? forecastCard() || h("section", { class: "card" }, h("p", { class: "empty" }, "Add a few more entries to see where your month is heading.")) : open === "goals" ? goalsCard(true) : null
       ].filter(Boolean));
       return out;

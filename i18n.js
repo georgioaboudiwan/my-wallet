@@ -1,5 +1,9 @@
 window.WALLET_I18N = {
   words: {
+  "Your weeks": ["Vos semaines", "أسابيعك"],
+  "No everyday spending that week.": ["Pas de dépenses courantes cette semaine-là.", "لا مصاريف يومية في ذلك الأسبوع."],
+  "Not counted in the week": ["Hors de la semaine", "غير محسوب في الأسبوع"],
+  "1 payment": ["1 paiement", "دفعة واحدة"],
   "Filter your activity": ["Filtrez votre activité", "صفِّ نشاطك"],
   "In Activity, tap the button next to the search to choose dates, categories, accounts, people or amounts. You see the total of what you picked, and you can put the biggest first.": ["Dans Activité, touchez le bouton à côté de la recherche pour choisir des dates, catégories, comptes, personnes ou montants. Vous voyez le total de votre sélection, et vous pouvez mettre les plus gros montants en premier.", "في النشاط، اضغط الزر بجانب البحث لاختيار التواريخ أو الفئات أو الحسابات أو الأشخاص أو المبالغ. يظهر لك مجموع ما اخترته، ويمكنك عرض المبالغ الأكبر أولًا."],
   "Choose dates, categories, people or amounts. The total of what you picked shows under the search.": ["Choisissez des dates, catégories, personnes ou montants. Le total de votre sélection s'affiche sous la recherche.", "اختر التواريخ أو الفئات أو الأشخاص أو المبالغ. يظهر مجموع ما اخترته تحت البحث."],
@@ -28,8 +32,6 @@ window.WALLET_I18N = {
   "To spend each week": ["À dépenser chaque semaine", "للصرف كل أسبوع"],
   "Weekly target saved.": ["Objectif enregistré.", "تم حفظ الهدف الأسبوعي."],
   "Your weekly target now follows your plan.": ["L'objectif suit maintenant votre plan.", "أصبح هدفك الأسبوعي يتبع خطتك."],
-  "Week by week": ["Semaine par semaine", "أسبوعًا بأسبوع"],
-  "Not counted in your week": ["Hors de votre semaine", "غير محسوب في أسبوعك"],
   "No everyday spending yet this week.": ["Pas encore de dépenses courantes cette semaine.", "لا مصاريف يومية هذا الأسبوع بعد."],
   "Last day": ["Dernier jour", "آخر يوم"],
   "Weeks run from Monday to Sunday. If your accounts can't cover the target until payday, that week's target goes down by itself.": ["Les semaines vont du lundi au dimanche. Si vos comptes ne couvrent pas l'objectif jusqu'à la paie, l'objectif de la semaine baisse tout seul.", "يبدأ الأسبوع يوم الاثنين وينتهي يوم الأحد. إذا لم تكفِ حساباتك لبلوغ الهدف حتى يوم الراتب، ينخفض هدف ذلك الأسبوع تلقائيًا."],
@@ -2859,9 +2861,13 @@ Object.assign(window.WALLET_I18N.words, {
   "Answers appear as Gio writes them, with questions you can tap next. Say several things at once, like coffee 5 and taxi 10, or ask Gio to move money, pay a bill or add to a goal. The chat stays until the end of the day.": ["Les réponses s'affichent pendant que Gio écrit, avec des questions à toucher ensuite. Dites plusieurs choses d'un coup, comme café 5 et taxi 10, ou demandez à Gio de transférer de l'argent, payer une facture ou alimenter un objectif. La conversation reste jusqu'à la fin de la journée.", "تظهر الإجابات بينما يكتبها جيو، مع أسئلة يمكنك الضغط عليها بعدها. قل عدة أشياء مرة واحدة، مثل قهوة 5 وتاكسي 10، أو اطلب من جيو تحويل مال أو دفع فاتورة أو الإضافة إلى هدف. تبقى المحادثة حتى نهاية اليوم."]
 });
 window.WALLET_I18N.patterns.unshift(
-  ["^Lower than your usual (.+), because you have (.+) until payday on (.+)\\. From today, that's about (.+) a week\\.$", "Moins que vos $1 habituels, car il vous reste $2 jusqu'à la paie ($3). À partir d'aujourd'hui, cela fait environ $4 par semaine.", "أقل من هدفك المعتاد $1، لأن لديك $2 حتى الراتب في $3. ابتداءً من اليوم، هذا يعادل نحو $4 في الأسبوع."],
-  ["^Usual week: (.+)$", "Semaine habituelle : $1", "الأسبوع المعتاد: $1"],
   ["^Follow my plan: (.+)$", "Suivre mon plan : $1", "اتباع خطتي: $1"],
   ["^Purchases of (.+) or more, family support and loans are kept out of your week\\.$", "Les achats de $1 ou plus, l'aide familiale et les prêts ne comptent pas dans votre semaine.", "المشتريات من $1 وما فوق ومساعدات العائلة والقروض لا تُحسب ضمن أسبوعك."],
   ["^(\\d+) days left$", "$1 jours restants", "بقي $1 أيام"]
+);
+window.WALLET_I18N.patterns.unshift(
+  ["^(.+) left until payday on (.+), about (.+) a week$", "Il reste $1 jusqu'à la paie ($2), environ $3 par semaine", "بقي $1 حتى الراتب في $2، نحو $3 في الأسبوع"],
+  ["^(.+) less than usual$", "$1 de moins que d'habitude", "أقل من المعتاد بـ $1"],
+  ["^(.+) more than usual$", "$1 de plus que d'habitude", "أكثر من المعتاد بـ $1"],
+  ["^(\\d+) payments$", "$1 paiements", "$1 دفعات"]
 );
