@@ -348,6 +348,7 @@ Update this list with every app change, so the listing, screenshots and privacy 
 | 3.153.0 | This week on Home: weekly spending, a target you can set, the last weeks and where the money went | Consider "see what you can spend this week" in the description; refresh the Home screenshot. No new data type, privacy policy unchanged |
 | 3.154.0 | Filters in Activity: dates, categories, account, person, amount and order, with the total of what is shown | Consider "filter any entry and see the total" in the description; refresh the Activity screenshot if the listing uses one. No new data type, privacy policy unchanged |
 | 3.155.0 | Home without the four boxes: this week and the last weeks on the blue area; tap a week to see its payments | Refresh the Home screenshot. No new data type, privacy policy unchanged |
+| 3.155.1 | Home: what can be spent a week until payday, when money is short | No listing change; no new data collected |
 
 ## Save for the native app
 

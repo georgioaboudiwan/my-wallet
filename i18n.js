@@ -1,5 +1,6 @@
 window.WALLET_I18N = {
   words: {
+  "Until payday": ["Jusqu'à la paie", "حتى يوم الراتب"],
   "Your weeks": ["Vos semaines", "أسابيعك"],
   "No everyday spending that week.": ["Pas de dépenses courantes cette semaine-là.", "لا مصاريف يومية في ذلك الأسبوع."],
   "Not counted in the week": ["Hors de la semaine", "غير محسوب في الأسبوع"],
@@ -2871,3 +2872,4 @@ window.WALLET_I18N.patterns.unshift(
   ["^(.+) more than usual$", "$1 de plus que d'habitude", "أكثر من المعتاد بـ $1"],
   ["^(\\d+) payments$", "$1 paiements", "$1 دفعات"]
 );
+window.WALLET_I18N.patterns.unshift(["^(\\S+(?: [\\d.,]+)?) a week$", "$1/sem.", "$1 في الأسبوع"]);

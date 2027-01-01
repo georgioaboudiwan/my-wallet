@@ -76,7 +76,7 @@
     ["giftsin", "Gifts received", "income", null, "#c2508f"],
     ["otherin", "Other income", "income", null, "#5b7083"]
   ];
-  const VERSION = "3.155.0";
+  const VERSION = "3.155.1";
   const ICONS = {
     pin: "M12 21.5s-7-6.3-7-11.5a7 7 0 0 1 14 0c0 5.2-7 11.5-7 11.5zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9s1.2-6.5 3.6-9z",
@@ -4530,6 +4530,9 @@
   }
 
   const ADMIN_CHANGES = [
+    { v: "3.155.1", items: [
+      ["", "Until payday instead of Nothing left to spend", "On the new Home, when the money in the accounts can't cover the weekly target until the next payday, the first line shows what can be spent a week until then, and opens the week. Otherwise it still shows safe to spend from the plan."]
+    ] },
     { v: "3.155.0", items: [
       ["", "Home without the four boxes, and weeks you can tap", "On the new Home, the blue area now goes down over this week, the last weeks as bars and the three rows (left to spend, next bill, to collect), with no separate cards. Tapping a bar opens that week: categories, each opens into its payments, and the big purchases that are not counted. weekInfo() keeps the entries of each week. The classic Home keeps its This week row."]
     ] },
@@ -6952,8 +6955,10 @@
   function homeRows(m, safe, spentToday) {
     const W = v => money(v, { whole: true });
     const row = (ic, c, title, sub, val, fn) => h("button", { type: "button", class: "nh-row", on: { click: fn } }, h("span", { class: "nh-ic", style: { "--c": c } }, icon(ic, "ico")), h("strong", null, title), h("small", null, sub), h("b", { class: "num" }, val));
-    const out = [];
-    out.push(safe
+    const out = [], wk = weekInfo();
+    out.push(wk.low
+      ? row("coin", "#0e8257", "Until payday", `${tr("Spent today")}: ${W(spentToday)}`, `${W(wk.cash.perWeek).length > 8 ? weekAmt(wk.cash.perWeek) : W(wk.cash.perWeek)} a week`, () => weekSheet())
+      : safe
       ? row("coin", safe.left < 0 ? "#c23a3a" : "#0e8257", safe.left > 0 ? "Safe to spend a day" : "Nothing left to spend", `${tr("Spent today")}: ${W(spentToday)}`, W(safe.perDay), () => { S.month = m; go("plan"); })
       : row("coin", "#0e8257", "Spent today", `${tr("This month")}: ${W(monthStats(m).spent)}`, W(spentToday), () => { S.filter = { q: "", kind: "all", account: null }; go("activity"); }));
     const next = upcomingRules(30).find(x => x.kind !== "income");
